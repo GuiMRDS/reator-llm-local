@@ -2141,7 +2141,7 @@ body {
     margin-left: 0;
   }
   .tabs .chip {
-    padding: 6px 10px; /* the four tabs fit a 390 px phone */
+    padding: 6px 10px; /* five tabs wrap to two rows below 520 px */
   }
   .perf,
   .hist {
@@ -2699,4 +2699,14 @@ p.intg-ro {
   letter-spacing: 0.08em;
   color: var(--coolant);
   vertical-align: 1px;
+}
+
+/* Five tabs don't fit one row on a phone: they wrap to two, every one visible. */
+@media (max-width: 520px) {
+  .tabs {
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow-x: visible;
+    border-radius: var(--r-md);
+  }
 }
