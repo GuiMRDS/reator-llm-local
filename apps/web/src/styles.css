@@ -2479,6 +2479,7 @@ html.desktop ::-webkit-scrollbar-thumb {
 .intg-mcp-head {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -2570,6 +2571,9 @@ p.intg-ro {
 }
 
 /* The MCP level (ADR-0012): graphite off, neutral read-only, yellow when agents control. */
+.intg-mcp-head .label {
+  white-space: nowrap;
+}
 .mcp-level {
   flex: none;
 }
