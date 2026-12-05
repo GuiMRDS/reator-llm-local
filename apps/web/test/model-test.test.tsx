@@ -193,6 +193,7 @@ function fakeClient(script: () => AsyncIterable<ModelTestEvent>) {
     async refreshServers() {},
     async addServer() {},
     async removeServer() {},
+    async saveSettings() {},
     testModel(...args) {
       calls.push(["model", ...args]);
       return script();

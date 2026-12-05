@@ -255,6 +255,7 @@ describe("Acessibilidade", () => {
       "false",
       "false",
       "false",
+      "false",
     ]);
     expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("tab-control");
     fireEvent.keyDown(tabs[0]!, { key: "ArrowRight" });
@@ -263,10 +264,10 @@ describe("Acessibilidade", () => {
     );
     expect(document.activeElement?.id).toBe("tab-usage");
     fireEvent.keyDown(screen.getByRole("tab", { name: "Desempenho" }), { key: "End" });
-    expect(screen.getByRole("tab", { name: "Histórico" }).getAttribute("aria-selected")).toBe(
+    expect(screen.getByRole("tab", { name: "Integrações" }).getAttribute("aria-selected")).toBe(
       "true",
     );
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Histórico" }), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Integrações" }), { key: "ArrowRight" });
     expect(screen.getByRole("tab", { name: "Controle" }).getAttribute("aria-selected")).toBe(
       "true",
     );

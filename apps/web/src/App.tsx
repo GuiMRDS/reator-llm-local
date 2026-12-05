@@ -19,6 +19,8 @@ export function App() {
       onAddServer={d.addServer}
       onRemoveServer={(url) => void d.removeServer(url)}
       modelTest={d.modelTest}
+      settings={d.settings}
+      onToggleMcp={d.setMcpEnabled}
     />
   );
 }
