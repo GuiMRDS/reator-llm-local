@@ -8,6 +8,8 @@ import type {
   SettingsView,
   Snapshot,
   McpLevel,
+  GatewaySettings,
+  UsageView,
 } from "@reator-llm-local/shared";
 import { createDaemonClient, DaemonError, type DaemonClient } from "../api/daemon-client.ts";
 import { useModelTest, type ModelTest } from "./useModelTest.ts";
@@ -41,6 +43,10 @@ export interface Dashboard {
   settings: SettingsView | null;
   /** Switches the MCP endpoint; resolves to an error message, or null when saved. */
   setMcpLevel: (level: McpLevel) => Promise<string | null>;
+  /** Gateway requests and token totals (ADR-0013); null until the Daemon sends them. */
+  usage: UsageView | null;
+  /** Changes the Gateway's switches; resolves to an error message, or null when saved. */
+  setGateway: (patch: Partial<GatewaySettings>) => Promise<string | null>;
 }
 
 let localSeq = 0;
@@ -55,6 +61,7 @@ export function useDashboard(client?: DaemonClient): Dashboard {
   const [metrics, setMetrics] = useState<Metrics[]>([]);
   const [servers, setServers] = useState<LocalServer[]>([]);
   const [settings, setSettings] = useState<SettingsView | null>(null);
+  const [usage, setUsage] = useState<UsageView | null>(null);
   const modelTest = useModelTest(clientRef);
 
   const onMetrics = useCallback((m: Metrics) => {
@@ -72,6 +79,7 @@ export function useDashboard(client?: DaemonClient): Dashboard {
         onActivity: setEvents,
         onServers: setServers,
         onSettings: setSettings,
+        onUsage: setUsage,
         onNotice: pushNotice,
         onConnectionChange: setConnected,
         onMetrics,
@@ -148,9 +156,20 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     }
   }, []);
 
+  const setGateway = useCallback(async (patch: Partial<GatewaySettings>) => {
+    try {
+      await clientRef.current.saveSettings({ gateway: patch });
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+  }, []);
+
   return {
     settings,
     setMcpLevel,
+    usage,
+    setGateway,
     modelTest,
     servers,
     refreshServers,

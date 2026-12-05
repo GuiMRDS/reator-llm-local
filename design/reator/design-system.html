@@ -909,7 +909,7 @@
         font: 500 16px var(--font-display);
         font-variant-numeric: tabular-nums;
       }
-      /* Integração MCP (ADR-0011, ADR-0012): the level and configs to copy. */
+      /* Agentes (ADR-0011…0013): the MCP level, the Gateway live, configs to copy. */
       .mcp-level {
         flex: none;
       }
@@ -1226,7 +1226,7 @@
             </p>
           </div>
           <div class="card" style="grid-column: 1/-1">
-            <span class="label">Integração MCP</span>
+            <span class="label">Agentes: MCP e Gateway</span>
             <div class="grid g2" style="margin-top: 16px">
               <div class="intg-demo">
                 <div class="intg-demo-head">
@@ -1263,6 +1263,21 @@
                 </div>
                 <div style="font-size: 13px">
                   <span class="hist-tag">MCP</span>Claude Code pediu: carregar qwen3:8b
+                </div>
+                <div class="label" style="margin-top: 8px">Gateway · ao vivo</div>
+                <div style="display: flex; gap: 8px; align-items: baseline; font-size: 13px">
+                  <i
+                    style="width: 7px; height: 7px; border-radius: 50%; background: var(--yellow)"
+                  ></i>
+                  <b style="font-weight: 500">opencode</b>
+                  <span style="color: var(--muted)">qwen3:8b · Ollama</span>
+                  <span
+                    style="margin-left: auto; font: 500 12px var(--font-mono); color: var(--yellow)"
+                    >21,5 tokens/s</span
+                  >
+                </div>
+                <div style="font: 400 12px var(--font-mono); color: var(--muted)">
+                  entrada 1.200 · saída ≈ 32 · 1º token em 400 ms · total 1,5 s
                 </div>
               </div>
               <div class="intg-demo">

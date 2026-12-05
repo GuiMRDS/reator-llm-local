@@ -1,3 +1,4 @@
+import { agentTrafficText } from "../logic/agents.ts";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   MODEL_TEST_DEFAULT_PROMPT,
@@ -26,6 +27,8 @@ export interface ModelTestCardProps {
   onRun: (prompt: string) => void;
   onCancel: () => void;
   onClose: () => void;
+  /** Agents using the model through the Gateway now (ADR-0013): the numbers come out lower. */
+  agentTraffic?: string[];
   /** Extra controls above the question (the model picker in Servidores). */
   children?: ReactNode;
 }
@@ -40,6 +43,7 @@ export function ModelTestCard({
   where,
   embedding,
   mayLoad,
+  agentTraffic = [],
   state,
   onRun,
   onCancel,
@@ -157,6 +161,7 @@ export function ModelTestCard({
 
       <div className="mtest-out">
         {showMayLoad && <p className="mtest-warn">{MAY_LOAD}</p>}
+        {agentTraffic.length > 0 && <p className="mtest-warn">{agentTrafficText(agentTraffic)}</p>}
         {!embedding && (
           <div
             className="mtest-answer"

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import type { Metrics, Snapshot } from "@reator-llm-local/shared";
+import { servingText } from "../logic/agents.ts";
+import type { LiveRequest, Metrics, Snapshot } from "@reator-llm-local/shared";
 import { formatBytes } from "../logic/present.ts";
 import { perfResources, type PerfResource } from "../logic/performance.ts";
 import { PerfChart } from "./PerfChart.tsx";
@@ -7,6 +8,8 @@ import { PerfChart } from "./PerfChart.tsx";
 export interface PerformanceViewProps {
   snapshot: Snapshot | null;
   metrics: Metrics[];
+  /** Agents using local models through the Gateway now (ADR-0013). */
+  live?: LiveRequest[];
 }
 
 /** Machine resources in coolant, the local AI (Runtimes) in yellow. */
@@ -110,7 +113,9 @@ function Column({
   resources,
   selected,
   onSelect,
+  note,
 }: {
+  note?: string | null;
   title: string;
   label: string;
   resources: PerfResource[];
@@ -123,6 +128,12 @@ function Column({
       <header className="perf-col-head">
         <span className="label">{label}</span>
         <h3>{title}</h3>
+        {note && (
+          <p className="perf-serving">
+            <i aria-hidden="true" />
+            {note}
+          </p>
+        )}
       </header>
       {resources.length === 0 ? (
         <p className="empty">Nenhum servidor de IA instalado.</p>
@@ -157,7 +168,7 @@ function Column({
  * "is the AI what's using my machine?" is answered at a glance. Each column keeps Task
  * Manager's structure (pick a resource → 60 s graph, stats) in the Reator DS.
  */
-export function PerformanceView({ snapshot, metrics }: PerformanceViewProps) {
+export function PerformanceView({ snapshot, metrics, live = [] }: PerformanceViewProps) {
   const [machineKey, setMachineKey] = useState("cpu");
   const [aiKey, setAiKey] = useState("agent:all");
   const resources = perfResources(metrics, snapshot?.runtimes ?? []);
@@ -179,6 +190,7 @@ export function PerformanceView({ snapshot, metrics }: PerformanceViewProps) {
         resources={resources.filter((r) => r.group === "agent")}
         selected={aiKey}
         onSelect={setAiKey}
+        note={servingText(live, snapshot)}
       />
     </div>
   );

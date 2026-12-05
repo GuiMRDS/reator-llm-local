@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_SETTINGS, Settings } from "@reator-llm-local/shared";
+import { DEFAULT_SETTINGS, Settings, type SettingsInput } from "@reator-llm-local/shared";
 
 /** Where the user's choices survive restarts (settings.json in the data folder, ADR-0011). */
 export interface SettingsStore {
@@ -31,9 +31,11 @@ export function createFileSettingsStore(file: string): SettingsStore {
   };
 }
 
-/** In memory, for tests. */
-export function createMemorySettingsStore(initial: Settings = DEFAULT_SETTINGS): SettingsStore {
-  let saved = initial;
+/** In memory, for tests. Missing parts take their defaults, as in the file. */
+export function createMemorySettingsStore(
+  initial: SettingsInput = DEFAULT_SETTINGS,
+): SettingsStore {
+  let saved = Settings.parse(initial);
   return {
     load: () => Promise.resolve(saved),
     save: (s) => {

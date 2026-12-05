@@ -8,6 +8,8 @@ import {
   createFileModelCache,
   createFileServerStore,
   createFileSettingsStore,
+  createFileUsageStore,
+  createUsageLog,
   createServerDirectory,
   resolveDataDir,
   createMetricsMonitor,
@@ -67,6 +69,9 @@ const activity = createActivityLog({
   store: createFileActivityStore(path.join(dataDir, "activity.json")),
 });
 
+// What agents spent through the Gateway (ADR-0013): numbers only, 7 days of requests.
+const usage = createUsageLog({ store: createFileUsageStore(path.join(dataDir, "usage.json")) });
+
 // Local AI servers: well-known ports of this machine + addresses the user added.
 const servers = createServerDirectory({
   store: createFileServerStore(path.join(dataDir, "servers.json")),
@@ -111,6 +116,7 @@ async function main() {
     activity,
     servers,
     settings: createFileSettingsStore(path.join(dataDir, "settings.json")),
+    usage,
     webDir,
     port,
     version: VERSION,
@@ -131,6 +137,7 @@ async function main() {
     throw err;
   }
   await activity.start();
+  await usage.start();
   await supervisor.start();
   // Baseline after detection, so a restart doesn't log "ligado" for what was already on.
   activity.observe(supervisor.getSnapshot().runtimes);
@@ -150,6 +157,7 @@ async function main() {
     servers.stop();
     await supervisor.dispose();
     await activity.flush();
+    await usage.flush();
     await app.close();
     process.exit(0);
   };

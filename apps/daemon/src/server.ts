@@ -12,6 +12,8 @@ import {
   type RuntimeSupervisor,
   type SettingsStore,
   createMemorySettingsStore,
+  createUsageLog,
+  type UsageLog,
   agentActionText,
 } from "@reator-llm-local/core";
 import {
@@ -19,7 +21,7 @@ import {
   APP_ID,
   ModelTestRequest,
   ServerTestRequest,
-  Settings,
+  SettingsPatch,
   SSE_EVENTS,
   type Notice,
   type SettingsView,
@@ -28,6 +30,14 @@ import {
   type ModelTestResult,
 } from "@reator-llm-local/shared";
 import { createMcpEndpoint, registerMcpRoutes } from "./mcp/endpoint.ts";
+import { createGateway, registerGatewayRoutes } from "./gateway/gateway.ts";
+import { GATEWAY_PATH } from "./gateway/routes.ts";
+
+/** Where the Runtimes answer on this machine (the Gateway's upstreams, ADR-0013). */
+export const DEFAULT_UPSTREAMS: Record<string, string> = {
+  ollama: "http://127.0.0.1:11434",
+  lmstudio: "http://127.0.0.1:1234",
+};
 
 export interface ServerOptions {
   supervisor: RuntimeSupervisor;
@@ -37,8 +47,12 @@ export interface ServerOptions {
   activity?: ActivityLog;
   /** Local AI servers: well-known ports + addresses the user added (optional). */
   servers?: ServerDirectory;
-  /** The user's choices (the MCP switch, ADR-0011). Default: in memory, MCP off. */
+  /** The user's choices (MCP level, Gateway). Default: in memory, both off. */
   settings?: SettingsStore;
+  /** What agents spent through the Gateway (ADR-0013). Default: in memory. */
+  usage?: UsageLog;
+  /** Where each Runtime answers. Default: DEFAULT_UPSTREAMS. */
+  upstreams?: Record<string, string>;
   /** Built web UI (apps/web/dist). Skipped if missing. */
   webDir?: string;
   /** Host headers accepted (DNS-rebinding guard). Default: localhost/127.0.0.1 on `port`. */
@@ -124,6 +138,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     }
   });
 
+  const usage = opts.usage ?? createUsageLog();
+
   // Settings: what the user chose, plus what it is doing now; every change goes to the SSE.
   const settingsStore = opts.settings ?? createMemorySettingsStore();
   let settings = await settingsStore.load();
@@ -142,6 +158,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       metrics: () => opts.metrics?.latest() ?? null,
       activity: () => opts.activity?.list() ?? [],
       servers: () => opts.servers?.list() ?? [],
+      usage: () => usage.days(),
     },
     activity: opts.activity,
     control: {
@@ -168,7 +185,20 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       url: `http://127.0.0.1:${opts.port}/mcp`,
       sessions: mcp.sessions(),
     },
+    gateway: { ...settings.gateway, url: `http://127.0.0.1:${opts.port}${GATEWAY_PATH}` },
   });
+
+  // The Gateway (ADR-0013): agents use the Runtimes' models through the Reator, measured.
+  registerGatewayRoutes(
+    app,
+    createGateway({
+      settings: () => settings.gateway,
+      snapshot: () => supervisor.getSnapshot(),
+      upstreams: opts.upstreams ?? DEFAULT_UPSTREAMS,
+      usage,
+    }),
+  );
+  app.get("/api/usage", () => usage.view());
   const publishSettings = () => {
     const view = settingsView();
     for (const l of settingsListeners) l(view);
@@ -183,14 +213,18 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   app.get("/api/settings", () => settingsView());
 
   app.post("/api/settings", async (req, reply) => {
-    const parsed = Settings.safeParse(req.body);
+    // Any part of the settings; what is left out stays as it is.
+    const parsed = SettingsPatch.safeParse(req.body);
     if (!parsed.success) {
       return reply.code(400).send({
         error: "bad_request",
         message: firstIssue(parsed.error, "Configuração inválida."),
       });
     }
-    settings = parsed.data;
+    settings = {
+      mcp: parsed.data.mcp ?? settings.mcp,
+      gateway: { ...settings.gateway, ...parsed.data.gateway },
+    };
     await settingsStore.save(settings);
     await mcp.setLevel(settings.mcp.level);
     publishSettings();
@@ -327,6 +361,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     if (opts.servers) send(SSE_EVENTS.servers, opts.servers.list());
     const unsubscribeServers = opts.servers?.subscribe((list) => send(SSE_EVENTS.servers, list));
     send(SSE_EVENTS.settings, settingsView());
+    send(SSE_EVENTS.usage, usage.view());
+    const unsubscribeUsage = usage.subscribe((v) => send(SSE_EVENTS.usage, v));
     const onSettings = (view: SettingsView) => send(SSE_EVENTS.settings, view);
     settingsListeners.add(onSettings);
     const latest = opts.metrics?.latest();
@@ -338,6 +374,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       unsubscribeMetrics?.();
       unsubscribeActivity?.();
       unsubscribeServers?.();
+      unsubscribeUsage();
       settingsListeners.delete(onSettings);
       noticeListeners.delete(onNotice);
       clearInterval(ping);

@@ -119,8 +119,10 @@ export const SSE_EVENTS = {
   metrics: "metrics",
   activity: "activity",
   servers: "servers",
-  /** Integrations (the MCP switch and its open sessions), whole state on every change. */
+  /** Integrations (the MCP level, its open sessions, the Gateway), whole state on every change. */
   settings: "settings",
+  /** Gateway requests (ADR-0013): live ones, recent ones, daily totals. */
+  usage: "usage",
 } as const;
 
 export const ActivityKind = z.enum([
@@ -349,11 +351,34 @@ const McpSettings = z.preprocess(
   z.object({ level: McpLevel }),
 );
 
-/** What the user chose, kept in settings.json. */
-export const Settings = z.object({ mcp: McpSettings });
-export type Settings = z.infer<typeof Settings>;
+/** The Gateway (ADR-0013): off by default, and never loads a model unless allowed. */
+export const GatewaySettings = z.object({
+  enabled: z.boolean(),
+  /** Forward requests for models that aren't in memory (the Runtime then loads them). */
+  allowLoad: z.boolean(),
+});
+export type GatewaySettings = z.infer<typeof GatewaySettings>;
 
-export const DEFAULT_SETTINGS: Settings = { mcp: { level: "off" } };
+/** What the user chose, kept in settings.json. Files without `gateway` load it off. */
+export const Settings = z.object({
+  mcp: McpSettings,
+  gateway: GatewaySettings.default({ enabled: false, allowLoad: false }),
+});
+export type Settings = z.infer<typeof Settings>;
+/** What a settings file may hold: missing parts take their defaults. */
+export type SettingsInput = z.input<typeof Settings>;
+
+export const DEFAULT_SETTINGS: Settings = {
+  mcp: { level: "off" },
+  gateway: { enabled: false, allowLoad: false },
+};
+
+/** POST /api/settings: any part of the settings; what is left out stays as it is. */
+export const SettingsPatch = z.object({
+  mcp: McpSettings.optional(),
+  gateway: GatewaySettings.partial().optional(),
+});
+export type SettingsPatch = z.infer<typeof SettingsPatch>;
 
 /** An agent connected to the MCP endpoint right now. */
 export const McpSession = z.object({
@@ -371,5 +396,78 @@ export const SettingsView = z.object({
     url: z.string(),
     sessions: z.array(McpSession),
   }),
+  gateway: GatewaySettings.extend({
+    /** Base address; each Runtime under it: …/gateway/ollama, …/gateway/lmstudio. */
+    url: z.string(),
+  }),
 });
 export type SettingsView = z.infer<typeof SettingsView>;
+
+/* ---- Gateway usage (ADR-0013): numbers only, never the text ---- */
+
+/** Which of the Runtime's APIs the agent spoke. */
+export const GatewayApi = z.enum(["ollama", "openai", "anthropic"]);
+export type GatewayApi = z.infer<typeof GatewayApi>;
+
+export const UsageOutcome = z.enum(["ok", "error", "cancelled"]);
+export type UsageOutcome = z.infer<typeof UsageOutcome>;
+
+/** One request an agent made through the Gateway. */
+export const UsageRecord = z.object({
+  id: z.number(),
+  /** When it started. */
+  at: z.string(),
+  agent: z.string(),
+  runtimeId: z.string(),
+  modelId: z.string(),
+  api: GatewayApi,
+  kind: z.enum(["chat", "embedding"]),
+  inputTokens: z.number().nullable(),
+  outputTokens: z.number().nullable(),
+  firstTokenMs: z.number().nullable(),
+  tokensPerSecond: z.number().nullable(),
+  durationMs: z.number(),
+  /** Output tokens counted from the chunks: the Runtime didn't say. */
+  estimated: z.boolean(),
+  outcome: UsageOutcome,
+  /** HTTP status the Runtime answered with (null when it never answered). */
+  status: z.number().nullable(),
+});
+export type UsageRecord = z.infer<typeof UsageRecord>;
+
+/** Totals of one agent on one model on one local day (YYYY-MM-DD), kept 90 days. */
+export const UsageDay = z.object({
+  day: z.string(),
+  agent: z.string(),
+  runtimeId: z.string(),
+  modelId: z.string(),
+  requests: z.number(),
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  durationMs: z.number(),
+});
+export type UsageDay = z.infer<typeof UsageDay>;
+
+/** A request still running: what the Agentes tab shows live. */
+export const LiveRequest = z.object({
+  id: z.number(),
+  at: z.string(),
+  agent: z.string(),
+  runtimeId: z.string(),
+  modelId: z.string(),
+  api: GatewayApi,
+  outputTokens: z.number(),
+  firstTokenMs: z.number().nullable(),
+  tokensPerSecond: z.number().nullable(),
+});
+export type LiveRequest = z.infer<typeof LiveRequest>;
+
+/** GET /api/usage and the `usage` SSE event. */
+export const UsageView = z.object({
+  live: z.array(LiveRequest),
+  /** Newest first, at most 50. */
+  recent: z.array(UsageRecord),
+  /** The last 7 local days. */
+  days: z.array(UsageDay),
+});
+export type UsageView = z.infer<typeof UsageView>;

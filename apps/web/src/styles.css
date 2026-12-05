@@ -1603,9 +1603,10 @@ body {
 }
 .perf-col-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
 }
 .perf-col-head h3 {
   margin: 0;
@@ -2657,6 +2658,207 @@ p.intg-ro[data-level="control"] svg {
     overflow: visible;
   }
   .intg-snippet pre {
+    max-height: none;
+  }
+}
+
+/* Agentes (ADR-0013): MCP and Gateway stacked; the Gateway's usage. */
+.perf-serving {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--yellow);
+}
+.perf-serving i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--yellow);
+  animation: ping 2s var(--ease-out) infinite;
+}
+.intg-part {
+  display: grid;
+  gap: clamp(10px, 1.6vh, 14px);
+}
+.intg-part + .intg-part {
+  padding-top: clamp(12px, 2vh, 20px);
+  border-top: 1px solid var(--line);
+}
+.intg-part .intg-mcp-head {
+  padding: 0;
+  border: 0;
+}
+.intg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.intg-pickers {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px clamp(20px, 1.6vw, 32px) 0;
+}
+.intg-pickers .chips {
+  border-radius: var(--r-md);
+}
+.agu-left,
+.agu-recent {
+  display: flex;
+  flex-direction: column;
+}
+.agu-live {
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.agu-live ul {
+  margin: 0;
+  padding: 10px clamp(20px, 1.6vw, 32px) 12px;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  max-height: 22vh;
+  overflow-y: auto;
+}
+.agu-live li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+.agu-live li i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--yellow);
+  animation: ping 2s var(--ease-out) infinite;
+  align-self: center;
+}
+.agu-live li .m-rt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agu-num {
+  font: 500 12px var(--font-mono);
+  color: var(--yellow);
+  font-variant-numeric: tabular-nums;
+}
+.agu-sums {
+  flex: 1 1 auto;
+  display: grid;
+  align-content: start;
+  gap: clamp(12px, 2vh, 18px);
+  padding: clamp(12px, 2vh, 18px) clamp(20px, 1.6vw, 32px);
+}
+.agu-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.agu-total {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+}
+.agu-total dl {
+  margin: 0;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.agu-total dt {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.agu-total dd {
+  margin: 2px 0 0;
+  font: 500 20px var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.agu-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.agu-table th,
+.agu-table td {
+  padding: 6px 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--line);
+}
+.agu-table thead th {
+  font: 500 10.5px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.agu-table th:first-child {
+  text-align: left;
+  font-weight: 500;
+  max-width: 0;
+  width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agu-table td,
+.agu-table th:not(:first-child) {
+  padding-left: 12px;
+}
+.agu-list {
+  margin: 0;
+  padding: 4px clamp(20px, 1.6vw, 32px) 12px;
+  list-style: none;
+}
+.agu-list li {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.agu-list time {
+  font: 400 12px var(--font-mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.agu-list li b {
+  font-weight: 500;
+}
+.agu-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  font: 400 12px var(--font-mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.agu-outcome {
+  color: var(--err);
+}
+.agu-list li[data-outcome="cancelled"] .agu-outcome {
+  color: var(--warn);
+}
+.agu .empty .btn {
+  margin-top: 10px;
+}
+@media (max-width: 900px), (max-height: 600px) {
+  .agu-live ul {
     max-height: none;
   }
 }

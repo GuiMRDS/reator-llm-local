@@ -26,7 +26,7 @@ Green: `GET http://127.0.0.1:4317/api/health` answers `{"app":"reator-llm-local"
 
 ## 3. Check the screen
 
-Open `http://127.0.0.1:4317/` (chrome-devtools MCP: `new_page`, `resize_page`, `evaluate_script`, `take_screenshot`). Give the page ~5 s for the first metrics. For **1366×768 and 1920×1080**, click each tab (`#tab-control`, `#tab-usage`, `#tab-servers`, `#tab-history`) and check:
+Open `http://127.0.0.1:4317/` (chrome-devtools MCP: `new_page`, `resize_page`, `evaluate_script`, `take_screenshot`). Give the page ~5 s for the first metrics. For **1366×768 and 1920×1080**, click each tab (`#tab-control`, `#tab-usage`, `#tab-servers`, `#tab-history`, `#tab-agents`) and check:
 
 - `document.documentElement.scrollHeight === innerHeight` (no page scroll);
 - `list_console_messages` with types error/warn is empty (a 400 from adding an invalid server address is expected);
