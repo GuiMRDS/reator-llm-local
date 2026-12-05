@@ -31,7 +31,7 @@ export interface DaemonHandlers {
   onActivity?(events: ActivityEvent[]): void;
   /** Local AI servers (well-known ports + added addresses). */
   onServers?(servers: LocalServer[]): void;
-  /** Integrations: the MCP switch, its address and the agents connected now. */
+  /** Integrations: the MCP level, its address and the agents connected now. */
   onSettings?(settings: SettingsView): void;
 }
 
@@ -48,7 +48,7 @@ export interface DaemonClient {
   /** Adds an address (maybe another machine); throws DaemonError when it's invalid. */
   addServer(url: string): Promise<void>;
   removeServer(url: string): Promise<void>;
-  /** Saves the user's choices (the MCP switch); throws DaemonError on failure. */
+  /** Saves the user's choices (the MCP level); throws DaemonError on failure. */
   saveSettings(settings: Settings): Promise<void>;
   /**
    * Teste de modelo on a Runtime's loaded model: the answer's tokens, then one result.

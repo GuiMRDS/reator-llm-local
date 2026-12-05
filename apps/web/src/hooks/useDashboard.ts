@@ -7,6 +7,7 @@ import type {
   Notice,
   SettingsView,
   Snapshot,
+  McpLevel,
 } from "@reator-llm-local/shared";
 import { createDaemonClient, DaemonError, type DaemonClient } from "../api/daemon-client.ts";
 import { useModelTest, type ModelTest } from "./useModelTest.ts";
@@ -39,7 +40,7 @@ export interface Dashboard {
   /** Integrations (ADR-0011); null until the Daemon sends them. */
   settings: SettingsView | null;
   /** Switches the MCP endpoint; resolves to an error message, or null when saved. */
-  setMcpEnabled: (on: boolean) => Promise<string | null>;
+  setMcpLevel: (level: McpLevel) => Promise<string | null>;
 }
 
 let localSeq = 0;
@@ -137,10 +138,10 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     await clientRef.current.removeServer(url).catch(() => {});
   }, []);
 
-  const setMcpEnabled = useCallback(async (on: boolean) => {
+  const setMcpLevel = useCallback(async (level: McpLevel) => {
     try {
       // The new state arrives through the stream, for every open tab.
-      await clientRef.current.saveSettings({ mcp: { enabled: on } });
+      await clientRef.current.saveSettings({ mcp: { level } });
       return null;
     } catch (err) {
       return err instanceof Error ? err.message : String(err);
@@ -149,7 +150,7 @@ export function useDashboard(client?: DaemonClient): Dashboard {
 
   return {
     settings,
-    setMcpEnabled,
+    setMcpLevel,
     modelTest,
     servers,
     refreshServers,

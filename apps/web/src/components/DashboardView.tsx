@@ -7,6 +7,7 @@ import type {
   Notice,
   SettingsView,
   Snapshot,
+  McpLevel,
 } from "@reator-llm-local/shared";
 import type { ModelTest } from "../hooks/useModelTest.ts";
 import { testTargetKey } from "../logic/model-test.ts";
@@ -36,9 +37,9 @@ export interface DashboardViewProps {
   onRemoveServer: (url: string) => void;
   /** The open Teste de modelo card (Controle and Servidores). */
   modelTest?: ModelTest;
-  /** Integrations: the MCP switch and agents connected (ADR-0011). */
+  /** Integrations: the MCP level and agents connected (ADR-0011, ADR-0012). */
   settings?: SettingsView | null;
-  onToggleMcp?: (on: boolean) => Promise<string | null>;
+  onMcpLevel?: (level: McpLevel) => Promise<string | null>;
 }
 
 type Tab = "control" | "usage" | "servers" | "history" | "integrations";
@@ -91,7 +92,7 @@ export function DashboardView({
   onRemoveServer,
   modelTest,
   settings = null,
-  onToggleMcp = () => Promise.resolve(null),
+  onMcpLevel = () => Promise.resolve(null),
 }: DashboardViewProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [tab, setTab] = useState<Tab>("control");
@@ -192,7 +193,7 @@ export function DashboardView({
             modelTest={modelTest}
           />
         ) : tab === "integrations" ? (
-          <IntegrationsView settings={settings} onToggleMcp={onToggleMcp} />
+          <IntegrationsView settings={settings} onMcpLevel={onMcpLevel} />
         ) : tab === "history" ? (
           <HistoryView events={events} snapshot={snapshot} onClear={onClearHistory} />
         ) : !snapshot ? (

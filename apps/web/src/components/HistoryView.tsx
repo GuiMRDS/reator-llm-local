@@ -32,11 +32,13 @@ const time = (iso: string) =>
   });
 const ago = (iso: string, now: number) => `há ${formatDuration(now - Date.parse(iso))}`;
 
-/** Agents' MCP queries (ADR-0011) have a filter of their own, apart from Runtime events. */
+const viaMcp = (e: ActivityEvent) => e.kind === "queried" || e.kind === "agent_action";
+
+/** What agents did through MCP (ADR-0011, ADR-0012) has a filter of its own. */
 function matchesFilter(e: ActivityEvent, filter: Filter): boolean {
   if (filter === "all") return true;
-  if (filter === "mcp") return e.kind === "queried";
-  if (e.kind === "queried") return false;
+  if (filter === "mcp") return viaMcp(e);
+  if (viaMcp(e)) return false;
   return filter === "models" ? !!e.modelId : !e.modelId;
 }
 
@@ -200,7 +202,7 @@ export function HistoryView({ events, snapshot, onClear }: HistoryViewProps) {
                           <i style={{ ["--c" as string]: activityColor[e.kind] }} />
                           <div>
                             <div className="hist-text">
-                              {e.kind === "queried" && <span className="hist-tag">MCP</span>}
+                              {viaMcp(e) && <span className="hist-tag">MCP</span>}
                               {e.text}
                               {e.modelId && (
                                 <span className="hist-rt">
