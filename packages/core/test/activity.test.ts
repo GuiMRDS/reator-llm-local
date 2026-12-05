@@ -3,7 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ActivityEvent, ModelTestResult, RuntimeView } from "@reator-llm-local/shared";
-import { createActivityLog, createFileActivityStore, diffRuntimes } from "../src/activity.ts";
+import {
+  createActivityLog,
+  createFileActivityStore,
+  diffRuntimes,
+  sanitizeClientName,
+} from "../src/activity.ts";
 
 const runtime = (over: Partial<RuntimeView> = {}): RuntimeView => ({
   id: "ollama",
@@ -338,6 +343,101 @@ describe("activity", () => {
         result: result({ outcome: "cancelled" }),
       });
       expect(log.list()).toEqual([]);
+    });
+  });
+
+  describe("MCP queries (ADR-0011)", () => {
+    const clock = (start: string) => {
+      let t = Date.parse(start);
+      return { now: () => new Date(t), advance: (ms: number) => (t += ms) };
+    };
+
+    it("groups one client's calls within 10 min into one event, without arguments", () => {
+      const c = clock("2026-12-05T10:00:00Z");
+      const log = createActivityLog({ now: c.now });
+      log.recordQuery({ client: "Claude Code", tool: "get_status" });
+      const first = log.list()[0]!;
+      c.advance(60_000);
+      log.recordQuery({ client: "Claude Code", tool: "list_models" });
+      c.advance(9 * 60_000);
+      log.recordQuery({ client: "Claude Code", tool: "get_status" });
+      expect(log.list()).toHaveLength(1);
+      expect(log.list()[0]).toMatchObject({
+        id: first.id,
+        kind: "queried",
+        runtimeId: null,
+        at: "2026-12-05T10:10:00.000Z",
+        text: "Claude Code consultou via MCP · get_status, list_models · 3 chamadas",
+        mcp: {
+          client: "Claude Code",
+          tools: ["get_status", "list_models"],
+          calls: 3,
+          since: "2026-12-05T10:00:00.000Z",
+        },
+      });
+    });
+
+    it("opens a new event after 10 min of quiet, or for another client", () => {
+      const c = clock("2026-12-05T10:00:00Z");
+      const log = createActivityLog({ now: c.now });
+      log.recordQuery({ client: "Cursor", tool: "get_status" });
+      log.recordQuery({ client: "OpenCode", tool: "list_models" });
+      c.advance(10 * 60_000 + 1);
+      log.recordQuery({ client: "Cursor", tool: "get_resources" });
+      expect(log.list().map((e) => e.text)).toEqual([
+        "Cursor consultou via MCP · get_resources · 1 chamada",
+        "OpenCode consultou via MCP · list_models · 1 chamada",
+        "Cursor consultou via MCP · get_status · 1 chamada",
+      ]);
+      const ids = log.list().map((e) => e.id);
+      expect(new Set(ids).size).toBe(3);
+    });
+
+    it("moves the updated event to the top, keeping its id", () => {
+      const c = clock("2026-12-05T10:00:00Z");
+      const log = createActivityLog({ now: c.now });
+      log.recordQuery({ client: "Cursor", tool: "get_status" });
+      log.recordTest({
+        runtimeId: "ollama",
+        modelId: "a",
+        result: {
+          testKind: "chat",
+          outcome: "ok",
+          reason: null,
+          firstTokenMs: 1,
+          tokensPerSecond: 10,
+          tokens: 1,
+          totalMs: 5,
+          estimated: false,
+          dimensions: null,
+          reasoningOnly: false,
+          mayLoad: false,
+        },
+      });
+      log.recordQuery({ client: "Cursor", tool: "get_status" });
+      expect(log.list().map((e) => [e.id, e.kind])).toEqual([
+        [1, "queried"],
+        [2, "tested"],
+      ]);
+    });
+
+    it("cleans the client's name: no control characters, 64 at most, a fallback", () => {
+      expect(sanitizeClientName("Claude\u0000 Code\n")).toBe("Claude Code");
+      expect(sanitizeClientName("x".repeat(100))).toHaveLength(64);
+      expect(sanitizeClientName("  ")).toBe("Cliente desconhecido");
+      expect(sanitizeClientName(undefined)).toBe("Cliente desconhecido");
+    });
+
+    it("survives a restart through the file", async () => {
+      dir = await mkdtemp(path.join(os.tmpdir(), "activity-"));
+      const file = path.join(dir, "activity.json");
+      const log = createActivityLog({ store: createFileActivityStore(file) });
+      await log.start();
+      log.recordQuery({ client: "Cursor", tool: "get_status" });
+      await log.flush();
+      const again = createActivityLog({ store: createFileActivityStore(file) });
+      await again.start();
+      expect(again.list()[0]).toMatchObject({ kind: "queried", mcp: { client: "Cursor" } });
     });
   });
 });

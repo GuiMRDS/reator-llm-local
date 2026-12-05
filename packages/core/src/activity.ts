@@ -107,6 +107,31 @@ export function testChange(r: TestRecord): Omit<ActivityEvent, "id" | "at"> | nu
   };
 }
 
+/** Calls of one client this close together become one "queried" event (ADR-0011). */
+export const QUERY_GROUP_MS = 10 * 60_000;
+export const CLIENT_NAME_MAX = 64;
+export const UNKNOWN_CLIENT = "Cliente desconhecido";
+
+/** The name an MCP client gave itself, safe to show: no control characters, 64 at most. */
+export function sanitizeClientName(raw: unknown): string {
+  if (typeof raw !== "string") return UNKNOWN_CLIENT;
+  // eslint-disable-next-line no-control-regex
+  const clean = raw.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim();
+  return clean ? clean.slice(0, CLIENT_NAME_MAX) : UNKNOWN_CLIENT;
+}
+
+/** "Claude Code consultou via MCP · get_status, list_models · 7 chamadas". */
+export function queryText(mcp: NonNullable<ActivityEvent["mcp"]>): string {
+  const calls = `${num(mcp.calls)} chamada${mcp.calls === 1 ? "" : "s"}`;
+  return `${mcp.client} consultou via MCP · ${mcp.tools.join(", ")} · ${calls}`;
+}
+
+/** One MCP call: who (the name from its `initialize`) and which tool or resource. */
+export interface QueryRecord {
+  client: string;
+  tool: string;
+}
+
 /** What changed between two snapshots, in plain Portuguese. */
 export function diffRuntimes(prev: RuntimeView[] | null, next: RuntimeView[]): ActivityChange[] {
   if (!prev) return [];
@@ -211,6 +236,11 @@ export interface ActivityLog {
   list(): ActivityEvent[];
   /** A finished Teste de modelo becomes a "tested" event (cancelled ones are skipped). */
   recordTest(record: TestRecord): void;
+  /**
+   * An MCP call (ADR-0011). Calls of one client up to 10 min after its last one update that
+   * event (same id, moved to the top) instead of adding one per call. Never the arguments.
+   */
+  recordQuery(record: QueryRecord): void;
   /** Forgets every event (open sessions keep their timers). */
   clear(): void;
   /** Called with the whole list (newest first) after every change. */
@@ -377,6 +407,35 @@ export function createActivityLog(opts: ActivityLogOptions = {}): ActivityLog {
       if (!change) return;
       const at = now().toISOString();
       events = [{ ...change, id: ++seq, at }, ...events].slice(0, max);
+      publish();
+    },
+    recordQuery(record) {
+      const t = now().getTime();
+      const at = new Date(t).toISOString();
+      const client = sanitizeClientName(record.client);
+      const open = events.find((e) => e.kind === "queried" && e.mcp?.client === client);
+      if (open?.mcp && t - Date.parse(open.at) <= QUERY_GROUP_MS) {
+        const mcp = {
+          ...open.mcp,
+          tools: open.mcp.tools.includes(record.tool)
+            ? open.mcp.tools
+            : [...open.mcp.tools, record.tool],
+          calls: open.mcp.calls + 1,
+        };
+        const updated: ActivityEvent = { ...open, at, mcp, text: queryText(mcp) };
+        events = [updated, ...events.filter((e) => e !== open)];
+      } else {
+        const mcp = { client, tools: [record.tool], calls: 1, since: at };
+        const fresh: ActivityEvent = {
+          id: ++seq,
+          at,
+          kind: "queried",
+          runtimeId: null,
+          text: queryText(mcp),
+          mcp,
+        };
+        events = [fresh, ...events].slice(0, max);
+      }
       publish();
     },
     list: () => events,
