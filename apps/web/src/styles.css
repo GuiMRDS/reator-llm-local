@@ -1603,9 +1603,10 @@ body {
 }
 .perf-col-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
 }
 .perf-col-head h3 {
   margin: 0;
@@ -2663,10 +2664,12 @@ p.intg-ro[data-level="control"] svg {
 
 /* Agentes (ADR-0013): MCP and Gateway stacked; the Gateway's usage. */
 .perf-serving {
+  flex-basis: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 6px 0 0;
+  margin: 0;
+  min-width: 0;
   font-size: 12.5px;
   color: var(--yellow);
 }
@@ -2811,7 +2814,8 @@ p.intg-ro[data-level="control"] svg {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.agu-table td {
+.agu-table td,
+.agu-table th:not(:first-child) {
   padding-left: 12px;
 }
 .agu-list {
