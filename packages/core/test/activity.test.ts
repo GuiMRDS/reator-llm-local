@@ -440,4 +440,22 @@ describe("activity", () => {
       expect(again.list()[0]).toMatchObject({ kind: "queried", mcp: { client: "Cursor" } });
     });
   });
+
+  it("records an agent's Ação as its own event, never grouped (ADR-0012)", () => {
+    const log = createActivityLog({ now: () => new Date("2026-12-05T10:00:00Z") });
+    const ask = { client: "Claude Code", tool: "load_model", runtimeId: "ollama" };
+    log.recordAgentAction({ ...ask, action: "carregar qwen3:8b", modelId: "qwen3:8b" });
+    log.recordAgentAction({ ...ask, tool: "unload_model", action: "descarregar qwen3:8b" });
+    const [last, first] = log.list();
+    expect(log.list()).toHaveLength(2);
+    expect(first).toMatchObject({
+      kind: "agent_action",
+      runtimeId: "ollama",
+      modelId: "qwen3:8b",
+      text: "Claude Code pediu: carregar qwen3:8b",
+      agent: { client: "Claude Code", tool: "load_model", action: "carregar qwen3:8b" },
+    });
+    expect(last!.text).toBe("Claude Code pediu: descarregar qwen3:8b");
+    expect(last!.id).toBeGreaterThan(first!.id);
+  });
 });

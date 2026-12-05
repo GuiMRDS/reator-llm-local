@@ -203,3 +203,37 @@ export const McpRecommendOutput = z.object({
   candidates: z.array(McpCandidate).describe("Every loaded model considered, best first"),
 });
 export type McpRecommendOutput = z.infer<typeof McpRecommendOutput>;
+
+/* ---- Control tools (ADR-0012, level "control" only) ---- */
+
+export const McpRuntimeInput = {
+  runtimeId: z.string().describe('The Runtime ("ollama", "lmstudio"), as get_status lists it'),
+};
+
+export const McpModelInput = {
+  runtimeId: z.string().describe('The Runtime ("ollama", "lmstudio"), as get_status lists it'),
+  modelId: z.string().describe("The model, exactly as list_models lists it"),
+};
+
+export const McpActionOutput = z.object({
+  done: z.boolean().describe("False when the action is still running (check get_status)"),
+  message: z.string(),
+  runtime: z
+    .object({ id: z.string(), state: RuntimeState, loadedModels: z.array(z.string()) })
+    .nullable()
+    .describe("The Runtime as it is after the call"),
+});
+export type McpActionOutput = z.infer<typeof McpActionOutput>;
+
+export const McpTestOutput = z.object({
+  outcome: z.enum(["ok", "failed", "cancelled"]),
+  reason: z.string().nullable(),
+  testKind: z.enum(["chat", "embedding"]),
+  firstTokenMs: z.number().nullable(),
+  tokensPerSecond: z.number().nullable(),
+  tokens: z.number().nullable(),
+  totalMs: z.number(),
+  estimated: z.boolean(),
+  dimensions: z.number().nullable(),
+});
+export type McpTestOutput = z.infer<typeof McpTestOutput>;

@@ -135,6 +135,8 @@ export const ActivityKind = z.enum([
   "tested",
   /** An agent read the Reator through MCP (ADR-0011): grouped per client. */
   "queried",
+  /** An agent asked for an Ação or a test through MCP (ADR-0012). */
+  "agent_action",
 ]);
 export type ActivityKind = z.infer<typeof ActivityKind>;
 
@@ -178,6 +180,15 @@ export const ActivityEvent = z.object({
       calls: z.number(),
       /** First call of this group (`at` is the latest). */
       since: z.string(),
+    })
+    .optional(),
+  /** "agent_action" only: which agent, through which tool, asked for what (ADR-0012). */
+  agent: z
+    .object({
+      client: z.string(),
+      tool: z.string(),
+      /** In the user's words: "carregar qwen3:8b". */
+      action: z.string(),
     })
     .optional(),
 });
@@ -325,13 +336,24 @@ export type ModelTestEvent = z.infer<typeof ModelTestEvent>;
 
 /* ---- Settings and integrations (ADR-0011) ---- */
 
+/** What agents may do through the MCP (ADR-0012): nothing, read, or read and control. */
+export const McpLevel = z.enum(["off", "read", "control"]);
+export type McpLevel = z.infer<typeof McpLevel>;
+
+/** The ADR-0011 shape ({ enabled }) still loads, as "read" or "off". */
+const McpSettings = z.preprocess(
+  (v) =>
+    v && typeof v === "object" && !("level" in v) && "enabled" in v
+      ? { level: v.enabled === true ? "read" : "off" }
+      : v,
+  z.object({ level: McpLevel }),
+);
+
 /** What the user chose, kept in settings.json. */
-export const Settings = z.object({
-  mcp: z.object({ enabled: z.boolean() }),
-});
+export const Settings = z.object({ mcp: McpSettings });
 export type Settings = z.infer<typeof Settings>;
 
-export const DEFAULT_SETTINGS: Settings = { mcp: { enabled: false } };
+export const DEFAULT_SETTINGS: Settings = { mcp: { level: "off" } };
 
 /** An agent connected to the MCP endpoint right now. */
 export const McpSession = z.object({
@@ -344,7 +366,7 @@ export type McpSession = z.infer<typeof McpSession>;
 /** GET /api/settings and the `settings` SSE event: the choice plus what it is doing now. */
 export const SettingsView = z.object({
   mcp: z.object({
-    enabled: z.boolean(),
+    level: McpLevel,
     /** Address agents connect to, e.g. http://127.0.0.1:4317/mcp. */
     url: z.string(),
     sessions: z.array(McpSession),

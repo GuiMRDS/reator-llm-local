@@ -35,7 +35,7 @@ describe("settings API (ADR-0011)", () => {
   it("has the MCP off by default and says where it would answer", async () => {
     const res = await app.inject({ url: "/api/settings", headers: HOST });
     expect(res.json()).toEqual({
-      mcp: { enabled: false, url: "http://127.0.0.1:4317/mcp", sessions: [] },
+      mcp: { level: "off", url: "http://127.0.0.1:4317/mcp", sessions: [] },
     });
   });
 
@@ -44,11 +44,11 @@ describe("settings API (ADR-0011)", () => {
       method: "POST",
       url: "/api/settings",
       headers: json,
-      payload: { mcp: { enabled: true } },
+      payload: { mcp: { level: "control" } },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().mcp.enabled).toBe(true);
-    expect(await store.load()).toEqual({ mcp: { enabled: true } });
+    expect(res.json().mcp.level).toBe("control");
+    expect(await store.load()).toEqual({ mcp: { level: "control" } });
   });
 
   it("refuses a bad body and non-JSON posts", async () => {
@@ -56,27 +56,27 @@ describe("settings API (ADR-0011)", () => {
       method: "POST",
       url: "/api/settings",
       headers: json,
-      payload: { mcp: { enabled: "sim" } },
+      payload: { mcp: { level: "admin" } },
     });
     expect(bad.statusCode).toBe(400);
     const plain = await app.inject({
       method: "POST",
       url: "/api/settings",
       headers: { ...HOST, "content-type": "text/plain" },
-      payload: JSON.stringify({ mcp: { enabled: true } }),
+      payload: JSON.stringify({ mcp: { level: "read" } }),
     });
     expect(plain.statusCode).toBe(415);
-    expect(await store.load()).toEqual({ mcp: { enabled: false } });
+    expect(await store.load()).toEqual({ mcp: { level: "off" } });
   });
 
   it("starts from what was saved", async () => {
     await app.close();
     app = await buildServer({
       supervisor,
-      settings: createMemorySettingsStore({ mcp: { enabled: true } }),
+      settings: createMemorySettingsStore({ mcp: { level: "read" } }),
       port: PORT,
     });
     const res = await app.inject({ url: "/api/settings", headers: HOST });
-    expect(res.json().mcp.enabled).toBe(true);
+    expect(res.json().mcp.level).toBe("read");
   });
 });
