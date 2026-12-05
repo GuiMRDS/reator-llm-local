@@ -18,5 +18,6 @@
 | [0008](adr/0008-any-machine-server-optional.md)               | IA local em qualquer máquina (Windows, Linux, macOS); servidor é opção, rede opcional e desligada por padrão.                                | Decidido; adiado para o final, com o instalador |
 | [0009](adr/0009-daemon-in-a-utility-process.md)               | O desktop inicia o daemon num _utility process_ do Electron, sem `ELECTRON_RUN_AS_NODE`; o instalador desliga o Fuse `RunAsNode`.            | Em vigor; Fuses no instalador                   |
 | [0010](adr/0010-model-test-one-question.md)                   | Teste de modelo: uma pergunta e uma resposta com métricas, não um chat; usa a trava do Runtime, nunca carrega modelo, Histórico sem o texto. | Em vigor                                        |
+| [0011](adr/0011-read-only-mcp-endpoint.md)                    | MCP só de leitura no próprio daemon (`/mcp`, Streamable HTTP), desligado por padrão; chamadas no Histórico agrupadas por cliente.            | Em vigor                                        |
 
 Novas decisões difíceis de reverter ganham um ADR novo, numerado em sequência; um ADR substituído continua no histórico e aponta para o que o substitui.
