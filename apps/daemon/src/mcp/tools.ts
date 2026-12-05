@@ -358,6 +358,7 @@ export const summaries = {
   list_servers: (o: McpListServersOutput) =>
     `${o.servers.filter((s) => s.online).length} of ${o.servers.length} servers answering.`,
   get_model_benchmarks: (o: McpBenchmarksOutput) =>
-    o.note ?? `Benchmarks for ${o.models.length} models, newest first.`,
+    o.note ??
+    `Benchmarks for ${o.models.length} model${o.models.length === 1 ? "" : "s"}, newest first.`,
   recommend_model: (o: McpRecommendOutput) => o.reason,
 };

@@ -318,6 +318,8 @@ export function createMcpEndpoint(
     await server.connect(transport);
     reply.hijack();
     await transport.handleRequest(req.raw, reply.raw, req.body);
+    // The client's name is only known once initialize was handled: tell listeners again.
+    if (transport.sessionId && sessions.has(transport.sessionId)) changed();
   }
 
   return {

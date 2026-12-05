@@ -201,7 +201,23 @@ describe("MCP endpoint, end to end (ADR-0011)", () => {
       body: JSON.stringify({ mcp: { enabled: true } }),
     });
     expect(on.status).toBe(200);
+    // Listeners hear about the session with the client's name, before any call.
+    const views: string[][] = [];
+    const sse = await fetch(`${base}/api/events`);
+    const reader = sse.body!.pipeThrough(new TextDecoderStream()).getReader();
     const client = await connect("Cursor");
+    let buffer = "";
+    while (!views.some((v) => v.includes("Cursor"))) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      for (const m of buffer.matchAll(/event: settings\ndata: (.*)\n/g)) {
+        const data = JSON.parse(m[1]!) as { mcp: { sessions: { client: string }[] } };
+        views.push(data.mcp.sessions.map((s) => s.client));
+      }
+    }
+    await reader.cancel();
+    expect(views.at(-1)).toEqual(["Cursor"]);
     await client.callTool({ name: "get_status", arguments: {} });
     const settings = (await (await fetch(`${base}/api/settings`)).json()) as {
       mcp: { sessions: { client: string }[] };
