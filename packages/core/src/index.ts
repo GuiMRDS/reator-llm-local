@@ -29,3 +29,4 @@ export * from "./data-dir.ts";
 export * from "./servers.ts";
 export * from "./model-test.ts";
 export * from "./settings.ts";
+export * from "./usage.ts";

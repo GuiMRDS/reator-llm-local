@@ -13,6 +13,8 @@ const PORT = 4317;
 const HOST = { host: `127.0.0.1:${PORT}` };
 const json = { ...HOST, "content-type": "application/json" };
 
+const GW_OFF = { enabled: false, allowLoad: false };
+
 describe("settings API (ADR-0011)", () => {
   let supervisor: RuntimeSupervisor;
   let store: SettingsStore;
@@ -36,6 +38,7 @@ describe("settings API (ADR-0011)", () => {
     const res = await app.inject({ url: "/api/settings", headers: HOST });
     expect(res.json()).toEqual({
       mcp: { level: "off", url: "http://127.0.0.1:4317/mcp", sessions: [] },
+      gateway: { enabled: false, allowLoad: false, url: "http://127.0.0.1:4317/gateway" },
     });
   });
 
@@ -48,7 +51,7 @@ describe("settings API (ADR-0011)", () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().mcp.level).toBe("control");
-    expect(await store.load()).toEqual({ mcp: { level: "control" } });
+    expect(await store.load()).toEqual({ mcp: { level: "control" }, gateway: GW_OFF });
   });
 
   it("refuses a bad body and non-JSON posts", async () => {
@@ -66,7 +69,30 @@ describe("settings API (ADR-0011)", () => {
       payload: JSON.stringify({ mcp: { level: "read" } }),
     });
     expect(plain.statusCode).toBe(415);
-    expect(await store.load()).toEqual({ mcp: { level: "off" } });
+    expect(await store.load()).toEqual({ mcp: { level: "off" }, gateway: GW_OFF });
+  });
+
+  it("a patch changes only what it names (the Gateway, ADR-0013)", async () => {
+    await app.inject({
+      method: "POST",
+      url: "/api/settings",
+      headers: json,
+      payload: { mcp: { level: "read" } },
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/settings",
+      headers: json,
+      payload: { gateway: { enabled: true } },
+    });
+    expect(res.json()).toMatchObject({
+      mcp: { level: "read" },
+      gateway: { enabled: true, allowLoad: false },
+    });
+    expect(await store.load()).toEqual({
+      mcp: { level: "read" },
+      gateway: { enabled: true, allowLoad: false },
+    });
   });
 
   it("starts from what was saved", async () => {

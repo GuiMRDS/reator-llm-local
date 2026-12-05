@@ -23,12 +23,15 @@ import {
   McpRecommendOutput,
   McpResourcesOutput,
   McpStatusOutput,
+  McpTokenUsageInput,
+  McpTokenUsageOutput,
 } from "@reator-llm-local/shared/mcp";
 import { sanitizeClientName, type ActivityLog } from "@reator-llm-local/core";
 import {
   getModelBenchmarks,
   getResources,
   getStatus,
+  getTokenUsage,
   listModels,
   listServers,
   recommendModel,
@@ -240,6 +243,23 @@ function createMcpServer(
       record("recommend_model");
       const out = recommendModel(view, input);
       return answer(summaries.recommend_model(out), out);
+    },
+  );
+
+  server.registerTool(
+    "get_token_usage",
+    {
+      title: "Tokens spent on local models",
+      description:
+        "Tokens agents spent on local models through the Reator's Gateway (requests, input and output tokens), by agent and by model, for today or the last 7, 30 or 90 days. Only requests that went through http://127.0.0.1:4317/gateway are counted; cloud APIs are not.",
+      inputSchema: McpTokenUsageInput,
+      outputSchema: McpTokenUsageOutput,
+      annotations: READ_ONLY,
+    },
+    (input) => {
+      record("get_token_usage");
+      const out = getTokenUsage(view, input);
+      return answer(summaries.get_token_usage(out), out);
     },
   );
 

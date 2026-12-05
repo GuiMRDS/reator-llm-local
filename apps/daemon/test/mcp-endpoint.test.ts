@@ -110,6 +110,7 @@ describe("MCP endpoint, end to end (ADR-0011, ADR-0012)", () => {
       "get_model_benchmarks",
       "get_resources",
       "get_status",
+      "get_token_usage",
       "list_models",
       "list_servers",
       "recommend_model",

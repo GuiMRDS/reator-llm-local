@@ -11,6 +11,7 @@ import {
   getModelBenchmarks,
   getResources,
   getStatus,
+  getTokenUsage,
   listModels,
   listServers,
   recommendModel,
@@ -262,5 +263,38 @@ describe("MCP tools (ADR-0011)", () => {
       expect(out.recommended).toBeNull();
       expect(out.reason).toMatch(/^No loaded model is an embedding model/);
     });
+  });
+});
+
+describe("get_token_usage (ADR-0013)", () => {
+  it("adds the Gateway's days by agent and by model, most tokens first", async () => {
+    const w = await makeWorld();
+    const now = Date.parse("2026-12-05T12:00:00");
+    const day = (d: string, agent: string, modelId: string, input: number, output: number) => ({
+      day: d,
+      agent,
+      runtimeId: "ollama",
+      modelId,
+      requests: 1,
+      inputTokens: input,
+      outputTokens: output,
+      durationMs: 1000,
+    });
+    w.usage.push(
+      day("2026-11-20", "opencode", "slow:8b", 9999, 9999),
+      day("2026-12-01", "opencode", "slow:8b", 100, 50),
+      day("2026-12-05", "claude-code", "fast:1b", 1000, 500),
+      day("2026-12-05", "opencode", "fast:1b", 10, 5),
+    );
+    const week = getTokenUsage(w.view, { period: "7d" }, now);
+    expect(week.from).toBe("2026-11-29");
+    expect(week.total).toEqual({ requests: 3, inputTokens: 1110, outputTokens: 555 });
+    expect(week.byAgent.map((a) => a.agent)).toEqual(["claude-code", "opencode"]);
+    expect(week.byModel[0]).toMatchObject({ modelId: "fast:1b", inputTokens: 1010 });
+    expect(getTokenUsage(w.view, { period: "today" }, now).total.requests).toBe(2);
+    expect(getTokenUsage(w.view, { period: "30d" }, now).total.requests).toBe(4);
+    w.usage.length = 0;
+    expect(getTokenUsage(w.view, {}, now).note).toMatch(/No requests through the Reator's Gateway/);
+    await w.dispose();
   });
 });

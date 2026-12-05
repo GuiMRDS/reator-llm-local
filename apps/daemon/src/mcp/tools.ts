@@ -4,6 +4,7 @@ import {
   type LocalServer,
   type Metrics,
   type Snapshot,
+  type UsageDay,
 } from "@reator-llm-local/shared";
 import {
   MCP_BENCHMARKS_DEFAULT_LIMIT,
@@ -16,6 +17,7 @@ import {
   type McpRecommendOutput,
   type McpResourcesOutput,
   type McpStatusOutput,
+  type McpTokenUsageOutput,
 } from "@reator-llm-local/shared/mcp";
 
 /**
@@ -28,6 +30,62 @@ export interface ReatorReadView {
   metrics(): Metrics | null;
   activity(): ActivityEvent[];
   servers(): LocalServer[];
+  /** Gateway totals per local day, agent and model (ADR-0013). */
+  usage(): UsageDay[];
+}
+
+const DAY_MS = 24 * 60 * 60_000;
+const ymd = (ms: number) => {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+/** Tokens agents spent through the Gateway, by agent and by model, most first. */
+export function getTokenUsage(
+  view: ReatorReadView,
+  input: { period?: "today" | "7d" | "30d" | "90d" },
+  now = Date.now(),
+): McpTokenUsageOutput {
+  const period = input.period ?? "7d";
+  const span = { today: 1, "7d": 7, "30d": 30, "90d": 90 }[period];
+  const from = ymd(now - (span - 1) * DAY_MS);
+  const days = view.usage().filter((d) => d.day >= from);
+  const zero = () => ({ requests: 0, inputTokens: 0, outputTokens: 0 });
+  const add = (t: ReturnType<typeof zero>, d: UsageDay) => {
+    t.requests += d.requests;
+    t.inputTokens += d.inputTokens;
+    t.outputTokens += d.outputTokens;
+  };
+  const total = zero();
+  const agents = new Map<string, ReturnType<typeof zero> & { agent: string }>();
+  const models = new Map<
+    string,
+    ReturnType<typeof zero> & { runtimeId: string; modelId: string }
+  >();
+  for (const d of days) {
+    add(total, d);
+    const a = agents.get(d.agent) ?? { agent: d.agent, ...zero() };
+    add(a, d);
+    agents.set(d.agent, a);
+    const k = `${d.runtimeId}|${d.modelId}`;
+    const m = models.get(k) ?? { runtimeId: d.runtimeId, modelId: d.modelId, ...zero() };
+    add(m, d);
+    models.set(k, m);
+  }
+  const most = (a: { inputTokens: number; outputTokens: number }, b: typeof a) =>
+    b.inputTokens + b.outputTokens - (a.inputTokens + a.outputTokens);
+  return {
+    period,
+    from,
+    total,
+    byAgent: [...agents.values()].sort(most),
+    byModel: [...models.values()].sort(most),
+    note:
+      days.length === 0
+        ? "No requests through the Reator's Gateway in this period. Agents are only counted when they call local models through http://127.0.0.1:4317/gateway/<runtime>."
+        : null,
+  };
 }
 
 /** The addresses to call a server's APIs. */
@@ -361,4 +419,7 @@ export const summaries = {
     o.note ??
     `Benchmarks for ${o.models.length} model${o.models.length === 1 ? "" : "s"}, newest first.`,
   recommend_model: (o: McpRecommendOutput) => o.reason,
+  get_token_usage: (o: McpTokenUsageOutput) =>
+    o.note ??
+    `${o.total.requests} requests since ${o.from}: ${o.total.inputTokens} tokens in, ${o.total.outputTokens} out.`,
 };

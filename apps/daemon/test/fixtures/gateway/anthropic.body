@@ -1,0 +1,1 @@
+{"id":"msg_fde070de31555911ddd28081","type":"message","role":"assistant","model":"qwen3:8b","content":[{"type":"thinking","thinking":"Okay, the user just said"}],"stop_reason":"max_tokens","usage":{"input_tokens":17,"output_tokens":8}}

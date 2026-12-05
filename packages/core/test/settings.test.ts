@@ -14,7 +14,8 @@ describe("settings.json (ADR-0011)", () => {
     return path.join(dir, "settings.json");
   };
 
-  const OFF = { mcp: { level: "off" } };
+  const GW_OFF = { enabled: false, allowLoad: false };
+  const OFF = { mcp: { level: "off" }, gateway: GW_OFF };
 
   it("starts with the MCP off when there is no file or it is broken", async () => {
     const f = await file();
@@ -28,16 +29,26 @@ describe("settings.json (ADR-0011)", () => {
   it("reads the ADR-0011 file ({ enabled }) as read-only or off (ADR-0012)", async () => {
     const f = await file();
     await writeFile(f, JSON.stringify({ mcp: { enabled: true } }));
-    expect(await createFileSettingsStore(f).load()).toEqual({ mcp: { level: "read" } });
+    expect(await createFileSettingsStore(f).load()).toEqual({
+      mcp: { level: "read" },
+      gateway: GW_OFF,
+    });
     await writeFile(f, JSON.stringify({ mcp: { enabled: false } }));
     expect(await createFileSettingsStore(f).load()).toEqual(OFF);
   });
 
   it("saves and loads, also a file written with a BOM", async () => {
     const f = await file();
-    await createFileSettingsStore(f).save({ mcp: { level: "control" } });
-    expect(JSON.parse(await readFile(f, "utf8"))).toEqual({ mcp: { level: "control" } });
+    const saved = {
+      mcp: { level: "control" as const },
+      gateway: { enabled: true, allowLoad: false },
+    };
+    await createFileSettingsStore(f).save(saved);
+    expect(JSON.parse(await readFile(f, "utf8"))).toEqual(saved);
     await writeFile(f, String.fromCharCode(0xfeff) + JSON.stringify({ mcp: { level: "read" } }));
-    expect(await createFileSettingsStore(f).load()).toEqual({ mcp: { level: "read" } });
+    expect(await createFileSettingsStore(f).load()).toEqual({
+      mcp: { level: "read" },
+      gateway: GW_OFF,
+    });
   });
 });

@@ -237,3 +237,28 @@ export const McpTestOutput = z.object({
   dimensions: z.number().nullable(),
 });
 export type McpTestOutput = z.infer<typeof McpTestOutput>;
+
+/* ---- Token usage through the Gateway (ADR-0013) ---- */
+
+export const McpTokenUsageInput = {
+  period: z
+    .enum(["today", "7d", "30d", "90d"])
+    .default("7d")
+    .describe("Local days counted: today, or the last 7, 30 or 90 days (today included)"),
+};
+
+const McpUsageTotals = z.object({
+  requests: z.number(),
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+});
+
+export const McpTokenUsageOutput = z.object({
+  period: z.string(),
+  from: z.string().describe("First local day counted, YYYY-MM-DD"),
+  total: McpUsageTotals,
+  byAgent: z.array(McpUsageTotals.extend({ agent: z.string() })),
+  byModel: z.array(McpUsageTotals.extend({ runtimeId: z.string(), modelId: z.string() })),
+  note: z.string().nullable(),
+});
+export type McpTokenUsageOutput = z.infer<typeof McpTokenUsageOutput>;

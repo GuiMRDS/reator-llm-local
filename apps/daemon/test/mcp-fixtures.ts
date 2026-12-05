@@ -5,7 +5,7 @@ import {
   type RuntimeSupervisor,
 } from "@reator-llm-local/core";
 import { FakeProvider, fakeModel } from "@reator-llm-local/core/testing";
-import type { LocalServer, Metrics, ModelTestResult } from "@reator-llm-local/shared";
+import type { LocalServer, Metrics, ModelTestResult, UsageDay } from "@reator-llm-local/shared";
 import type { ReatorReadView } from "../src/mcp/tools.ts";
 
 export const GB = 1024 ** 3;
@@ -106,6 +106,8 @@ export interface World {
   metrics: { latest: Metrics | null };
   servers: LocalServer[];
   view: ReatorReadView;
+  /** Gateway totals the view returns; tests push into it. */
+  usage: UsageDay[];
   dispose(): Promise<void>;
 }
 
@@ -161,12 +163,14 @@ export async function makeWorld(): Promise<World> {
 
   const metrics = { latest: sample() as Metrics | null };
   const servers = [ollamaServer, otherServer];
+  const usage: UsageDay[] = [];
   const view: ReatorReadView = {
     version: "9.9.9",
     snapshot: () => supervisor.getSnapshot(),
     metrics: () => metrics.latest,
     activity: () => activity.list(),
     servers: () => servers,
+    usage: () => usage,
   };
   return {
     ollama,
@@ -176,6 +180,7 @@ export async function makeWorld(): Promise<World> {
     metrics,
     servers,
     view,
+    usage,
     dispose: () => supervisor.dispose(),
   };
 }

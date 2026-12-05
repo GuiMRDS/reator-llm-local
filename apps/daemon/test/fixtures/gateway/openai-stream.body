@@ -1,0 +1,6 @@
+data: {"id":"chatcmpl-711","object":"chat.completion.chunk","created":1796504663,"model":"qwen3:8b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":"ok"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-711","object":"chat.completion.chunk","created":1796504663,"model":"qwen3:8b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: [DONE]
+
