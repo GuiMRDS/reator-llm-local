@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@reator-llm-local/core": "*",
     "@reator-llm-local/shared": "*",
     "fastify": "^5.12.8"

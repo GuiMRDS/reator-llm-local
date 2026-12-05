@@ -2141,7 +2141,7 @@ body {
     margin-left: 0;
   }
   .tabs .chip {
-    padding: 6px 10px; /* the four tabs fit a 390 px phone */
+    padding: 6px 10px; /* five tabs wrap to two rows below 520 px */
   }
   .perf,
   .hist {
@@ -2456,4 +2456,257 @@ html.desktop ::-webkit-scrollbar-thumb {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Integrações (ADR-0011): the MCP switch beside the agents' configs. */
+.intg {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 2.2vh, 22px);
+}
+.intg-cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(320px, 2fr) 3fr;
+  gap: clamp(16px, 1.8vw, 32px);
+}
+.intg-cols > .table {
+  height: 100%;
+}
+.intg-mcp-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px clamp(20px, 1.6vw, 32px) 14px;
+  border-bottom: 1px solid var(--line);
+}
+.intg h3 {
+  margin: 6px 0 0;
+  font: 500 22px var(--font-display);
+  letter-spacing: -0.02em;
+}
+.intg-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: clamp(10px, 1.6vh, 16px);
+  padding: clamp(14px, 2vh, 20px) clamp(20px, 1.6vw, 32px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+.intg-body p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.intg-body .srv-endpoint {
+  grid-template-columns: 90px minmax(0, 1fr) auto;
+}
+p.intg-ro {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--text);
+}
+.intg-ro svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--coolant);
+}
+.intg-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.intg-state i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dim);
+}
+.intg-state[data-on] {
+  color: var(--text);
+}
+.intg-state[data-on] i {
+  background: var(--ok);
+  animation: ping 2s var(--ease-out) infinite;
+}
+.intg-sessions {
+  display: grid;
+  gap: 8px;
+  padding-top: clamp(8px, 1.4vh, 14px);
+  border-top: 1px solid var(--line);
+}
+.intg-sessions ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.intg-sessions li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.intg-sessions li b {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.intg-foot {
+  flex: none;
+  padding: 12px clamp(20px, 1.6vw, 32px) 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* The switch: graphite when off, yellow when the endpoint answers. */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  padding: 4px;
+  border-radius: 99px;
+  font: 500 12px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.switch:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.switch-track {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 99px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  transition:
+    background 0.25s,
+    border-color 0.25s;
+}
+.switch-track i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    transform 0.25s var(--ease-out),
+    background 0.25s;
+}
+.switch[aria-checked="true"] {
+  color: var(--yellow);
+}
+.switch[aria-checked="true"] .switch-track {
+  background: var(--yellow-soft);
+  border-color: color-mix(in srgb, var(--yellow) 60%, transparent);
+}
+.switch[aria-checked="true"] .switch-track i {
+  transform: translateX(18px);
+  background: var(--yellow);
+}
+
+.intg-picker {
+  flex: none;
+  margin: 12px clamp(20px, 1.6vw, 32px) 0;
+  align-self: flex-start;
+  flex-wrap: wrap;
+  border-radius: var(--r-md);
+}
+.intg-config {
+  flex: 1 1 auto;
+}
+.intg-config article {
+  display: grid;
+  gap: 12px;
+  padding: 14px clamp(20px, 1.6vw, 32px) 18px;
+}
+.intg-config-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.intg-config-head b {
+  font: 500 16px var(--font-display);
+}
+.intg-snippet {
+  display: grid;
+  gap: 6px;
+}
+.intg-snippet pre {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  overflow: auto;
+  max-height: clamp(120px, 34vh, 320px);
+  font: 400 12.5px/1.55 var(--font-mono);
+  color: var(--text);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+.intg-config .srv-endpoint {
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+}
+.intg-note {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--yellow);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+@media (max-width: 1100px) {
+  .intg-cols {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 900px), (max-height: 600px) {
+  .intg-body {
+    overflow: visible;
+  }
+  .intg-snippet pre {
+    max-height: none;
+  }
+}
+
+/* Histórico: an agent's MCP query (ADR-0011), the machine's color. */
+.hist-tag {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--coolant) 45%, transparent);
+  border-radius: 99px;
+  font: 500 10px/1.5 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--coolant);
+  vertical-align: 1px;
+}
+
+/* Five tabs don't fit one row on a phone: they wrap to two, every one visible. */
+@media (max-width: 520px) {
+  .tabs {
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow-x: visible;
+    border-radius: var(--r-md);
+  }
 }

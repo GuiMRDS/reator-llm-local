@@ -16,11 +16,12 @@ export interface HistoryViewProps {
   onClear: () => void;
 }
 
-type Filter = "all" | "models" | "runtimes";
+type Filter = "all" | "models" | "runtimes" | "mcp";
 const FILTERS: [Filter, string][] = [
   ["all", "Tudo"],
   ["models", "Modelos"],
   ["runtimes", "Runtimes"],
+  ["mcp", "MCP"],
 ];
 
 const time = (iso: string) =>
@@ -30,6 +31,14 @@ const time = (iso: string) =>
     second: "2-digit",
   });
 const ago = (iso: string, now: number) => `há ${formatDuration(now - Date.parse(iso))}`;
+
+/** Agents' MCP queries (ADR-0011) have a filter of their own, apart from Runtime events. */
+function matchesFilter(e: ActivityEvent, filter: Filter): boolean {
+  if (filter === "all") return true;
+  if (filter === "mcp") return e.kind === "queried";
+  if (e.kind === "queried") return false;
+  return filter === "models" ? !!e.modelId : !e.modelId;
+}
 
 /** "Histórico": usage per model beside the full timeline; clearing asks for confirmation. */
 export function HistoryView({ events, snapshot, onClear }: HistoryViewProps) {
@@ -51,9 +60,7 @@ export function HistoryView({ events, snapshot, onClear }: HistoryViewProps) {
 
   const runtimes = snapshot?.runtimes ?? [];
   const usage = modelUsage(events, runtimes, now);
-  const visible = events.filter((e) =>
-    filter === "all" ? true : filter === "models" ? !!e.modelId : !e.modelId,
-  );
+  const visible = events.filter((e) => matchesFilter(e, filter));
   const days = groupByDay(visible, now);
   const nameOf = (id: string) => runtimes.find((r) => r.id === id)?.displayName ?? id;
   const plural = (n: number) => `${n} evento${n === 1 ? "" : "s"}`;
@@ -177,7 +184,7 @@ export function HistoryView({ events, snapshot, onClear }: HistoryViewProps) {
             {days.length === 0 ? (
               <div className="empty">
                 {events.length === 0
-                  ? "Histórico vazio. Ligar, desligar, carregar, descarregar e testar aparecem aqui."
+                  ? "Histórico vazio. Ligar, desligar, carregar, descarregar, testar e as consultas via MCP aparecem aqui."
                   : "Nada neste filtro."}
               </div>
             ) : (
@@ -193,6 +200,7 @@ export function HistoryView({ events, snapshot, onClear }: HistoryViewProps) {
                           <i style={{ ["--c" as string]: activityColor[e.kind] }} />
                           <div>
                             <div className="hist-text">
+                              {e.kind === "queried" && <span className="hist-tag">MCP</span>}
                               {e.text}
                               {e.modelId && (
                                 <span className="hist-rt">

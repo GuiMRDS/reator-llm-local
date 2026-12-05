@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ActivityEvent } from "@reator-llm-local/shared";
-import { activityColor as COLOR, eventDetails } from "../logic/history.ts";
+import { activityColor as COLOR, eventDetails, isChange } from "../logic/history.ts";
 
 const SEEN_KEY = "reator-llm-local.activity.seen";
 
@@ -22,12 +22,14 @@ function when(iso: string, seconds: boolean): string {
  * session history. New events since the last look show as a count.
  */
 export function ActivityMenu({
-  events,
+  events: all,
   onOpenHistory,
 }: {
   events: ActivityEvent[];
   onOpenHistory: () => void;
 }) {
+  // Agents' MCP queries stay in the Histórico tab: they neither show here nor count as new.
+  const events = all.filter(isChange);
   const [open, setOpen] = useState(false);
   // "Seen up to" survives reloads too, so the count only shows what's really new.
   const [seenId, setSeen] = useState(

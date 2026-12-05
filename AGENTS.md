@@ -29,6 +29,7 @@ These hold the security and the user's promises. A change that bends one is an A
 - **Observing LM Studio goes over HTTP and `.gguf` scans**: every `lms` command wakes the LM Studio service, so `lms` is for Actions only (ADR-0003).
 - **Servidores is read-only**: the Daemon only sends GETs to the addresses it lists, except the Teste de modelo the user starts (one bounded question to a model the server exposes, ADR-0010); it never starts, stops, loads or unloads anything on a server it doesn't own (ADR-0008).
 - **A Teste de modelo never loads a model** and holds the Runtime's lock like an Ação; the Histórico keeps its numbers, never the question or the answer (ADR-0010).
+- **The MCP only reads** (ADR-0011): its tools get a `ReatorReadView` (getters), never the Supervisor or the ServerDirectory; it is off by default, and its calls reach the Histórico without their arguments.
 - **Windows specifics live behind two seams**, `MetricsSource` and `CommandRunner`, so the shared schemas, the Supervisor and the web stay portable (ADR-0008).
 
 ## Web UI
@@ -42,7 +43,7 @@ These hold the security and the user's promises. A change that bends one is an A
 ## Language
 
 - Everything the user reads is **Brazilian Portuguese**: UI text, notices, history entries, README, GLOSSARY. Numbers go through `fmtNum` / `formatBytes` ("5,2 GB", "164.716").
-- Code, comments, identifiers, commit messages, ADRs and `docs/ARCHITECTURE.md` are in **English**.
+- Code, comments, identifiers, commit messages, ADRs and `docs/ARCHITECTURE.md` are in **English**, and so is everything the MCP answers (tool names, descriptions, summaries): agents read it (ADR-0011).
 
 ## Workflow
 
@@ -60,4 +61,4 @@ These hold the security and the user's promises. A change that bends one is an A
 - **The user may be using the app while you work**: a Runtime switched on or a history cleared that you didn't cause is theirs. Leave Runtimes in the state you found them; switch off only what you switched on.
 - **Ollama's first start takes ~40 s** (GPU discovery); loading `qwen3:8b` cold ~45 s. **LM Studio's `lms server start` fails on the reference machine** (stale `llmster-pid.lock` of LM Studio itself; leave it alone).
 - **PowerShell 5.1 reads `.ps1` files as ANSI**: keep scripts ASCII. `Set-Content -Encoding utf8` writes a BOM; the Daemon's JSON loaders strip it, other readers may not.
-- **Data the app writes**: `%LOCALAPPDATA%\reator-llm-local\` (`activity.json`, `cache.json`, `servers.json`) and `%TEMP%\reator-llm-local\` (Runtime stdout/stderr logs). Deleting `cache.json` makes model kinds show "—" until the Runtime runs once.
+- **Data the app writes**: `%LOCALAPPDATA%\reator-llm-local\` (`activity.json`, `cache.json`, `servers.json`, `settings.json`) and `%TEMP%\reator-llm-local\` (Runtime stdout/stderr logs). Deleting `cache.json` makes model kinds show "—" until the Runtime runs once.

@@ -909,6 +909,88 @@
         font: 500 16px var(--font-display);
         font-variant-numeric: tabular-nums;
       }
+      /* Integração MCP (ADR-0011): a switch (graphite off, yellow on) and configs to copy. */
+      .switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        border: 0;
+        background: transparent;
+        padding: 4px;
+        border-radius: 99px;
+        font: 500 12px var(--font-mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .switch-track {
+        position: relative;
+        width: 40px;
+        height: 22px;
+        border-radius: 99px;
+        border: 1px solid var(--line-2);
+        background: var(--surface-2);
+        transition:
+          background 0.25s,
+          border-color 0.25s;
+      }
+      .switch-track i {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--muted);
+        transition:
+          transform 0.25s var(--ease-out),
+          background 0.25s;
+      }
+      .switch[aria-checked="true"] {
+        color: var(--yellow);
+      }
+      .switch[aria-checked="true"] .switch-track {
+        background: var(--yellow-soft);
+        border-color: color-mix(in srgb, var(--yellow) 60%, transparent);
+      }
+      .switch[aria-checked="true"] .switch-track i {
+        transform: translateX(18px);
+        background: var(--yellow);
+      }
+      .intg-demo {
+        display: grid;
+        gap: 12px;
+        padding: 16px 20px;
+        border: 1px solid var(--line-2);
+        border-radius: var(--r-md);
+        background: var(--surface-2);
+      }
+      .intg-demo-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .intg-demo pre {
+        margin: 0;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: var(--bg);
+        overflow: auto;
+        font: 400 12.5px/1.55 var(--font-mono);
+      }
+      .hist-tag {
+        display: inline-block;
+        margin-right: 8px;
+        padding: 1px 7px;
+        border: 1px solid color-mix(in srgb, var(--coolant) 45%, transparent);
+        border-radius: 99px;
+        font: 500 10px/1.5 var(--font-mono);
+        letter-spacing: 0.08em;
+        color: var(--coolant);
+      }
     </style>
   </head>
   <body>
@@ -1169,6 +1251,48 @@
               resposta e os números; uma coluna em telas estreitas). Enviar vira Cancelar no mesmo
               lugar; a resposta é texto puro em mono, com rolagem própria; ✅/❌ e os números entram
               numa região anunciada. Borda amarela: a IA está em uso.
+            </p>
+          </div>
+          <div class="card" style="grid-column: 1/-1">
+            <span class="label">Integração MCP</span>
+            <div class="grid g2" style="margin-top: 16px">
+              <div class="intg-demo">
+                <div class="intg-demo-head">
+                  <div>
+                    <span class="label">Model Context Protocol</span>
+                    <div style="font: 500 20px var(--font-display); margin-top: 6px">
+                      Servidor MCP
+                    </div>
+                  </div>
+                  <button class="switch" role="switch" aria-checked="false" id="mcpSwitch">
+                    <span class="switch-track" aria-hidden="true"><i></i></span>
+                    <span class="switch-text">Desligado</span>
+                  </button>
+                </div>
+                <div style="font-size: 13px; color: var(--muted)">
+                  Só leitura. Pelo MCP nada liga, desliga, carrega, descarrega ou testa modelos.
+                </div>
+                <div style="font-size: 13px">
+                  <span class="hist-tag">MCP</span>Claude Code consultou via MCP · get_status,
+                  list_models · 7 chamadas
+                </div>
+              </div>
+              <div class="intg-demo">
+                <div class="intg-demo-head">
+                  <span class="label">Cursor · ~/.cursor/mcp.json</span>
+                  <button class="btn sm primary">Copiar configuração</button>
+                </div>
+                <pre><code>{
+  "mcpServers": {
+    "reator": { "url": "http://127.0.0.1:4317/mcp" }
+  }
+}</code></pre>
+              </div>
+            </div>
+            <p class="note">
+              Aba Integrações. A chave é grafite desligada e amarela ligada (desligada por padrão);
+              clique para alternar. As consultas dos agentes aparecem no Histórico com a etiqueta
+              MCP em ciano: só leem a máquina, não mudam nada.
             </p>
           </div>
           <div class="card">
@@ -1715,6 +1839,15 @@
       $("icons").innerHTML = Object.keys(ICONS)
         .map((n) => `<div class="icon-cell">${icon(n, 22)}${n}</div>`)
         .join("");
+    </script>
+    <script>
+      // The MCP switch demo toggles like the app's.
+      document.getElementById("mcpSwitch").addEventListener("click", (e) => {
+        const sw = e.currentTarget;
+        const on = sw.getAttribute("aria-checked") !== "true";
+        sw.setAttribute("aria-checked", String(on));
+        sw.querySelector(".switch-text").textContent = on ? "Ligado" : "Desligado";
+      });
     </script>
   </body>
 </html>

@@ -5,6 +5,7 @@ import type {
   LocalServer,
   Metrics,
   Notice,
+  SettingsView,
   Snapshot,
 } from "@reator-llm-local/shared";
 import type { ModelTest } from "../hooks/useModelTest.ts";
@@ -18,6 +19,7 @@ import { RuntimeCard } from "./RuntimeCard.tsx";
 import { PerformanceView } from "./PerformanceView.tsx";
 import { HistoryView } from "./HistoryView.tsx";
 import { ServersView } from "./ServersView.tsx";
+import { IntegrationsView } from "./IntegrationsView.tsx";
 
 export interface DashboardViewProps {
   snapshot: Snapshot | null;
@@ -34,14 +36,18 @@ export interface DashboardViewProps {
   onRemoveServer: (url: string) => void;
   /** The open Teste de modelo card (Controle and Servidores). */
   modelTest?: ModelTest;
+  /** Integrations: the MCP switch and agents connected (ADR-0011). */
+  settings?: SettingsView | null;
+  onToggleMcp?: (on: boolean) => Promise<string | null>;
 }
 
-type Tab = "control" | "usage" | "servers" | "history";
+type Tab = "control" | "usage" | "servers" | "history" | "integrations";
 const TABS: [Tab, string][] = [
   ["control", "Controle"],
   ["usage", "Desempenho"],
   ["servers", "Servidores"],
   ["history", "Histórico"],
+  ["integrations", "Integrações"],
 ];
 
 type Filter = "all" | "chat" | "embedding" | "loaded";
@@ -84,6 +90,8 @@ export function DashboardView({
   onAddServer,
   onRemoveServer,
   modelTest,
+  settings = null,
+  onToggleMcp = () => Promise.resolve(null),
 }: DashboardViewProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [tab, setTab] = useState<Tab>("control");
@@ -183,6 +191,8 @@ export function DashboardView({
             onRemove={onRemoveServer}
             modelTest={modelTest}
           />
+        ) : tab === "integrations" ? (
+          <IntegrationsView settings={settings} onToggleMcp={onToggleMcp} />
         ) : tab === "history" ? (
           <HistoryView events={events} snapshot={snapshot} onClear={onClearHistory} />
         ) : !snapshot ? (

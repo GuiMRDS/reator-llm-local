@@ -5,6 +5,7 @@ import type {
   LocalServer,
   Metrics,
   Notice,
+  SettingsView,
   Snapshot,
 } from "@reator-llm-local/shared";
 import { createDaemonClient, DaemonError, type DaemonClient } from "../api/daemon-client.ts";
@@ -35,6 +36,10 @@ export interface Dashboard {
   removeServer: (url: string) => Promise<void>;
   /** The open Teste de modelo card. */
   modelTest: ModelTest;
+  /** Integrations (ADR-0011); null until the Daemon sends them. */
+  settings: SettingsView | null;
+  /** Switches the MCP endpoint; resolves to an error message, or null when saved. */
+  setMcpEnabled: (on: boolean) => Promise<string | null>;
 }
 
 let localSeq = 0;
@@ -48,6 +53,7 @@ export function useDashboard(client?: DaemonClient): Dashboard {
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [metrics, setMetrics] = useState<Metrics[]>([]);
   const [servers, setServers] = useState<LocalServer[]>([]);
+  const [settings, setSettings] = useState<SettingsView | null>(null);
   const modelTest = useModelTest(clientRef);
 
   const onMetrics = useCallback((m: Metrics) => {
@@ -64,6 +70,7 @@ export function useDashboard(client?: DaemonClient): Dashboard {
         onSnapshot: setSnapshot,
         onActivity: setEvents,
         onServers: setServers,
+        onSettings: setSettings,
         onNotice: pushNotice,
         onConnectionChange: setConnected,
         onMetrics,
@@ -130,7 +137,19 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     await clientRef.current.removeServer(url).catch(() => {});
   }, []);
 
+  const setMcpEnabled = useCallback(async (on: boolean) => {
+    try {
+      // The new state arrives through the stream, for every open tab.
+      await clientRef.current.saveSettings({ mcp: { enabled: on } });
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+  }, []);
+
   return {
+    settings,
+    setMcpEnabled,
     modelTest,
     servers,
     refreshServers,

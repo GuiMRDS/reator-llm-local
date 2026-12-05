@@ -6,6 +6,8 @@ import {
   Metrics,
   ModelTestEvent,
   Notice,
+  Settings,
+  SettingsView,
   Snapshot,
   SSE_EVENTS,
 } from "@reator-llm-local/shared";
@@ -29,6 +31,8 @@ export interface DaemonHandlers {
   onActivity?(events: ActivityEvent[]): void;
   /** Local AI servers (well-known ports + added addresses). */
   onServers?(servers: LocalServer[]): void;
+  /** Integrations: the MCP switch, its address and the agents connected now. */
+  onSettings?(settings: SettingsView): void;
 }
 
 /** The UI's only way to reach the Daemon. Swap it for a fake in tests. */
@@ -44,6 +48,8 @@ export interface DaemonClient {
   /** Adds an address (maybe another machine); throws DaemonError when it's invalid. */
   addServer(url: string): Promise<void>;
   removeServer(url: string): Promise<void>;
+  /** Saves the user's choices (the MCP switch); throws DaemonError on failure. */
+  saveSettings(settings: Settings): Promise<void>;
   /**
    * Teste de modelo on a Runtime's loaded model: the answer's tokens, then one result.
    * Throws DaemonError before streaming when the Daemon refuses (not loaded, busy…).
@@ -170,6 +176,12 @@ export function createDaemonClient(baseUrl = ""): DaemonClient {
         );
         if (parsed.success) h.onServers?.(parsed.data);
       });
+      es.addEventListener(SSE_EVENTS.settings, (e) => {
+        const parsed = SettingsView.safeParse(
+          JSON.parse((e as MessageEvent<string>).data) as unknown,
+        );
+        if (parsed.success) h.onSettings?.(parsed.data);
+      });
       return () => es.close();
     },
 
@@ -180,6 +192,7 @@ export function createDaemonClient(baseUrl = ""): DaemonClient {
     refreshServers: () => post(`${baseUrl}/api/servers/refresh`, {}),
     addServer: (url) => post(`${baseUrl}/api/servers`, { url }),
     removeServer: (url) => post(`${baseUrl}/api/servers/remove`, { url }),
+    saveSettings: (settings) => post(`${baseUrl}/api/settings`, Settings.parse(settings)),
 
     testModel: (runtimeId, modelId, prompt, signal) =>
       postTest(
