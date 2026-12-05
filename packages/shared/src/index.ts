@@ -119,6 +119,8 @@ export const SSE_EVENTS = {
   metrics: "metrics",
   activity: "activity",
   servers: "servers",
+  /** Integrations (the MCP switch and its open sessions), whole state on every change. */
+  settings: "settings",
 } as const;
 
 export const ActivityKind = z.enum([
@@ -131,6 +133,8 @@ export const ActivityKind = z.enum([
   "loaded",
   "unloaded",
   "tested",
+  /** An agent read the Reator through MCP (ADR-0011): grouped per client. */
+  "queried",
 ]);
 export type ActivityKind = z.infer<typeof ActivityKind>;
 
@@ -165,6 +169,17 @@ export const ActivityEvent = z.object({
   activeMs: z.number().nullable().optional(),
   /** "tested" only: the outcome and numbers, never the question or the answer (ADR-0010). */
   test: z.lazy(() => ModelTestSummary).optional(),
+  /** "queried" only: who asked through MCP and what, never the arguments (ADR-0011). */
+  mcp: z
+    .object({
+      client: z.string(),
+      /** Tools and resources used, in the order first used. */
+      tools: z.array(z.string()),
+      calls: z.number(),
+      /** First call of this group (`at` is the latest). */
+      since: z.string(),
+    })
+    .optional(),
 });
 export type ActivityEvent = z.infer<typeof ActivityEvent>;
 
@@ -307,3 +322,32 @@ export const ModelTestEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("result"), result: ModelTestResult }),
 ]);
 export type ModelTestEvent = z.infer<typeof ModelTestEvent>;
+
+/* ---- Settings and integrations (ADR-0011) ---- */
+
+/** What the user chose, kept in settings.json. */
+export const Settings = z.object({
+  mcp: z.object({ enabled: z.boolean() }),
+});
+export type Settings = z.infer<typeof Settings>;
+
+export const DEFAULT_SETTINGS: Settings = { mcp: { enabled: false } };
+
+/** An agent connected to the MCP endpoint right now. */
+export const McpSession = z.object({
+  client: z.string(),
+  startedAt: z.string(),
+  lastAt: z.string(),
+});
+export type McpSession = z.infer<typeof McpSession>;
+
+/** GET /api/settings and the `settings` SSE event: the choice plus what it is doing now. */
+export const SettingsView = z.object({
+  mcp: z.object({
+    enabled: z.boolean(),
+    /** Address agents connect to, e.g. http://127.0.0.1:4317/mcp. */
+    url: z.string(),
+    sessions: z.array(McpSession),
+  }),
+});
+export type SettingsView = z.infer<typeof SettingsView>;

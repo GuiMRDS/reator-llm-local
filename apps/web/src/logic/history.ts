@@ -185,4 +185,6 @@ export const activityColor: Record<ActivityEvent["kind"], string> = {
   stopped: "var(--muted)",
   unloaded: "var(--muted)",
   tested: "var(--yellow)",
+  /** An agent only read (ADR-0011): the machine's color, not the AI's. */
+  queried: "var(--coolant)",
 };
