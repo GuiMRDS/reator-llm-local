@@ -25,6 +25,7 @@ import {
   type ModelTestEvent,
   type ModelTestResult,
 } from "@reator-llm-local/shared";
+import { createMcpEndpoint, registerMcpRoutes } from "./mcp/endpoint.ts";
 
 export interface ServerOptions {
   supervisor: RuntimeSupervisor;
@@ -125,11 +126,26 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   const settingsStore = opts.settings ?? createMemorySettingsStore();
   let settings = await settingsStore.load();
   const settingsListeners = new Set<(view: SettingsView) => void>();
+
+  // The read-only MCP endpoint (ADR-0011) sees getters only, never the Supervisor itself.
+  const mcp = createMcpEndpoint({
+    view: {
+      version: opts.version ?? "0.0.0",
+      snapshot: () => supervisor.getSnapshot(),
+      metrics: () => opts.metrics?.latest() ?? null,
+      activity: () => opts.activity?.list() ?? [],
+      servers: () => opts.servers?.list() ?? [],
+    },
+    activity: opts.activity,
+    port: opts.port,
+    enabled: settings.mcp.enabled,
+  });
+  registerMcpRoutes(app, mcp);
   const settingsView = (): SettingsView => ({
     mcp: {
       enabled: settings.mcp.enabled,
       url: `http://127.0.0.1:${opts.port}/mcp`,
-      sessions: [],
+      sessions: mcp.sessions(),
     },
   });
   const publishSettings = () => {
@@ -137,20 +153,25 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     for (const l of settingsListeners) l(view);
   };
 
+  const stopSessions = mcp.onSessionsChange(publishSettings);
+  app.addHook("onClose", async () => {
+    stopSessions();
+    await mcp.close();
+  });
+
   app.get("/api/settings", () => settingsView());
 
   app.post("/api/settings", async (req, reply) => {
     const parsed = Settings.safeParse(req.body);
     if (!parsed.success) {
-      return reply
-        .code(400)
-        .send({
-          error: "bad_request",
-          message: firstIssue(parsed.error, "Configuração inválida."),
-        });
+      return reply.code(400).send({
+        error: "bad_request",
+        message: firstIssue(parsed.error, "Configuração inválida."),
+      });
     }
     settings = parsed.data;
     await settingsStore.save(settings);
+    await mcp.setEnabled(settings.mcp.enabled);
     publishSettings();
     return settingsView();
   });
