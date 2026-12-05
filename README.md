@@ -21,7 +21,7 @@ Painel local (web + desktop) para ver e controlar os runtimes de IA instalados n
 | **Desempenho**  | Duas colunas lado a lado: **Computador** (CPU, Memória, Disco, Rede, GPU, no formato do Gerenciador de Tarefas) e **IA local** ("Toda a IA" — quanto da máquina a IA usa — e cada runtime: GPU, CPU, VRAM e memória dos processos dele). Gráficos dos últimos 60 s; cada um também pode ser visto como **Tabela**.                                                                                                                                                                                              |
 | **Servidores**  | Todo servidor de IA que responde nesta máquina (portas conhecidas: Ollama, LM Studio, llama.cpp, vLLM, KoboldCpp, Jan…) e os endereços que você adicionar, inclusive de outras máquinas: endereço para copiar (API do Ollama e compatível com OpenAI) e modelos expostos. Nunca liga, desliga ou carrega nada; **Testar conexão** envia uma pergunta curta ao modelo escolhido.                                                                                                                                 |
 | **Histórico**   | Uso por modelo (vezes carregado, tempo na memória, tempo em uso, velocidade do último teste) e a linha do tempo de tudo que aconteceu, com detalhes do modelo e durações. Botão **Limpar histórico** (com confirmação).                                                                                                                                                                                                                                                                                         |
-| **Integrações** | **Servidor MCP** para agentes de IA (Claude Code, Claude Desktop, OpenCode, Cursor, VS Code) consultarem esta máquina: chave liga/desliga (desligado por padrão), o endereço, os agentes conectados agora e a configuração pronta de cada agente com **Copiar configuração**. Só leitura.                                                                                                                                                                                                                       |
+| **Integrações** | **Servidor MCP** para agentes de IA (Claude Code, Claude Desktop, OpenCode, Cursor, VS Code) consultarem e administrarem esta máquina: nível **Desligado / Só leitura / Controle** (desligado por padrão), o endereço, os agentes conectados agora e a configuração pronta de cada agente com **Copiar configuração**.                                                                                                                                                                                          |
 | Topo (todas)    | Último evento + **Atividade** (histórico rápido com contador de novos), conexão com o daemon e RAM.                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 - **Tela inteira, sem rolagem** a partir de ~900×600; listas longas rolam dentro do próprio painel. Em telas menores (celular) a página rola normalmente.
@@ -48,9 +48,17 @@ npm run desktop    # app Electron: usa o daemon se já estiver rodando, senão i
 
 ### Usar com agentes (MCP)
 
-O Reator também é um **servidor MCP** (Model Context Protocol) **só de leitura**: agentes como Claude Code, Claude Desktop, OpenCode, Cursor e VS Code podem perguntar o que está instalado, ligado e na memória, quanto da máquina está livre, a velocidade medida de cada modelo e qual modelo já carregado serve para a tarefa. Pelo MCP nada liga, desliga, carrega, descarrega ou testa modelos ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md)).
+O Reator também é um **servidor MCP** (Model Context Protocol): agentes como Claude Code, Claude Desktop, OpenCode, Cursor e VS Code podem perguntar o que está instalado, ligado e na memória, quanto da máquina está livre, a velocidade medida de cada modelo e qual modelo já carregado serve para a tarefa. Você escolhe o que eles podem fazer ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md), [ADR-0012](docs/adr/0012-mcp-permission-levels-and-control.md)):
 
-1. Na aba **Integrações**, ligue o **Servidor MCP** (vem desligado; desligado, `http://127.0.0.1:4317/mcp` responde 404).
+| Nível          | O que os agentes podem                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Desligado**  | nada: `http://127.0.0.1:4317/mcp` responde 404 (o padrão)                                                                      |
+| **Só leitura** | consultar; nada liga, desliga, carrega, descarrega ou testa modelos                                                            |
+| **Controle**   | também ligar e desligar Runtimes, carregar e descarregar modelos, cancelar e testar, com as mesmas travas dos botões do Reator |
+
+No nível Controle, cada pedido de um agente aparece na tela como aviso ("Claude Code pediu: carregar qwen3:8b") e no Histórico. Trocar o nível desconecta os agentes, que se reconectam com as ferramentas do nível novo.
+
+1. Na aba **Integrações**, escolha o nível do **Servidor MCP** (vem desligado).
 2. Escolha o agente, clique em **Copiar configuração** e cole no arquivo indicado:
 
 | Agente         | Onde                                                      | Configuração                                                                                         |
@@ -63,7 +71,7 @@ O Reator também é um **servidor MCP** (Model Context Protocol) **só de leitur
 
 No Claude Code também dá para usar `claude mcp add --transport http reator http://127.0.0.1:4317/mcp`. O arquivo do Claude Desktop só aceita servidores por linha de comando: a ponte `mcp-remote` (pacote de terceiros) precisa do Node.js.
 
-Ferramentas: `get_status`, `list_models`, `get_resources`, `list_servers`, `get_model_benchmarks` (os últimos Testes de modelo do Histórico) e `recommend_model` (escolhe entre os modelos **já carregados**). Recursos: `reator://snapshot` e `reator://metrics`. Cada consulta aparece no **Histórico** como "consultou via MCP", com o nome do agente e as ferramentas, nunca os parâmetros; chamadas seguidas de um mesmo agente viram um evento só. Só programas desta máquina alcançam o endereço.
+Ferramentas de leitura: `get_status`, `list_models`, `get_resources`, `list_servers`, `get_model_benchmarks` (os últimos Testes de modelo do Histórico) e `recommend_model` (escolhe entre os modelos **já carregados**). No nível Controle, também `start_runtime`, `stop_runtime`, `load_model`, `unload_model`, `cancel` e `test_model` (só os números, nunca o texto da resposta); carregar leva até um minuto e, depois de 50 s, a ferramenta responde "ainda em andamento" sem cancelar. Recursos: `reator://snapshot` e `reator://metrics`. Cada consulta aparece no **Histórico** como "consultou via MCP", com o nome do agente e as ferramentas, nunca os parâmetros; chamadas seguidas de um mesmo agente viram um evento só. Só programas desta máquina alcançam o endereço.
 
 ### Arquivos que o app grava
 
@@ -96,7 +104,7 @@ npm run format            # Prettier (format:check só confere)
 npm run build             # web + daemon (o desktop compila no npm run desktop)
 ```
 
-**Testes (224):** regras de apresentação e o hook da web; Supervisor, Providers (contra HTTP falso com respostas reais gravadas), métricas e histórico no core; API do daemon e o MCP (com o cliente oficial do SDK); **testes de tela** que renderizam os componentes e os usam como um usuário; e, só no Windows, testes com **processos reais** (runtime fora da árvore do daemon) e o **laço real de métricas**.
+**Testes (237):** regras de apresentação e o hook da web; Supervisor, Providers (contra HTTP falso com respostas reais gravadas), métricas e histórico no core; API do daemon e o MCP (com o cliente oficial do SDK); **testes de tela** que renderizam os componentes e os usam como um usuário; e, só no Windows, testes com **processos reais** (runtime fora da árvore do daemon) e o **laço real de métricas**.
 
 **Qualidade automática:**
 

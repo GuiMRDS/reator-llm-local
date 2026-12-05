@@ -29,7 +29,7 @@ These hold the security and the user's promises. A change that bends one is an A
 - **Observing LM Studio goes over HTTP and `.gguf` scans**: every `lms` command wakes the LM Studio service, so `lms` is for Actions only (ADR-0003).
 - **Servidores is read-only**: the Daemon only sends GETs to the addresses it lists, except the Teste de modelo the user starts (one bounded question to a model the server exposes, ADR-0010); it never starts, stops, loads or unloads anything on a server it doesn't own (ADR-0008).
 - **A Teste de modelo never loads a model** and holds the Runtime's lock like an Ação; the Histórico keeps its numbers, never the question or the answer (ADR-0010).
-- **The MCP only reads** (ADR-0011): its tools get a `ReatorReadView` (getters), never the Supervisor or the ServerDirectory; it is off by default, and its calls reach the Histórico without their arguments.
+- **The MCP only changes state at the Controle level, always through the Supervisor** (ADR-0011, ADR-0012): the read tools get a `ReatorReadView` (getters) and the control tools only `perform` and `test`, with the same locks as the buttons; never the ServerDirectory. It is off by default, every agent request becomes an Aviso and a Histórico event, and calls reach the Histórico without their arguments.
 - **Windows specifics live behind two seams**, `MetricsSource` and `CommandRunner`, so the shared schemas, the Supervisor and the web stay portable (ADR-0008).
 
 ## Web UI
