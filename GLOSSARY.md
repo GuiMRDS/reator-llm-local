@@ -84,7 +84,7 @@ A soma de todos os Runtimes na aba Desempenho, comparada com a máquina inteira:
 **Tempo em uso**:
 A parte do Tempo na memória em que o Runtime estava de fato trabalhando (GPU acima de 10% ou CPU acima de 20%). É uma estimativa: com dois Modelos do mesmo Runtime carregados, os dois recebem o mesmo tempo.
 
-## Integrações
+## Agentes
 
 **Integração MCP** (_MCP endpoint_):
 O Reator como servidor MCP (Model Context Protocol) em `http://127.0.0.1:4317/mcp`, para agentes de IA (Claude Code, Claude Desktop, OpenCode, Cursor, VS Code) consultarem e administrarem esta máquina, conforme o Nível do MCP. Vem desligada; o nível se escolhe na aba Integrações.
@@ -97,6 +97,18 @@ _Avoid_: permissão de agente, modo admin
 **Pedido de agente** (_agent_action_):
 O Evento de atividade de um agente que pediu uma Ação ou um Teste de modelo pelo MCP, no nível Controle: "Claude Code pediu: carregar qwen3:8b". Vira também um Aviso na tela e aparece no menu Atividade, porque muda estado. Um evento por pedido, nunca agrupado.
 _Avoid_: comando remoto
+
+**Gateway** (_gateway_):
+O repasse do Reator em `http://127.0.0.1:4317/gateway/<runtime>` que deixa um agente de código usar um modelo local pelo Reator, que mede cada pedido. Repassa só conversa, embeddings e listagem; nunca liga um Runtime e só carrega modelo se o usuário permitir. Vem desligado.
+_Avoid_: proxy, túnel
+
+**Pedido pelo Gateway** (_usage record_):
+Um pedido de um agente a um modelo local pelo Gateway: agente, modelo, API, tokens de entrada e saída, tempo até o primeiro token, tokens/s, duração e resultado. Nunca o texto. Fica em `usage.json`, fora do Histórico.
+_Avoid_: log de conversa
+
+**Tokens gastos** (_token usage_):
+A soma dos tokens de entrada e saída dos Pedidos pelo Gateway, por dia, agente e modelo. Só os modelos locais: tokens de APIs na nuvem não passam pelo Reator.
+_Avoid_: custo, consumo de API
 
 **Consulta via MCP** (_queried_):
 O Evento de atividade de um agente que leu o Reator pelo MCP: o nome do agente, as ferramentas usadas e quantas chamadas, nunca os parâmetros. Chamadas seguidas do mesmo agente (até 10 min entre elas) viram um evento só. Não aparece no menu Atividade: não muda nada.
