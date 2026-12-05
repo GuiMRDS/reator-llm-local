@@ -9,11 +9,14 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SettingsView } from "@reator-llm-local/shared";
+import type { ActivityEvent, SettingsView } from "@reator-llm-local/shared";
 import type { DaemonClient, DaemonHandlers } from "../src/api/daemon-client.ts";
+import { ActivityMenu } from "../src/components/ActivityMenu.tsx";
 import { DashboardView } from "../src/components/DashboardView.tsx";
+import { HistoryView } from "../src/components/HistoryView.tsx";
 import { IntegrationsView } from "../src/components/IntegrationsView.tsx";
 import { useDashboard } from "../src/hooks/useDashboard.ts";
+import { eventDetails } from "../src/logic/history.ts";
 import { clientConfigs, sessionsLabel } from "../src/logic/integrations.ts";
 
 afterEach(cleanup);
@@ -178,5 +181,59 @@ describe("IntegrationsView", () => {
     ).toBe("Copiado");
     fireEvent.click(screen.getByRole("button", { name: "Claude Desktop" }));
     expect(screen.getByText(/precisa do Node\.js instalado/)).toBeTruthy();
+  });
+});
+
+describe("MCP queries in the Histórico", () => {
+  const queried = (id: number, client: string): ActivityEvent => ({
+    id,
+    at: new Date(Date.now() - 60_000).toISOString(),
+    kind: "queried",
+    runtimeId: null,
+    text: `${client} consultou via MCP · get_status · 3 chamadas`,
+    mcp: {
+      client,
+      tools: ["get_status"],
+      calls: 3,
+      since: new Date(Date.now() - 5 * 60_000).toISOString(),
+    },
+  });
+  const loaded: ActivityEvent = {
+    id: 1,
+    at: new Date(Date.now() - 120_000).toISOString(),
+    kind: "loaded",
+    runtimeId: "ollama",
+    modelId: "qwen3:8b",
+    text: "qwen3:8b carregado · 5,2 GB",
+  };
+
+  it("have a filter of their own and an MCP tag", () => {
+    render(
+      <HistoryView events={[queried(2, "Cursor"), loaded]} snapshot={null} onClear={vi.fn()} />,
+    );
+    const timeline = () => screen.getAllByRole("listitem").map((li) => li.textContent ?? "");
+    expect(timeline().some((t) => t.includes("MCPCursor consultou via MCP"))).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "MCP" }));
+    expect(timeline()).toEqual([expect.stringContaining("Cursor consultou via MCP")]);
+    fireEvent.click(screen.getByRole("button", { name: "Runtimes" }));
+    expect(screen.getByText("Nada neste filtro.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Modelos" }));
+    expect(timeline()).toEqual([expect.stringContaining("qwen3:8b carregado")]);
+  });
+
+  it("say how long the group of calls lasted", () => {
+    const [detail] = eventDetails(queried(2, "Cursor"));
+    expect(detail).toMatch(/^de \d\d:\d\d a \d\d:\d\d$/);
+  });
+
+  it("don't show in the top-bar Atividade nor count as new", () => {
+    localStorage.clear();
+    render(<ActivityMenu events={[queried(3, "Cursor"), loaded]} onOpenHistory={vi.fn()} />);
+    const btn = screen.getByRole("button", { name: /Atividade/ });
+    expect(btn.textContent).toContain("qwen3:8b carregado");
+    expect(btn.textContent).not.toContain("consultou");
+    expect(screen.getByLabelText("1 novas")).toBeTruthy();
+    fireEvent.click(btn);
+    expect(screen.queryByText(/consultou via MCP/)).toBeNull();
   });
 });

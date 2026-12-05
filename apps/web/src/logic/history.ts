@@ -16,6 +16,12 @@ export function formatDuration(ms: number | null | undefined): string {
   return `${Math.floor(h / 24)} d ${h % 24} h`;
 }
 
+const clock = (iso: string) =>
+  new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+/** The top-bar Atividade is about what changed: MCP queries change nothing (ADR-0011). */
+export const isChange = (e: ActivityEvent) => e.kind !== "queried";
+
 /** "8.2B · Q4_K_M · Chat": what the model is, from what the Runtime reported. */
 export function modelSpec(model: ActivityEvent["model"]): string | null {
   if (!model) return null;
@@ -42,6 +48,12 @@ export function eventDetails(e: ActivityEvent): string[] {
     case "stopped":
     case "error":
       if (e.durationMs != null) out.push(`ficou ligado ${formatDuration(e.durationMs)}`);
+      break;
+    case "queried":
+      // The text already says who and which tools; how long the group lasted is the detail.
+      if (e.mcp && e.mcp.since !== e.at) {
+        out.push(`de ${clock(e.mcp.since)} a ${clock(e.at)}`);
+      }
       break;
     case "tested": {
       const t = e.test;

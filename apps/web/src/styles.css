@@ -2687,3 +2687,16 @@ p.intg-ro {
     max-height: none;
   }
 }
+
+/* Histórico: an agent's MCP query (ADR-0011), the machine's color. */
+.hist-tag {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--coolant) 45%, transparent);
+  border-radius: 99px;
+  font: 500 10px/1.5 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--coolant);
+  vertical-align: 1px;
+}
