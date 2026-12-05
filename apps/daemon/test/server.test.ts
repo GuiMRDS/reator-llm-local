@@ -139,11 +139,19 @@ describe("daemon HTTP API", () => {
 
     provider.failNext.start = "boom";
     await supervisor.perform({ kind: "start", runtimeId: "ollama" }).catch(() => {});
-    await readUntil(4);
-    expect(events.map((e) => e.event)).toEqual(["snapshot", "snapshot", "snapshot", "notice"]);
-    expect(events[1]!.data.runtimes[0].state).toBe("starting");
-    expect(events[2]!.data.runtimes[0]).toMatchObject({ state: "error", error: "boom" });
-    expect(events[3]!.data).toMatchObject({ level: "error", runtimeId: "ollama" });
+    await readUntil(5);
+    // On connect: the snapshot, then the settings (ADR-0011); then the changes.
+    expect(events.map((e) => e.event)).toEqual([
+      "snapshot",
+      "settings",
+      "snapshot",
+      "snapshot",
+      "notice",
+    ]);
+    expect(events[1]!.data.mcp).toMatchObject({ enabled: false, sessions: [] });
+    expect(events[2]!.data.runtimes[0].state).toBe("starting");
+    expect(events[3]!.data.runtimes[0]).toMatchObject({ state: "error", error: "boom" });
+    expect(events[4]!.data).toMatchObject({ level: "error", runtimeId: "ollama" });
     await reader.cancel();
     res.destroy();
   });

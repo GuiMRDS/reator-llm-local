@@ -10,13 +10,17 @@ import {
   type ServerDirectory,
   type MetricsMonitor,
   type RuntimeSupervisor,
+  type SettingsStore,
+  createMemorySettingsStore,
 } from "@reator-llm-local/core";
 import {
   Action,
   APP_ID,
   ModelTestRequest,
   ServerTestRequest,
+  Settings,
   SSE_EVENTS,
+  type SettingsView,
   type ApiError,
   type ModelTestEvent,
   type ModelTestResult,
@@ -30,6 +34,8 @@ export interface ServerOptions {
   activity?: ActivityLog;
   /** Local AI servers: well-known ports + addresses the user added (optional). */
   servers?: ServerDirectory;
+  /** The user's choices (the MCP switch, ADR-0011). Default: in memory, MCP off. */
+  settings?: SettingsStore;
   /** Built web UI (apps/web/dist). Skipped if missing. */
   webDir?: string;
   /** Host headers accepted (DNS-rebinding guard). Default: localhost/127.0.0.1 on `port`. */
@@ -113,6 +119,40 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
         .code(415)
         .send({ error: "bad_request", message: "Content-Type deve ser application/json." });
     }
+  });
+
+  // Settings: what the user chose, plus what it is doing now; every change goes to the SSE.
+  const settingsStore = opts.settings ?? createMemorySettingsStore();
+  let settings = await settingsStore.load();
+  const settingsListeners = new Set<(view: SettingsView) => void>();
+  const settingsView = (): SettingsView => ({
+    mcp: {
+      enabled: settings.mcp.enabled,
+      url: `http://127.0.0.1:${opts.port}/mcp`,
+      sessions: [],
+    },
+  });
+  const publishSettings = () => {
+    const view = settingsView();
+    for (const l of settingsListeners) l(view);
+  };
+
+  app.get("/api/settings", () => settingsView());
+
+  app.post("/api/settings", async (req, reply) => {
+    const parsed = Settings.safeParse(req.body);
+    if (!parsed.success) {
+      return reply
+        .code(400)
+        .send({
+          error: "bad_request",
+          message: firstIssue(parsed.error, "Configuração inválida."),
+        });
+    }
+    settings = parsed.data;
+    await settingsStore.save(settings);
+    publishSettings();
+    return settingsView();
   });
 
   app.get("/api/health", () => ({ app: APP_ID, version: opts.version ?? "0.0.0" }));
@@ -242,6 +282,9 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     const unsubscribeActivity = opts.activity?.subscribe((list) => send(SSE_EVENTS.activity, list));
     if (opts.servers) send(SSE_EVENTS.servers, opts.servers.list());
     const unsubscribeServers = opts.servers?.subscribe((list) => send(SSE_EVENTS.servers, list));
+    send(SSE_EVENTS.settings, settingsView());
+    const onSettings = (view: SettingsView) => send(SSE_EVENTS.settings, view);
+    settingsListeners.add(onSettings);
     const latest = opts.metrics?.latest();
     if (latest) send(SSE_EVENTS.metrics, latest);
     const unsubscribeMetrics = opts.metrics?.subscribe((m) => send(SSE_EVENTS.metrics, m));
@@ -251,6 +294,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       unsubscribeMetrics?.();
       unsubscribeActivity?.();
       unsubscribeServers?.();
+      settingsListeners.delete(onSettings);
       clearInterval(ping);
     });
   });
