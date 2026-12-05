@@ -23,6 +23,8 @@ export interface ModelRowProps {
   onRunTest?: (prompt: string) => void;
   onCancelTest?: () => void;
   onCloseTest?: () => void;
+  /** Agents using this model through the Gateway now (ADR-0013): a test measures less. */
+  agentTraffic?: string[];
 }
 
 const noop = () => {};
@@ -37,6 +39,7 @@ export function ModelRow({
   onRunTest = noop,
   onCancelTest = noop,
   onCloseTest = noop,
+  agentTraffic = [],
 }: ModelRowProps) {
   const c = modelControls(runtime, m);
   const testButton = useRef<HTMLButtonElement>(null);
@@ -145,6 +148,7 @@ export function ModelRow({
           where={runtime.displayName}
           embedding={m.kind === "embedding"}
           mayLoad={false}
+          agentTraffic={agentTraffic}
           state={test}
           onRun={onRunTest}
           onCancel={onCancelTest}

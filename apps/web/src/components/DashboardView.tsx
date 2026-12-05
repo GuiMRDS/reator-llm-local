@@ -8,6 +8,7 @@ import type {
   SettingsView,
   Snapshot,
   McpLevel,
+  UsageView,
 } from "@reator-llm-local/shared";
 import type { ModelTest } from "../hooks/useModelTest.ts";
 import { testTargetKey } from "../logic/model-test.ts";
@@ -20,7 +21,8 @@ import { RuntimeCard } from "./RuntimeCard.tsx";
 import { PerformanceView } from "./PerformanceView.tsx";
 import { HistoryView } from "./HistoryView.tsx";
 import { ServersView } from "./ServersView.tsx";
-import { IntegrationsView } from "./IntegrationsView.tsx";
+import { AgentsView } from "./AgentsView.tsx";
+import { agentsOn } from "../logic/agents.ts";
 
 export interface DashboardViewProps {
   snapshot: Snapshot | null;
@@ -40,15 +42,18 @@ export interface DashboardViewProps {
   /** Integrations: the MCP level and agents connected (ADR-0011, ADR-0012). */
   settings?: SettingsView | null;
   onMcpLevel?: (level: McpLevel) => Promise<string | null>;
+  /** Gateway requests and token totals (ADR-0013). */
+  usage?: UsageView | null;
+  onGateway?: (patch: { enabled?: boolean; allowLoad?: boolean }) => Promise<string | null>;
 }
 
-type Tab = "control" | "usage" | "servers" | "history" | "integrations";
+type Tab = "control" | "usage" | "servers" | "history" | "agents";
 const TABS: [Tab, string][] = [
   ["control", "Controle"],
   ["usage", "Desempenho"],
   ["servers", "Servidores"],
   ["history", "Histórico"],
-  ["integrations", "Integrações"],
+  ["agents", "Agentes"],
 ];
 
 type Filter = "all" | "chat" | "embedding" | "loaded";
@@ -93,6 +98,8 @@ export function DashboardView({
   modelTest,
   settings = null,
   onMcpLevel = () => Promise.resolve(null),
+  usage = null,
+  onGateway = () => Promise.resolve(null),
 }: DashboardViewProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [tab, setTab] = useState<Tab>("control");
@@ -112,6 +119,8 @@ export function DashboardView({
     ({ m }) => filter === "all" || (filter === "loaded" ? m.loaded !== null : m.kind === filter),
   );
   const running = snapshot?.runtimes.filter((r) => r.state === "running").length ?? 0;
+  const trafficOn = (runtimeId: string, modelId: string) =>
+    agentsOn(usage?.live ?? [], runtimeId, modelId);
 
   return (
     <div className={`wrap view-${tab}`}>
@@ -183,7 +192,7 @@ export function DashboardView({
 
       <main className="view" id="view" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === "usage" ? (
-          <PerformanceView snapshot={snapshot} metrics={metrics} />
+          <PerformanceView snapshot={snapshot} metrics={metrics} live={usage?.live ?? []} />
         ) : tab === "servers" ? (
           <ServersView
             servers={servers}
@@ -192,8 +201,14 @@ export function DashboardView({
             onRemove={onRemoveServer}
             modelTest={modelTest}
           />
-        ) : tab === "integrations" ? (
-          <IntegrationsView settings={settings} onMcpLevel={onMcpLevel} />
+        ) : tab === "agents" ? (
+          <AgentsView
+            settings={settings}
+            usage={usage}
+            snapshot={snapshot}
+            onMcpLevel={onMcpLevel}
+            onGateway={onGateway}
+          />
         ) : tab === "history" ? (
           <HistoryView events={events} snapshot={snapshot} onClear={onClearHistory} />
         ) : !snapshot ? (
@@ -274,6 +289,7 @@ export function DashboardView({
                         model={m}
                         index={i}
                         onAction={onAction}
+                        agentTraffic={trafficOn(r.id, m.id)}
                         {...(modelTest && {
                           test:
                             openKey ===

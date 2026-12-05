@@ -6,8 +6,9 @@ import {
   Metrics,
   ModelTestEvent,
   Notice,
-  Settings,
+  SettingsPatch,
   SettingsView,
+  UsageView,
   Snapshot,
   SSE_EVENTS,
 } from "@reator-llm-local/shared";
@@ -33,6 +34,8 @@ export interface DaemonHandlers {
   onServers?(servers: LocalServer[]): void;
   /** Integrations: the MCP level, its address and the agents connected now. */
   onSettings?(settings: SettingsView): void;
+  /** Gateway requests: live, recent, daily totals (ADR-0013). */
+  onUsage?(usage: UsageView): void;
 }
 
 /** The UI's only way to reach the Daemon. Swap it for a fake in tests. */
@@ -49,7 +52,8 @@ export interface DaemonClient {
   addServer(url: string): Promise<void>;
   removeServer(url: string): Promise<void>;
   /** Saves the user's choices (the MCP level); throws DaemonError on failure. */
-  saveSettings(settings: Settings): Promise<void>;
+  /** Saves part of the settings; what is left out stays as it is. */
+  saveSettings(patch: SettingsPatch): Promise<void>;
   /**
    * Teste de modelo on a Runtime's loaded model: the answer's tokens, then one result.
    * Throws DaemonError before streaming when the Daemon refuses (not loaded, busy…).
@@ -182,6 +186,10 @@ export function createDaemonClient(baseUrl = ""): DaemonClient {
         );
         if (parsed.success) h.onSettings?.(parsed.data);
       });
+      es.addEventListener(SSE_EVENTS.usage, (e) => {
+        const parsed = UsageView.safeParse(JSON.parse((e as MessageEvent<string>).data) as unknown);
+        if (parsed.success) h.onUsage?.(parsed.data);
+      });
       return () => es.close();
     },
 
@@ -192,7 +200,7 @@ export function createDaemonClient(baseUrl = ""): DaemonClient {
     refreshServers: () => post(`${baseUrl}/api/servers/refresh`, {}),
     addServer: (url) => post(`${baseUrl}/api/servers`, { url }),
     removeServer: (url) => post(`${baseUrl}/api/servers/remove`, { url }),
-    saveSettings: (settings) => post(`${baseUrl}/api/settings`, Settings.parse(settings)),
+    saveSettings: (patch) => post(`${baseUrl}/api/settings`, SettingsPatch.parse(patch)),
 
     testModel: (runtimeId, modelId, prompt, signal) =>
       postTest(

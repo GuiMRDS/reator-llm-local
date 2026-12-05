@@ -1,4 +1,4 @@
-/** Pure rules for the "Integrações" tab: what each agent needs to reach the MCP (ADR-0011). */
+/** Pure rules for the "Agentes" tab: what each agent needs to reach the MCP (ADR-0011). */
 
 /** Name of the server in every client's config. */
 export const MCP_SERVER_NAME = "reator";
@@ -11,7 +11,7 @@ export interface ConfigSnippet {
 }
 
 export interface ClientConfig {
-  id: "claude-code" | "claude-desktop" | "opencode" | "cursor" | "vscode";
+  id: string;
   name: string;
   /** Where the config goes. */
   where: string;

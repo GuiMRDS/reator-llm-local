@@ -21,6 +21,8 @@ export function App() {
       modelTest={d.modelTest}
       settings={d.settings}
       onMcpLevel={d.setMcpLevel}
+      usage={d.usage}
+      onGateway={d.setGateway}
     />
   );
 }

@@ -264,10 +264,8 @@ describe("Acessibilidade", () => {
     );
     expect(document.activeElement?.id).toBe("tab-usage");
     fireEvent.keyDown(screen.getByRole("tab", { name: "Desempenho" }), { key: "End" });
-    expect(screen.getByRole("tab", { name: "Integrações" }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Integrações" }), { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "Agentes" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Agentes" }), { key: "ArrowRight" });
     expect(screen.getByRole("tab", { name: "Controle" }).getAttribute("aria-selected")).toBe(
       "true",
     );
