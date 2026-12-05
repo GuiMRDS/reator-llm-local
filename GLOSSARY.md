@@ -83,3 +83,13 @@ A soma de todos os Runtimes na aba Desempenho, comparada com a máquina inteira:
 
 **Tempo em uso**:
 A parte do Tempo na memória em que o Runtime estava de fato trabalhando (GPU acima de 10% ou CPU acima de 20%). É uma estimativa: com dois Modelos do mesmo Runtime carregados, os dois recebem o mesmo tempo.
+
+## Integrações
+
+**Integração MCP** (_MCP endpoint_):
+O Reator como servidor MCP (Model Context Protocol) em `http://127.0.0.1:4317/mcp`, para agentes de IA (Claude Code, Claude Desktop, OpenCode, Cursor, VS Code) consultarem esta máquina. Só de leitura: pelo MCP nada liga, desliga, carrega, descarrega ou testa modelos. Vem desligada; liga-se na aba Integrações.
+_Avoid_: API para agentes, plugin
+
+**Consulta via MCP** (_queried_):
+O Evento de atividade de um agente que leu o Reator pelo MCP: o nome do agente, as ferramentas usadas e quantas chamadas, nunca os parâmetros. Chamadas seguidas do mesmo agente (até 10 min entre elas) viram um evento só. Não aparece no menu Atividade: não muda nada.
+_Avoid_: acesso, log de chamadas

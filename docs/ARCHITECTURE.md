@@ -13,10 +13,14 @@ flowchart LR
   W -->|same URL| D
   Desktop -. "adopts or spawns" .-> D
 
+  Agent["Agents (Claude Code, Cursor, OpenCode, VS Code…)"] -->|"POST /mcp (off by default)"| MCP
+
   subgraph D["apps/daemon (Fastify, 127.0.0.1:4317)"]
     R["REST /api/*  +  SSE /api/events"]
+    MCP["/mcp: read-only MCP tools<br/>over ReatorReadView"]
     S["static: apps/web/dist"]
   end
+  MCP -. getters only .-> SUP
 
   R --> SUP
   R --> MM
@@ -45,7 +49,7 @@ flowchart LR
   LA -->|lms server/load/unload| LM
 ```
 
-`packages/shared` holds the zod schemas (Snapshot, Action, Notice, Metrics, ActivityEvent) used by both the Daemon and the web UI.
+`packages/shared` holds the zod schemas (Snapshot, Action, Notice, Metrics, ActivityEvent, Settings) used by both the Daemon and the web UI, and in `@reator-llm-local/shared/mcp` the inputs and outputs of the MCP tools.
 
 ## Modules
 
@@ -139,6 +143,8 @@ interface ActivityLog {
 }
 ```
 
+`recordQuery({ client, tool })` records an MCP call (ADR-0011) as a `queried` event ("Cursor consultou via MCP · get_status · 3 chamadas") with `mcp { client, tools, calls, since }`, never the arguments. Calls of one client up to 10 min after its last one update that event (same id, moved to the top) instead of adding one per call. `sanitizeClientName` keeps the client's self-chosen name to 64 characters without control characters.
+
 `recordTest(record)` turns a finished Teste de modelo into a `tested` event ("qwen3:8b testado · 42,5 tokens/s") with only its numbers (`test: ModelTestSummary`), never the question or the answer; cancelled tests are skipped. Server tests have `runtimeId: null` and `server { url, name }`.
 
 Turns consecutive Snapshots into `ActivityEvent`s ("Ollama ligado", "qwen3:8b carregado · 5.2 GB", "… saiu da memória") with the model's details and durations: start-up time, load time, time in memory, time switched on, and busy time while loaded (Runtime processes above 10% GPU or 20% CPU). Keeps the newest 200 in `%LOCALAPPDATA%\reator-llm-local\activity.json` with a `lastId` so ids never go back (ADR-0004).
@@ -171,9 +177,13 @@ Finds local AI servers: the well-known ports of this machine (Ollama 11434, LM S
 - `POST /api/activity/clear` → forgets the history
 - `GET /api/servers` → `LocalServer[]`; `POST /api/servers/refresh` checks now; `POST /api/servers` `{ url }` adds (400 when invalid); `POST /api/servers/remove` `{ url }`
 - `POST /api/models/:runtimeId/:modelId/test` `{ prompt? }` (ids URL-encoded; prompt trimmed, 1–500 characters, default "Responda apenas: OK") and `POST /api/servers/test` `{ url, modelId, prompt? }` → the Teste de modelo (ADR-0010). Refusals come first as JSON with the usual codes (400 bad body, 404, 409, 422); otherwise `200 application/x-ndjson`, one `ModelTestEvent` per line: `{type:"token",text}`… `{type:"reasoning"}`… then one `{type:"result",result}`. Closing the request (Cancelar, closed tab) aborts the test. Finished tests go to the Histórico.
-- `GET /api/events` → SSE: `snapshot` (whole Snapshot, it's small), `notice`, `metrics` (every sample, ~2.5 s) and `activity` (the whole list after every change) and `servers` (the whole list when it changes). On connect it sends the current Snapshot, the history and the latest Metrics.
+- `GET /api/events` → SSE: `snapshot` (whole Snapshot, it's small), `notice`, `metrics` (every sample, ~2.5 s) and `activity` (the whole list after every change), `servers` (the whole list when it changes) and `settings` (the MCP switch, its address and the agents connected; on every change). On connect it sends the current Snapshot, the history, the settings and the latest Metrics.
+- `GET /api/settings` → `SettingsView` `{ mcp: { enabled, url, sessions[] } }`; `POST /api/settings` `{ mcp: { enabled } }` saves `settings.json` (400 when invalid) and answers the new view.
+- `/mcp` → the read-only MCP endpoint (ADR-0011), below.
 - `POST /api/actions` with an `Action` body (`{ kind, runtimeId, modelId? }`). It waits for the Action to finish. Errors: 404 not_found, 409 conflict, 422 not_allowed, 502 action_failed. Model ids go in the body because LM Studio keys contain `/`. `{ kind: "cancel", runtimeId }` aborts the start or load in progress and answers when it has been undone; the cancelled request then answers `200 { ok: false, cancelled: true }` (not an error).
 - `/*` → `apps/web/dist`
+
+**MCP endpoint** (`apps/daemon/src/mcp/`, ADR-0011). `tools.ts` holds the six tools as pure functions of a `ReatorReadView` (`version`, `snapshot()`, `metrics()`, `activity()`, `servers()`): getters only, so no tool can reach `perform`, `test` or the ServerDirectory's probes. `endpoint.ts` serves them with the SDK's `StreamableHTTPServerTransport`: one `McpServer` + transport per session (`Mcp-Session-Id`, in memory, at most 16, closed after 30 min idle), `enableJsonResponse`, `GET` 405, unknown session 404, no session and no `initialize` 400. Off (the default) → 404, and switching off closes every session. A request with an `Origin` other than the Daemon's own gets 403. Tools: `get_status`, `list_models`, `get_resources`, `list_servers`, `get_model_benchmarks` (the `tested` events of the Histórico), `recommend_model` (loaded models only, ranked by the latest test; `recommended: null` with the reason otherwise); every one `readOnlyHint: true`, with input and output JSON Schema from the zod in `packages/shared/src/mcp.ts`, answering `structuredContent` plus a text block (one-line summary + the JSON). Resources: `reator://snapshot`, `reator://metrics`. Every call and read becomes `activity.recordQuery` with the session's `clientInfo.name`.
 
 Guard: requests whose `Host` isn't `127.0.0.1|localhost:<port>` get 403 (DNS rebinding), and POSTs without `Content-Type: application/json` get 415 (a cross-site page can't send them without a CORS preflight, which the Daemon never grants). Binding to localhost alone doesn't stop a web page in your browser from calling the Daemon.
 
@@ -184,13 +194,14 @@ Timeouts: Ollama start 90 s (cold start does GPU discovery before opening its po
 Logic (no JSX, tested):
 
 - `api/daemon-client.ts`: the only way to reach the Daemon (EventSource + JSON POSTs, zod-validated). Swapped for a fake in tests.
-- `hooks/useDashboard.ts`: exposes `{ snapshot, connected, notices, events, metrics, perform, dismissNotice, clearActivity, servers…, modelTest }`; keeps ~6 min of Metrics.
+- `hooks/useDashboard.ts`: exposes `{ snapshot, connected, notices, events, metrics, perform, dismissNotice, clearActivity, servers…, modelTest, settings, setMcpEnabled }`; keeps ~6 min of Metrics.
 - `hooks/useModelTest.ts`: the one open Teste de modelo card (`target`, `state`, `toggle`, `run`, `cancel`, `close`); reads the NDJSON stream from `daemon-client` (`testModel` / `testServer`); Cancelar aborts the request and sends the `cancel` Ação; leaving the tab closes the card.
+- `logic/integrations.ts` (each agent's MCP config to copy, the sessions label).
 - `logic/present.ts` (labels, which buttons are enabled, bytes), `logic/performance.ts` (the Desempenho view model: resources, 60 s series, scales, stats), `logic/history.ts` (durations, event details, usage per model, days), `logic/servers.ts` (endpoints to copy, labels, order), `logic/model-test.ts` (card state from stream lines, metrics and headline in pt-BR).
 
 Visual (props in, callbacks out; the Reator DS in `styles.css`):
 
-- `DashboardView` (top bar, tabs, full-screen layout), `RuntimeCard`, `Gauge`, `ModelRow`, `ActivityMenu`, `PerformanceView` (two columns: computer | local AI, each with its own pick) + `PerfChart`, `ServersView`, `HistoryView`, `ModelTestCard` (row expansion: question, streaming answer in a `role="log"` box, ✅/❌ in a polite live region), `NoticeList`, `Icon`.
+- `DashboardView` (top bar, tabs, full-screen layout), `RuntimeCard`, `Gauge`, `ModelRow`, `ActivityMenu`, `PerformanceView` (two columns: computer | local AI, each with its own pick) + `PerfChart`, `ServersView`, `HistoryView`, `IntegrationsView` (the MCP switch, address, agents connected, a config per agent), `CopyField`, `ModelTestCard` (row expansion: question, streaming answer in a `role="log"` box, ✅/❌ in a polite live region), `NoticeList`, `Icon`.
 
 Each tab fits the viewport (no page scroll) from ~900×600 up; long lists scroll inside their panel; below that the page scrolls normally.
 
@@ -237,17 +248,20 @@ Each slice ends with something visible and tests at the interface of the modules
 
 11. **Teste de modelo** (ADR-0010): `testModel` / `testEmbedding` on the Providers, `Supervisor.test` under the Runtime's lock, `ServerDirectory.test`, NDJSON routes, the card in Controle and Servidores, "testado" in the Histórico.
 
+12. **MCP, read-only** (ADR-0011): `settings.json` and `/api/settings`, `ActivityLog.recordQuery`, the six tools over `ReatorReadView`, the `/mcp` Streamable HTTP endpoint, the Integrações tab and the MCP filter of the Histórico.
+
 ## Testing and CI
 
-| Layer               | What                                                                                                                                                                                                                                                                              | Where                                                                          |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Presenters and hook | pure rules (`present`, `performance`, `history`), `useDashboard` against a fake `DaemonClient`                                                                                                                                                                                    | `apps/web/test/useDashboard.test.tsx`                                          |
-| Screens             | the real components rendered in jsdom and driven by role and accessible name (buttons send the right Action, tabs and arrow keys, Atividade unread count, Limpar asks first, chart tables)                                                                                        | `apps/web/test/components.test.tsx`                                            |
-| Core                | Supervisor with `FakeProvider`; Ollama and LM Studio adapters against a fake HTTP server serving payloads captured from the real Runtimes; metrics parsing; ActivityLog with a fake clock and a real temp file                                                                    | `packages/core/test/`                                                          |
-| Daemon              | HTTP API, guards (Host, JSON), SSE, metrics and activity endpoints                                                                                                                                                                                                                | `apps/daemon/test/`                                                            |
-| Windows only        | real processes through `NodeCommandRunner` (the Runtime's parent is not the test process; a crash reports its stderr) and the real PowerShell/CIM metrics loop                                                                                                                    | `packages/core/test/*.windows.test.ts`                                         |
-| Real Runtime        | Ollama start → load → unload → stop, only with `INTEGRATION=1`                                                                                                                                                                                                                    | `packages/core/test/ollama.integration.test.ts`                                |
-| Teste de modelo     | HTTP clients against recorded Ollama streams (native and `/v1`), Providers, Supervisor lock and cancel, ServerDirectory, NDJSON routes, the card on screen; with `INTEGRATION=1`, the real Ollama (`INTEGRATION_CHAT_MODEL`, `INTEGRATION_EMBED_MODEL`, models already installed) | `*model-test*.test.ts(x)`, `packages/core/test/model-test.integration.test.ts` |
+| Layer               | What                                                                                                                                                                                                                                                                                                                                                                                                                                         | Where                                                                                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Presenters and hook | pure rules (`present`, `performance`, `history`), `useDashboard` against a fake `DaemonClient`                                                                                                                                                                                                                                                                                                                                               | `apps/web/test/useDashboard.test.tsx`                                                                        |
+| Screens             | the real components rendered in jsdom and driven by role and accessible name (buttons send the right Action, tabs and arrow keys, Atividade unread count, Limpar asks first, chart tables)                                                                                                                                                                                                                                                   | `apps/web/test/components.test.tsx`                                                                          |
+| Core                | Supervisor with `FakeProvider`; Ollama and LM Studio adapters against a fake HTTP server serving payloads captured from the real Runtimes; metrics parsing; ActivityLog with a fake clock and a real temp file                                                                                                                                                                                                                               | `packages/core/test/`                                                                                        |
+| Daemon              | HTTP API, guards (Host, JSON), SSE, metrics and activity endpoints                                                                                                                                                                                                                                                                                                                                                                           | `apps/daemon/test/`                                                                                          |
+| Windows only        | real processes through `NodeCommandRunner` (the Runtime's parent is not the test process; a crash reports its stderr) and the real PowerShell/CIM metrics loop                                                                                                                                                                                                                                                                               | `packages/core/test/*.windows.test.ts`                                                                       |
+| Real Runtime        | Ollama start → load → unload → stop, only with `INTEGRATION=1`                                                                                                                                                                                                                                                                                                                                                                               | `packages/core/test/ollama.integration.test.ts`                                                              |
+| MCP                 | each tool against the Supervisor with `FakeProvider`, a real ActivityLog and fake metrics/servers (`apps/daemon/test/mcp-tools.test.ts`); end to end with the SDK's own `Client` over HTTP: every tool and resource, nothing changed (no Action, test, server probe or other route), off = 404, foreign Origin/Host = 403, 16 sessions; `recordQuery` grouping; settings file and routes; the Integrações tab and Histórico filter on screen | `apps/daemon/test/mcp-*.test.ts`, `apps/daemon/test/settings.test.ts`, `apps/web/test/integrations.test.tsx` |
+| Teste de modelo     | HTTP clients against recorded Ollama streams (native and `/v1`), Providers, Supervisor lock and cancel, ServerDirectory, NDJSON routes, the card on screen; with `INTEGRATION=1`, the real Ollama (`INTEGRATION_CHAT_MODEL`, `INTEGRATION_EMBED_MODEL`, models already installed)                                                                                                                                                            | `*model-test*.test.ts(x)`, `packages/core/test/model-test.integration.test.ts`                               |
 
 CI is one workflow per check in `.github/workflows/`, each its own PR check (and required status check): `eslint.yml` (`npm run lint -- --max-warnings=0`), `prettier.yml` (`npm run format:check`) and `typecheck.yml` on `ubuntu-latest`; `test.yml` (`npm test`, everything above except the real-Runtime test) and `build.yml` on `windows-latest`. All run on every pull request into `main` and every push to `main`; each starts with the shared local action `.github/actions/setup` (Node 24, the only place CI pins it, and `npm ci` with Electron's binary skipped). A newer push to a PR cancels its older run; every commit on `main` keeps its own. Dependabot (`.github/dependabot.yml`) bumps the Actions weekly in one grouped PR; npm dependencies are updated by hand. Multi-OS runs and the `v*` release workflow come with the installer stage (ADR-0007, ADR-0008).
 

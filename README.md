@@ -15,13 +15,14 @@ Painel local (web + desktop) para ver e controlar os runtimes de IA instalados n
 
 ## O que ele faz
 
-| Aba            | O que mostra                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Controle**   | Cada runtime como um núcleo (anel de memória, estado ao vivo) com **Ligar/Desligar**, e a biblioteca de modelos com **Carregar/Descarregar**, filtros e uso de RAM/VRAM. Enquanto algo liga ou carrega, **Cancelar** interrompe e desfaz (sem tocar nos arquivos do modelo). **Testar** (em modelos na memória) faz uma pergunta curta e mostra a resposta chegando, o tempo até o primeiro token, tokens/s e o tempo total; em modelos de embedding, gera o embedding de uma frase fixa e mostra as dimensões. |
-| **Desempenho** | Duas colunas lado a lado: **Computador** (CPU, Memória, Disco, Rede, GPU, no formato do Gerenciador de Tarefas) e **IA local** ("Toda a IA" — quanto da máquina a IA usa — e cada runtime: GPU, CPU, VRAM e memória dos processos dele). Gráficos dos últimos 60 s; cada um também pode ser visto como **Tabela**.                                                                                                                                                                                              |
-| **Servidores** | Todo servidor de IA que responde nesta máquina (portas conhecidas: Ollama, LM Studio, llama.cpp, vLLM, KoboldCpp, Jan…) e os endereços que você adicionar, inclusive de outras máquinas: endereço para copiar (API do Ollama e compatível com OpenAI) e modelos expostos. Nunca liga, desliga ou carrega nada; **Testar conexão** envia uma pergunta curta ao modelo escolhido.                                                                                                                                 |
-| **Histórico**  | Uso por modelo (vezes carregado, tempo na memória, tempo em uso, velocidade do último teste) e a linha do tempo de tudo que aconteceu, com detalhes do modelo e durações. Botão **Limpar histórico** (com confirmação).                                                                                                                                                                                                                                                                                         |
-| Topo (todas)   | Último evento + **Atividade** (histórico rápido com contador de novos), conexão com o daemon e RAM.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Aba             | O que mostra                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Controle**    | Cada runtime como um núcleo (anel de memória, estado ao vivo) com **Ligar/Desligar**, e a biblioteca de modelos com **Carregar/Descarregar**, filtros e uso de RAM/VRAM. Enquanto algo liga ou carrega, **Cancelar** interrompe e desfaz (sem tocar nos arquivos do modelo). **Testar** (em modelos na memória) faz uma pergunta curta e mostra a resposta chegando, o tempo até o primeiro token, tokens/s e o tempo total; em modelos de embedding, gera o embedding de uma frase fixa e mostra as dimensões. |
+| **Desempenho**  | Duas colunas lado a lado: **Computador** (CPU, Memória, Disco, Rede, GPU, no formato do Gerenciador de Tarefas) e **IA local** ("Toda a IA" — quanto da máquina a IA usa — e cada runtime: GPU, CPU, VRAM e memória dos processos dele). Gráficos dos últimos 60 s; cada um também pode ser visto como **Tabela**.                                                                                                                                                                                              |
+| **Servidores**  | Todo servidor de IA que responde nesta máquina (portas conhecidas: Ollama, LM Studio, llama.cpp, vLLM, KoboldCpp, Jan…) e os endereços que você adicionar, inclusive de outras máquinas: endereço para copiar (API do Ollama e compatível com OpenAI) e modelos expostos. Nunca liga, desliga ou carrega nada; **Testar conexão** envia uma pergunta curta ao modelo escolhido.                                                                                                                                 |
+| **Histórico**   | Uso por modelo (vezes carregado, tempo na memória, tempo em uso, velocidade do último teste) e a linha do tempo de tudo que aconteceu, com detalhes do modelo e durações. Botão **Limpar histórico** (com confirmação).                                                                                                                                                                                                                                                                                         |
+| **Integrações** | **Servidor MCP** para agentes de IA (Claude Code, Claude Desktop, OpenCode, Cursor, VS Code) consultarem esta máquina: chave liga/desliga (desligado por padrão), o endereço, os agentes conectados agora e a configuração pronta de cada agente com **Copiar configuração**. Só leitura.                                                                                                                                                                                                                       |
+| Topo (todas)    | Último evento + **Atividade** (histórico rápido com contador de novos), conexão com o daemon e RAM.                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 - **Tela inteira, sem rolagem** a partir de ~900×600; listas longas rolam dentro do próprio painel. Em telas menores (celular) a página rola normalmente.
 - **Números em pt-BR** em todo lugar: "5,2 GB", "3,92 GHz", "164.716".
@@ -45,12 +46,31 @@ npm run desktop    # app Electron: usa o daemon se já estiver rodando, senão i
 
 **Instalador.** Ainda não há: o pacote (instalador NSIS + versão portátil, atualização automática, iniciar com o Windows) está decidido no [ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md) e fica para quando a plataforma estiver concluída.
 
+### Usar com agentes (MCP)
+
+O Reator também é um **servidor MCP** (Model Context Protocol) **só de leitura**: agentes como Claude Code, Claude Desktop, OpenCode, Cursor e VS Code podem perguntar o que está instalado, ligado e na memória, quanto da máquina está livre, a velocidade medida de cada modelo e qual modelo já carregado serve para a tarefa. Pelo MCP nada liga, desliga, carrega, descarrega ou testa modelos ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md)).
+
+1. Na aba **Integrações**, ligue o **Servidor MCP** (vem desligado; desligado, `http://127.0.0.1:4317/mcp` responde 404).
+2. Escolha o agente, clique em **Copiar configuração** e cole no arquivo indicado:
+
+| Agente         | Onde                                                      | Configuração                                                                                         |
+| -------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Claude Code    | `.mcp.json` do projeto                                    | `{"mcpServers":{"reator":{"type":"http","url":"http://127.0.0.1:4317/mcp"}}}`                        |
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json`             | `{"mcpServers":{"reator":{"command":"npx","args":["-y","mcp-remote","http://127.0.0.1:4317/mcp"]}}}` |
+| OpenCode       | `opencode.json`                                           | `{"mcp":{"servers":{"reator":{"type":"remote","url":"http://127.0.0.1:4317/mcp","oauth":false}}}}`   |
+| Cursor         | `~/.cursor/mcp.json`                                      | `{"mcpServers":{"reator":{"url":"http://127.0.0.1:4317/mcp"}}}`                                      |
+| VS Code        | `.mcp.json` na raiz do workspace (o mesmo do Claude Code) | `{"mcpServers":{"reator":{"type":"http","url":"http://127.0.0.1:4317/mcp"}}}`                        |
+
+No Claude Code também dá para usar `claude mcp add --transport http reator http://127.0.0.1:4317/mcp`. O arquivo do Claude Desktop só aceita servidores por linha de comando: a ponte `mcp-remote` (pacote de terceiros) precisa do Node.js.
+
+Ferramentas: `get_status`, `list_models`, `get_resources`, `list_servers`, `get_model_benchmarks` (os últimos Testes de modelo do Histórico) e `recommend_model` (escolhe entre os modelos **já carregados**). Recursos: `reator://snapshot` e `reator://metrics`. Cada consulta aparece no **Histórico** como "consultou via MCP", com o nome do agente e as ferramentas, nunca os parâmetros; chamadas seguidas de um mesmo agente viram um evento só. Só programas desta máquina alcançam o endereço.
+
 ### Arquivos que o app grava
 
-| Onde                               | O quê                                                                                                                                                                   |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `%LOCALAPPDATA%\reator-llm-local\` | `cache.json` (última lista de modelos de cada runtime), `activity.json` (histórico, últimos 200 eventos) e `servers.json` (endereços de servidores que você adicionou). |
-| `%TEMP%\reator-llm-local\`         | `<runtime>.stderr.log` e `.stdout.log`: o que o runtime iniciado pelo daemon escreveu (zerados a cada vez que ele é ligado).                                            |
+| Onde                               | O quê                                                                                                                                                                                                     |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `%LOCALAPPDATA%\reator-llm-local\` | `cache.json` (última lista de modelos de cada runtime), `activity.json` (histórico, últimos 200 eventos), `servers.json` (endereços de servidores que você adicionou) e `settings.json` (a chave do MCP). |
+| `%TEMP%\reator-llm-local\`         | `<runtime>.stderr.log` e `.stdout.log`: o que o runtime iniciado pelo daemon escreveu (zerados a cada vez que ele é ligado).                                                                              |
 
 O projeto se chamava **LLM Local**: na primeira execução depois da troca de nome, a pasta antiga `%LOCALAPPDATA%\llm-local` é movida para a nova, sem perder histórico nem cache.
 
@@ -76,7 +96,7 @@ npm run format            # Prettier (format:check só confere)
 npm run build             # web + daemon (o desktop compila no npm run desktop)
 ```
 
-**Testes (85):** regras de apresentação e o hook da web; Supervisor, Providers (contra HTTP falso com respostas reais gravadas), métricas e histórico no core; API do daemon; **testes de tela** que renderizam os componentes e os usam como um usuário; e, só no Windows, testes com **processos reais** (runtime fora da árvore do daemon) e o **laço real de métricas**.
+**Testes (224):** regras de apresentação e o hook da web; Supervisor, Providers (contra HTTP falso com respostas reais gravadas), métricas e histórico no core; API do daemon e o MCP (com o cliente oficial do SDK); **testes de tela** que renderizam os componentes e os usam como um usuário; e, só no Windows, testes com **processos reais** (runtime fora da árvore do daemon) e o **laço real de métricas**.
 
 **Qualidade automática:**
 
@@ -88,10 +108,10 @@ Variáveis: `REATOR_LLM_LOCAL_PORT` (padrão 4317), `OLLAMA_MODELS`, `REATOR_LLM
 ## Estrutura
 
 ```
-apps/daemon      servidor Fastify: Supervisor, métricas, histórico, API e a UI compilada
+apps/daemon      servidor Fastify: Supervisor, métricas, histórico, API, MCP (/mcp) e a UI compilada
 apps/web         React + Vite (lógica em hooks/, api/, logic/; visual em components/ + styles.css)
 apps/desktop     Electron: janela no estilo Reator, bandeja, ícone em assets/
-packages/shared  esquemas zod da API (Snapshot, Action, Metrics, ActivityEvent…)
+packages/shared  esquemas zod da API (Snapshot, Action, Metrics, ActivityEvent…) e das ferramentas MCP
 packages/core    Supervisor, Providers (Ollama, LM Studio), CommandRunner, métricas, histórico
 design/          design system Reator (HTML/CSS/JS puro, offline)
 docs/            arquitetura e decisões (ADRs) — índice em docs/README.md
