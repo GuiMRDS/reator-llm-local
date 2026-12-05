@@ -1,0 +1,143 @@
+import {
+  MODEL_TEST_DEFAULT_PROMPT,
+  type Action,
+  type ModelTestEvent,
+  type ModelTestResult,
+} from "@reator-llm-local/shared";
+import type { McpActionOutput, McpTestOutput } from "@reator-llm-local/shared/mcp";
+import type { ReatorReadView } from "./tools.ts";
+
+/**
+ * What the MCP may change, at the "control" level only (ADR-0012): the Supervisor's own
+ * Ações and Teste de modelo, with their locks. Nothing else.
+ */
+export interface ReatorControl {
+  perform(action: Action): Promise<void>;
+  test(
+    request: { runtimeId: string; modelId: string; prompt: string },
+    signal?: AbortSignal,
+  ): AsyncIterable<ModelTestEvent>;
+}
+
+/** A refusal or failure the agent should read (the tool answers with isError). */
+export class McpToolError extends Error {}
+
+/** Supervisor errors carry a code and a message for the user; the agent gets both. */
+function toToolError(err: unknown): McpToolError {
+  const code = (err as { code?: unknown }).code;
+  const message = err instanceof Error ? err.message : String(err);
+  return new McpToolError(typeof code === "string" ? `${code}: ${message}` : message);
+}
+
+/** "carregar qwen3:8b": what an agent asked for, in the user's words (Aviso, Histórico). */
+export function describeAction(
+  view: ReatorReadView,
+  action: Action | { kind: "test"; runtimeId: string; modelId: string },
+): string {
+  const name =
+    view.snapshot().runtimes.find((r) => r.id === action.runtimeId)?.displayName ??
+    action.runtimeId;
+  switch (action.kind) {
+    case "start":
+      return `ligar ${name}`;
+    case "stop":
+      return `desligar ${name}`;
+    case "load":
+      return `carregar ${action.modelId}`;
+    case "unload":
+      return `descarregar ${action.modelId}`;
+    case "cancel":
+      return `cancelar o que está em andamento em ${name}`;
+    case "test":
+      return `testar ${action.modelId}`;
+  }
+}
+
+const runtimeAfter = (view: ReatorReadView, runtimeId: string): McpActionOutput["runtime"] => {
+  const r = view.snapshot().runtimes.find((x) => x.id === runtimeId);
+  return r
+    ? { id: r.id, state: r.state, loadedModels: r.models.filter((m) => m.loaded).map((m) => m.id) }
+    : null;
+};
+
+const DONE: Record<Action["kind"], string> = {
+  start: "Runtime started.",
+  stop: "Runtime stopped.",
+  load: "Model loaded.",
+  unload: "Model unloaded.",
+  cancel: "Cancelled; what had begun was undone.",
+};
+
+export interface RunOptions {
+  /** Past this, answer "still in progress" without cancelling (clients time out). */
+  waitMs?: number;
+  /** How often to report progress while waiting. */
+  progressEveryMs?: number;
+  onProgress?: (elapsedMs: number) => void;
+}
+
+/**
+ * Runs an Ação through the Supervisor. Resolves when it is done or, past `waitMs`, with
+ * `done: false` while the Ação keeps running. Refusals and failures throw McpToolError.
+ */
+export async function runAction(
+  view: ReatorReadView,
+  control: ReatorControl,
+  action: Action,
+  opts: RunOptions = {},
+): Promise<McpActionOutput> {
+  const waitMs = opts.waitMs ?? 50_000;
+  const every = opts.progressEveryMs ?? 5_000;
+  const started = Date.now();
+  const running = control.perform(action);
+  // The Ação may outlive this call: its failure is the Supervisor's to report (Aviso).
+  running.catch(() => {});
+  const ticker = setInterval(() => opts.onProgress?.(Date.now() - started), every);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const finished = await Promise.race([
+      running.then(() => true),
+      new Promise<false>((resolve) => (timer = setTimeout(() => resolve(false), waitMs))),
+    ]);
+    return {
+      done: finished,
+      message: finished
+        ? DONE[action.kind]
+        : `Still in progress after ${Math.round(waitMs / 1000)} s; it keeps running. Follow it with get_status (pendingAction), or stop it with cancel.`,
+      runtime: runtimeAfter(view, action.runtimeId),
+    };
+  } catch (err) {
+    throw toToolError(err);
+  } finally {
+    clearInterval(ticker);
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** Teste de modelo with the default question: only the numbers come back, never the text. */
+export async function runTest(
+  control: ReatorControl,
+  request: { runtimeId: string; modelId: string },
+  signal?: AbortSignal,
+): Promise<McpTestOutput> {
+  let result: ModelTestResult | null = null;
+  try {
+    for await (const e of control.test({ ...request, prompt: MODEL_TEST_DEFAULT_PROMPT }, signal)) {
+      if (e.type === "result") result = e.result;
+    }
+  } catch (err) {
+    throw toToolError(err);
+  }
+  if (!result) throw new McpToolError("The test ended without a result.");
+  return {
+    outcome: result.outcome,
+    reason: result.reason,
+    testKind: result.testKind,
+    firstTokenMs: result.firstTokenMs,
+    tokensPerSecond: result.tokensPerSecond,
+    tokens: result.tokens,
+    totalMs: result.totalMs,
+    estimated: result.estimated,
+    dimensions: result.dimensions,
+  };
+}

@@ -132,6 +132,19 @@ export interface QueryRecord {
   tool: string;
 }
 
+/** An Ação or test an agent asked for through MCP (ADR-0012). */
+export interface AgentActionRecord {
+  client: string;
+  tool: string;
+  /** In the user's words: "carregar qwen3:8b". */
+  action: string;
+  runtimeId: string;
+  modelId?: string;
+}
+
+/** "Claude Code pediu: carregar qwen3:8b". */
+export const agentActionText = (client: string, action: string) => `${client} pediu: ${action}`;
+
 /** What changed between two snapshots, in plain Portuguese. */
 export function diffRuntimes(prev: RuntimeView[] | null, next: RuntimeView[]): ActivityChange[] {
   if (!prev) return [];
@@ -241,6 +254,8 @@ export interface ActivityLog {
    * event (same id, moved to the top) instead of adding one per call. Never the arguments.
    */
   recordQuery(record: QueryRecord): void;
+  /** An agent asked for an Ação or a test (ADR-0012): one event each, shown in Atividade. */
+  recordAgentAction(record: AgentActionRecord): void;
   /** Forgets every event (open sessions keep their timers). */
   clear(): void;
   /** Called with the whole list (newest first) after every change. */
@@ -436,6 +451,20 @@ export function createActivityLog(opts: ActivityLogOptions = {}): ActivityLog {
         };
         events = [fresh, ...events].slice(0, max);
       }
+      publish();
+    },
+    recordAgentAction(record) {
+      const client = sanitizeClientName(record.client);
+      const event: ActivityEvent = {
+        id: ++seq,
+        at: now().toISOString(),
+        kind: "agent_action",
+        runtimeId: record.runtimeId,
+        ...(record.modelId ? { modelId: record.modelId } : {}),
+        text: agentActionText(client, record.action),
+        agent: { client, tool: record.tool, action: record.action },
+      };
+      events = [event, ...events].slice(0, max);
       publish();
     },
     list: () => events,

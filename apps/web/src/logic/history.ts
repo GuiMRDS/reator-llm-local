@@ -55,6 +55,9 @@ export function eventDetails(e: ActivityEvent): string[] {
         out.push(`de ${clock(e.mcp.since)} a ${clock(e.at)}`);
       }
       break;
+    case "agent_action":
+      if (e.agent) out.push(`via ${e.agent.tool}`);
+      break;
     case "tested": {
       const t = e.test;
       if (!t) break;
@@ -199,4 +202,6 @@ export const activityColor: Record<ActivityEvent["kind"], string> = {
   tested: "var(--yellow)",
   /** An agent only read (ADR-0011): the machine's color, not the AI's. */
   queried: "var(--coolant)",
+  /** An agent asked for an Ação (ADR-0012): the AI acting. */
+  agent_action: "var(--yellow)",
 };

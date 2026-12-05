@@ -909,54 +909,26 @@
         font: 500 16px var(--font-display);
         font-variant-numeric: tabular-nums;
       }
-      /* Integração MCP (ADR-0011): a switch (graphite off, yellow on) and configs to copy. */
-      .switch {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        border: 0;
-        background: transparent;
-        padding: 4px;
-        border-radius: 99px;
-        font: 500 12px var(--font-mono);
+      /* Integração MCP (ADR-0011, ADR-0012): the level and configs to copy. */
+      .mcp-level {
+        flex: none;
+      }
+      .mcp-level .chip {
+        font: 500 11px var(--font-mono);
         letter-spacing: 0.06em;
         text-transform: uppercase;
-        color: var(--muted);
-        cursor: pointer;
       }
-      .switch-track {
-        position: relative;
-        width: 40px;
-        height: 22px;
-        border-radius: 99px;
-        border: 1px solid var(--line-2);
-        background: var(--surface-2);
-        transition:
-          background 0.25s,
-          border-color 0.25s;
+      .mcp-level .chip[disabled] {
+        cursor: default;
+        opacity: 0.6;
       }
-      .switch-track i {
-        position: absolute;
-        top: 3px;
-        left: 3px;
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        background: var(--muted);
-        transition:
-          transform 0.25s var(--ease-out),
-          background 0.25s;
-      }
-      .switch[aria-checked="true"] {
-        color: var(--yellow);
-      }
-      .switch[aria-checked="true"] .switch-track {
+      .mcp-level .chip[data-level="control"].on {
         background: var(--yellow-soft);
-        border-color: color-mix(in srgb, var(--yellow) 60%, transparent);
+        color: var(--yellow);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--yellow) 60%, transparent);
       }
-      .switch[aria-checked="true"] .switch-track i {
-        transform: translateX(18px);
-        background: var(--yellow);
+      p.intg-ro[data-level="control"] svg {
+        color: var(--yellow);
       }
       .intg-demo {
         display: grid;
@@ -1264,17 +1236,33 @@
                       Servidor MCP
                     </div>
                   </div>
-                  <button class="switch" role="switch" aria-checked="false" id="mcpSwitch">
-                    <span class="switch-track" aria-hidden="true"><i></i></span>
-                    <span class="switch-text">Desligado</span>
-                  </button>
+                  <div
+                    class="chips mcp-level"
+                    role="radiogroup"
+                    aria-label="Servidor MCP"
+                    id="mcpLevel"
+                  >
+                    <button class="chip" role="radio" aria-checked="false" data-level="off">
+                      Desligado
+                    </button>
+                    <button class="chip" role="radio" aria-checked="false" data-level="read">
+                      Só leitura
+                    </button>
+                    <button class="chip on" role="radio" aria-checked="true" data-level="control">
+                      Controle
+                    </button>
+                  </div>
                 </div>
                 <div style="font-size: 13px; color: var(--muted)">
-                  Só leitura. Pelo MCP nada liga, desliga, carrega, descarrega ou testa modelos.
+                  Controle: os agentes também ligam, desligam, carregam, descarregam e testam
+                  modelos, com as mesmas travas dos botões.
                 </div>
                 <div style="font-size: 13px">
                   <span class="hist-tag">MCP</span>Claude Code consultou via MCP · get_status,
                   list_models · 7 chamadas
+                </div>
+                <div style="font-size: 13px">
+                  <span class="hist-tag">MCP</span>Claude Code pediu: carregar qwen3:8b
                 </div>
               </div>
               <div class="intg-demo">
@@ -1841,12 +1829,14 @@
         .join("");
     </script>
     <script>
-      // The MCP switch demo toggles like the app's.
-      document.getElementById("mcpSwitch").addEventListener("click", (e) => {
-        const sw = e.currentTarget;
-        const on = sw.getAttribute("aria-checked") !== "true";
-        sw.setAttribute("aria-checked", String(on));
-        sw.querySelector(".switch-text").textContent = on ? "Ligado" : "Desligado";
+      // The MCP level demo picks like the app's.
+      document.getElementById("mcpLevel").addEventListener("click", (e) => {
+        const pick = e.target.closest(".chip");
+        if (!pick) return;
+        for (const c of e.currentTarget.querySelectorAll(".chip")) {
+          c.classList.toggle("on", c === pick);
+          c.setAttribute("aria-checked", String(c === pick));
+        }
       });
     </script>
   </body>

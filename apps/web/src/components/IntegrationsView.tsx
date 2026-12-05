@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { SettingsView } from "@reator-llm-local/shared";
+import { useEffect, useRef, useState } from "react";
+import type { McpLevel, SettingsView } from "@reator-llm-local/shared";
 import { clientConfigs, sessionsLabel, type ClientConfig } from "../logic/integrations.ts";
 import { CopyField } from "./CopyField.tsx";
 import { Icon } from "./Icon.tsx";
@@ -7,7 +7,60 @@ import { Icon } from "./Icon.tsx";
 export interface IntegrationsViewProps {
   settings: SettingsView | null;
   /** Resolves to an error message, or null when saved. */
-  onToggleMcp: (on: boolean) => Promise<string | null>;
+  onMcpLevel: (level: McpLevel) => Promise<string | null>;
+}
+
+const LEVELS: { id: McpLevel; name: string }[] = [
+  { id: "off", name: "Desligado" },
+  { id: "read", name: "Só leitura" },
+  { id: "control", name: "Controle" },
+];
+
+/** Three-way choice (ADR-0012), WAI-ARIA radio group: arrows move and choose. */
+function LevelPicker({
+  level,
+  disabled,
+  onPick,
+}: {
+  level: McpLevel;
+  disabled: boolean;
+  onPick: (level: McpLevel) => void;
+}) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  return (
+    <div
+      className="chips mcp-level"
+      role="radiogroup"
+      aria-labelledby="intg-mcp-title"
+      onKeyDown={(e) => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!step || disabled) return;
+        e.preventDefault();
+        const i = LEVELS.findIndex((l) => l.id === level);
+        const next = (i + step + LEVELS.length) % LEVELS.length;
+        refs.current[next]?.focus();
+        onPick(LEVELS[next]!.id);
+      }}
+    >
+      {LEVELS.map((l, i) => (
+        <button
+          key={l.id}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          className={`chip ${l.id === level ? "on" : ""}`}
+          role="radio"
+          aria-checked={l.id === level}
+          tabIndex={l.id === level ? 0 : -1}
+          data-level={l.id}
+          disabled={disabled}
+          onClick={() => l.id !== level && onPick(l.id)}
+        >
+          {l.name}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 const since = (iso: string) =>
@@ -36,10 +89,10 @@ function CopyConfig({ client }: { client: ClientConfig }) {
 }
 
 /**
- * "Integrações": the MCP switch (off by default) and the ready-to-paste config of each agent.
- * The MCP only reads (ADR-0011).
+ * "Integrações": what agents may do through the MCP (off by default, ADR-0012) and the
+ * ready-to-paste config of each agent.
  */
-export function IntegrationsView({ settings, onToggleMcp }: IntegrationsViewProps) {
+export function IntegrationsView({ settings, onMcpLevel }: IntegrationsViewProps) {
   const mcp = settings?.mcp ?? null;
   const url = mcp?.url ?? "http://127.0.0.1:4317/mcp";
   const configs = clientConfigs(url);
@@ -47,13 +100,14 @@ export function IntegrationsView({ settings, onToggleMcp }: IntegrationsViewProp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const client = configs.find((c) => c.id === pick) ?? configs[0]!;
-  const on = mcp?.enabled ?? false;
+  const level = mcp?.level ?? "off";
+  const on = level !== "off";
 
   return (
     <section className="intg">
       <header className="view-head">
         <div>
-          <span className="label">Agentes de IA consultando esta máquina · só leitura</span>
+          <span className="label">Agentes de IA consultando e controlando esta máquina</span>
           <h2>Integrações</h2>
         </div>
       </header>
@@ -65,25 +119,17 @@ export function IntegrationsView({ settings, onToggleMcp }: IntegrationsViewProp
               <span className="label">Model Context Protocol</span>
               <h3 id="intg-mcp-title">Servidor MCP</h3>
             </div>
-            <button
-              className="switch"
-              role="switch"
-              aria-checked={on}
-              aria-labelledby="intg-mcp-title"
+            <LevelPicker
+              level={level}
               disabled={!mcp || busy}
-              onClick={() => {
+              onPick={(next) => {
                 setBusy(true);
-                void onToggleMcp(!on).then((err) => {
+                void onMcpLevel(next).then((err) => {
                   setBusy(false);
                   setError(err);
                 });
               }}
-            >
-              <span className="switch-track" aria-hidden="true">
-                <i />
-              </span>
-              <span className="switch-text">{on ? "Ligado" : "Desligado"}</span>
-            </button>
+            />
           </div>
 
           <div className="intg-body">
@@ -92,13 +138,25 @@ export function IntegrationsView({ settings, onToggleMcp }: IntegrationsViewProp
               na memória, quanto da máquina está livre, a velocidade medida de cada modelo e qual
               modelo já carregado serve para a tarefa.
             </p>
-            <p className="intg-ro">
-              <Icon name="check" size={14} />
-              <span>
-                <b>Só leitura.</b> Pelo MCP nada liga, desliga, carrega, descarrega ou testa
-                modelos.
-              </span>
-            </p>
+            {level === "control" ? (
+              <p className="intg-ro" data-level="control">
+                <Icon name="alert" size={14} />
+                <span>
+                  <b>Controle.</b> Os agentes também ligam, desligam, carregam, descarregam e testam
+                  modelos, com as mesmas travas dos botões. Cada pedido aparece como aviso e no
+                  Histórico.
+                </span>
+              </p>
+            ) : (
+              <p className="intg-ro">
+                <Icon name="check" size={14} />
+                <span>
+                  <b>Só leitura.</b> Pelo MCP nada liga, desliga, carrega, descarrega ou testa
+                  modelos.
+                  {level === "off" && " Escolha Controle para deixar os agentes administrarem."}
+                </span>
+              </p>
+            )}
 
             <CopyField label="Endereço" value={url} />
             <p className="intg-state" data-on={on || undefined}>
@@ -127,9 +185,9 @@ export function IntegrationsView({ settings, onToggleMcp }: IntegrationsViewProp
           </div>
 
           <p className="foot-note intg-foot">
-            Desligado por padrão. Só programas desta máquina alcançam o endereço. Cada consulta
-            aparece no Histórico como "consultou via MCP", com o nome do agente e as ferramentas
-            usadas, nunca os parâmetros.
+            Desligado por padrão. Só programas desta máquina alcançam o endereço. Trocar o nível
+            desconecta os agentes, que se reconectam com as ferramentas novas. Consultas aparecem no
+            Histórico como "consultou via MCP", sem os parâmetros.
           </p>
         </section>
 

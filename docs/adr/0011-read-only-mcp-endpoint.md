@@ -1,6 +1,6 @@
 # A read-only MCP endpoint inside the Daemon
 
-Status: **in effect**.
+Status: **in effect**, amended by [ADR-0012](0012-mcp-permission-levels-and-control.md): the user picks a level (off, read-only, control), and POSTs answer as SSE.
 
 ## Decided
 

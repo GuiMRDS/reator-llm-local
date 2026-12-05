@@ -1,4 +1,4 @@
-// The Integrações tab (ADR-0011): logic, the hook and the screen, by role and accessible name.
+// The Integrações tab (ADR-0011, ADR-0012): logic, the hook and the screen, by role and accessible name.
 import {
   act,
   cleanup,
@@ -23,7 +23,7 @@ afterEach(cleanup);
 
 const URL_MCP = "http://127.0.0.1:4317/mcp";
 const view = (over: Partial<SettingsView["mcp"]> = {}): SettingsView => ({
-  mcp: { enabled: false, url: URL_MCP, sessions: [], ...over },
+  mcp: { level: "off", url: URL_MCP, sessions: [], ...over },
 });
 
 describe("clientConfigs", () => {
@@ -83,14 +83,14 @@ describe("useDashboard settings", () => {
     } as unknown as DaemonClient;
     const { result } = renderHook(() => useDashboard(client));
     expect(result.current.settings).toBeNull();
-    act(() => handlers!.onSettings!(view({ enabled: true })));
-    expect(result.current.settings?.mcp.enabled).toBe(true);
+    act(() => handlers!.onSettings!(view({ level: "read" })));
+    expect(result.current.settings?.mcp.level).toBe("read");
     let err: string | null = "x";
     await act(async () => {
-      err = await result.current.setMcpEnabled(false);
+      err = await result.current.setMcpLevel("control");
     });
     expect(err).toBeNull();
-    expect(saved).toEqual([{ mcp: { enabled: false } }]);
+    expect(saved).toEqual([{ mcp: { level: "control" } }]);
   });
 });
 
@@ -115,35 +115,61 @@ describe("IntegrationsView", () => {
     );
     fireEvent.click(screen.getByRole("tab", { name: "Integrações" }));
     expect(screen.getByRole("heading", { name: "Integrações" })).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Servidor MCP" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Servidor MCP" })).toBeTruthy();
   });
 
-  it("the switch is off by default, says /mcp answers 404, and turns it on", async () => {
-    const onToggle = vi.fn(async () => null);
-    render(<IntegrationsView settings={view()} onToggleMcp={onToggle} />);
-    const sw = screen.getByRole("switch", { name: "Servidor MCP" });
-    expect(sw.getAttribute("aria-checked")).toBe("false");
+  const checked = () =>
+    within(screen.getByRole("radiogroup", { name: "Servidor MCP" }))
+      .getAllByRole("radio")
+      .filter((r) => r.getAttribute("aria-checked") === "true")
+      .map((r) => r.textContent);
+
+  it("is off by default, says /mcp answers 404, and offers the three levels (ADR-0012)", async () => {
+    const onLevel = vi.fn(async () => null);
+    render(<IntegrationsView settings={view()} onMcpLevel={onLevel} />);
+    const group = screen.getByRole("radiogroup", { name: "Servidor MCP" });
+    expect(
+      within(group)
+        .getAllByRole("radio")
+        .map((r) => r.textContent),
+    ).toEqual(["Desligado", "Só leitura", "Controle"]);
+    expect(checked()).toEqual(["Desligado"]);
     expect(screen.getByText("Desligado: o endereço responde 404")).toBeTruthy();
-    await act(async () => fireEvent.click(sw));
-    expect(onToggle).toHaveBeenCalledWith(true);
+    await act(async () => fireEvent.click(screen.getByRole("radio", { name: "Só leitura" })));
+    expect(onLevel).toHaveBeenCalledWith("read");
+  });
+
+  it("arrow keys move through the levels, like a radio group", async () => {
+    const onLevel = vi.fn(async () => null);
+    render(<IntegrationsView settings={view({ level: "read" })} onMcpLevel={onLevel} />);
+    const read = screen.getByRole("radio", { name: "Só leitura" });
+    expect(read.tabIndex).toBe(0);
+    expect(screen.getByRole("radio", { name: "Controle" }).tabIndex).toBe(-1);
+    await act(async () => fireEvent.keyDown(read, { key: "ArrowRight" }));
+    expect(onLevel).toHaveBeenLastCalledWith("control");
+  });
+
+  it("at Controle, says agents also run Ações and that each one shows", () => {
+    render(<IntegrationsView settings={view({ level: "control" })} onMcpLevel={vi.fn()} />);
+    expect(checked()).toEqual(["Controle"]);
+    expect(screen.getByText(/também ligam, desligam, carregam, descarregam e testam/)).toBeTruthy();
+    expect(screen.queryByText(/Pelo MCP nada liga/)).toBeNull();
   });
 
   it("shows the address, the agents connected and that it only reads", () => {
     render(
       <IntegrationsView
         settings={view({
-          enabled: true,
+          level: "read",
           sessions: [
             { client: "Claude Code", startedAt: "2026-12-05T10:00:00Z", lastAt: "x" },
             { client: "Cursor", startedAt: "2026-12-05T10:05:00Z", lastAt: "x" },
           ],
         })}
-        onToggleMcp={vi.fn()}
+        onMcpLevel={vi.fn()}
       />,
     );
-    expect(screen.getByRole("switch", { name: "Servidor MCP" }).getAttribute("aria-checked")).toBe(
-      "true",
-    );
+    expect(checked()).toEqual(["Só leitura"]);
     expect(screen.getByRole("button", { name: `Copiar Endereço: ${URL_MCP}` })).toBeTruthy();
     const list = screen.getByRole("list", { name: "Agentes conectados" });
     expect(
@@ -156,15 +182,15 @@ describe("IntegrationsView", () => {
   });
 
   it("shows an error when saving fails", async () => {
-    render(<IntegrationsView settings={view()} onToggleMcp={vi.fn(async () => "Sem conexão.")} />);
-    await act(async () => fireEvent.click(screen.getByRole("switch", { name: "Servidor MCP" })));
+    render(<IntegrationsView settings={view()} onMcpLevel={vi.fn(async () => "Sem conexão.")} />);
+    await act(async () => fireEvent.click(screen.getByRole("radio", { name: "Controle" })));
     expect(screen.getByRole("alert").textContent).toBe("Sem conexão.");
   });
 
   it("copies each agent's config, picked by name", async () => {
     const writeText = vi.fn(async () => {});
     Object.assign(navigator, { clipboard: { writeText } });
-    render(<IntegrationsView settings={view()} onToggleMcp={vi.fn()} />);
+    render(<IntegrationsView settings={view()} onMcpLevel={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Claude Code" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
@@ -219,6 +245,28 @@ describe("MCP queries in the Histórico", () => {
     expect(screen.getByText("Nada neste filtro.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Modelos" }));
     expect(timeline()).toEqual([expect.stringContaining("qwen3:8b carregado")]);
+  });
+
+  it("an agent's Ação shows in the MCP filter and in Atividade (ADR-0012)", () => {
+    localStorage.clear();
+    const asked: ActivityEvent = {
+      id: 4,
+      at: new Date(Date.now() - 30_000).toISOString(),
+      kind: "agent_action",
+      runtimeId: "ollama",
+      modelId: "qwen3:8b",
+      text: "Claude Code pediu: carregar qwen3:8b",
+      agent: { client: "Claude Code", tool: "load_model", action: "carregar qwen3:8b" },
+    };
+    expect(eventDetails(asked)).toEqual(["via load_model"]);
+    render(<HistoryView events={[asked, loaded]} snapshot={null} onClear={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "MCP" }));
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      expect.stringContaining("Claude Code pediu: carregar qwen3:8b"),
+    ]);
+    cleanup();
+    render(<ActivityMenu events={[asked, loaded]} onOpenHistory={vi.fn()} />);
+    expect(screen.getByLabelText("2 novas")).toBeTruthy();
   });
 
   it("say how long the group of calls lasted", () => {

@@ -12,6 +12,7 @@ import {
   type RuntimeSupervisor,
   type SettingsStore,
   createMemorySettingsStore,
+  agentActionText,
 } from "@reator-llm-local/core";
 import {
   Action,
@@ -20,6 +21,7 @@ import {
   ServerTestRequest,
   Settings,
   SSE_EVENTS,
+  type Notice,
   type SettingsView,
   type ApiError,
   type ModelTestEvent,
@@ -127,7 +129,12 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   let settings = await settingsStore.load();
   const settingsListeners = new Set<(view: SettingsView) => void>();
 
-  // The read-only MCP endpoint (ADR-0011) sees getters only, never the Supervisor itself.
+  // Avisos the Daemon raises itself (an agent's Ação, ADR-0012), next to the Supervisor's.
+  const noticeListeners = new Set<(n: Notice) => void>();
+  let agentNoticeSeq = 0;
+
+  // The MCP endpoint (ADR-0011) reads through getters; at the "control" level (ADR-0012) it
+  // also gets the Supervisor's Ações and test, with their locks, and nothing else.
   const mcp = createMcpEndpoint({
     view: {
       version: opts.version ?? "0.0.0",
@@ -137,13 +144,27 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       servers: () => opts.servers?.list() ?? [],
     },
     activity: opts.activity,
+    control: {
+      perform: (action) => supervisor.perform(action),
+      test: (request, signal) => supervisor.test(request, signal),
+    },
+    onAgentAction: (a) => {
+      const notice: Notice = {
+        id: `agent-${++agentNoticeSeq}`,
+        level: "info",
+        runtimeId: a.runtimeId,
+        message: agentActionText(a.client, a.action),
+        at: new Date().toISOString(),
+      };
+      for (const l of noticeListeners) l(notice);
+    },
     port: opts.port,
-    enabled: settings.mcp.enabled,
+    level: settings.mcp.level,
   });
   registerMcpRoutes(app, mcp);
   const settingsView = (): SettingsView => ({
     mcp: {
-      enabled: settings.mcp.enabled,
+      level: mcp.level,
       url: `http://127.0.0.1:${opts.port}/mcp`,
       sessions: mcp.sessions(),
     },
@@ -171,7 +192,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     }
     settings = parsed.data;
     await settingsStore.save(settings);
-    await mcp.setEnabled(settings.mcp.enabled);
+    await mcp.setLevel(settings.mcp.level);
     publishSettings();
     return settingsView();
   });
@@ -299,6 +320,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       if (e.type === "snapshot") send(SSE_EVENTS.snapshot, e.snapshot);
       if (e.type === "notice") send(SSE_EVENTS.notice, e.notice);
     });
+    const onNotice = (n: Notice) => send(SSE_EVENTS.notice, n);
+    noticeListeners.add(onNotice);
     if (opts.activity) send(SSE_EVENTS.activity, opts.activity.list());
     const unsubscribeActivity = opts.activity?.subscribe((list) => send(SSE_EVENTS.activity, list));
     if (opts.servers) send(SSE_EVENTS.servers, opts.servers.list());
@@ -316,6 +339,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       unsubscribeActivity?.();
       unsubscribeServers?.();
       settingsListeners.delete(onSettings);
+      noticeListeners.delete(onNotice);
       clearInterval(ping);
     });
   });

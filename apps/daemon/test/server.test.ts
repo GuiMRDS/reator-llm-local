@@ -148,7 +148,7 @@ describe("daemon HTTP API", () => {
       "snapshot",
       "notice",
     ]);
-    expect(events[1]!.data.mcp).toMatchObject({ enabled: false, sessions: [] });
+    expect(events[1]!.data.mcp).toMatchObject({ level: "off", sessions: [] });
     expect(events[2]!.data.runtimes[0].state).toBe("starting");
     expect(events[3]!.data.runtimes[0]).toMatchObject({ state: "error", error: "boom" });
     expect(events[4]!.data).toMatchObject({ level: "error", runtimeId: "ollama" });

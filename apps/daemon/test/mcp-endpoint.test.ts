@@ -12,6 +12,7 @@ import {
   McpResourcesOutput,
   McpStatusOutput,
 } from "@reator-llm-local/shared/mcp";
+import type { McpLevel } from "@reator-llm-local/shared";
 import { buildServer } from "../src/server.ts";
 import { makeWorld, type World } from "./mcp-fixtures.ts";
 
@@ -41,7 +42,7 @@ const MCP_HEADERS = {
   accept: "application/json, text/event-stream",
 };
 
-describe("MCP endpoint, end to end (ADR-0011)", () => {
+describe("MCP endpoint, end to end (ADR-0011, ADR-0012)", () => {
   let w: World;
   let app: FastifyInstance;
   let port: number;
@@ -53,7 +54,7 @@ describe("MCP endpoint, end to end (ADR-0011)", () => {
   let probes: Record<"refresh" | "add" | "remove" | "test", ReturnType<typeof vi.fn>>;
   const clients: Client[] = [];
 
-  const start = async (enabled: boolean) => {
+  const start = async (level: McpLevel) => {
     port = await freePort();
     base = `http://127.0.0.1:${port}`;
     app = await buildServer({
@@ -61,7 +62,7 @@ describe("MCP endpoint, end to end (ADR-0011)", () => {
       activity: w.activity,
       metrics: { start() {}, stop() {}, latest: () => w.metrics.latest, subscribe: () => () => {} },
       servers: directory,
-      settings: createMemorySettingsStore({ mcp: { enabled } }),
+      settings: createMemorySettingsStore({ mcp: { level } }),
       port,
       version: "9.9.9",
     });
@@ -97,7 +98,7 @@ describe("MCP endpoint, end to end (ADR-0011)", () => {
   });
 
   it("answers every tool and resource through the SDK client, and changes nothing", async () => {
-    await start(true);
+    await start("read");
     const perform = vi.spyOn(w.supervisor, "perform");
     const test = vi.spyOn(w.supervisor, "test");
     const snapshotBefore = JSON.stringify(w.supervisor.getSnapshot().runtimes);
@@ -186,7 +187,7 @@ describe("MCP endpoint, end to end (ADR-0011)", () => {
   });
 
   it("answers 404 while off, and works once switched on in the settings", async () => {
-    await start(false);
+    await start("off");
     const off = await fetch(`${base}/mcp`, {
       method: "POST",
       headers: MCP_HEADERS,
@@ -198,7 +199,7 @@ describe("MCP endpoint, end to end (ADR-0011)", () => {
     const on = await fetch(`${base}/api/settings`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mcp: { enabled: true } }),
+      body: JSON.stringify({ mcp: { level: "read" } }),
     });
     expect(on.status).toBe(200);
     // Listeners hear about the session with the client's name, before any call.
@@ -226,12 +227,12 @@ describe("MCP endpoint, end to end (ADR-0011)", () => {
   });
 
   it("switching off closes the open sessions at once", async () => {
-    await start(true);
+    await start("read");
     const client = await connect();
     await fetch(`${base}/api/settings`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mcp: { enabled: false } }),
+      body: JSON.stringify({ mcp: { level: "off" } }),
     });
     await expect(client.callTool({ name: "get_status", arguments: {} })).rejects.toThrow();
     const settings = (await (await fetch(`${base}/api/settings`)).json()) as {
@@ -241,7 +242,7 @@ describe("MCP endpoint, end to end (ADR-0011)", () => {
   });
 
   it("refuses a foreign Origin and a foreign Host", async () => {
-    await start(true);
+    await start("read");
     const evil = await fetch(`${base}/mcp`, {
       method: "POST",
       headers: { ...MCP_HEADERS, origin: "https://evil.example" },
@@ -265,7 +266,7 @@ describe("MCP endpoint, end to end (ADR-0011)", () => {
   });
 
   it("has no server-to-client stream, and needs initialize first", async () => {
-    await start(true);
+    await start("read");
     const get = await fetch(`${base}/mcp`, { headers: { accept: "text/event-stream" } });
     expect(get.status).toBe(405);
     const noSession = await fetch(`${base}/mcp`, {
@@ -283,7 +284,7 @@ describe("MCP endpoint, end to end (ADR-0011)", () => {
   });
 
   it("keeps at most 16 sessions, dropping the one idle the longest", async () => {
-    await start(true);
+    await start("read");
     const first = await connect("primeiro");
     for (let i = 0; i < 16; i++) await connect(`cliente ${i}`);
     const settings = (await (await fetch(`${base}/api/settings`)).json()) as {
@@ -292,5 +293,103 @@ describe("MCP endpoint, end to end (ADR-0011)", () => {
     expect(settings.mcp.sessions).toHaveLength(16);
     expect(settings.mcp.sessions.map((s) => s.client)).not.toContain("primeiro");
     await expect(first.callTool({ name: "get_status", arguments: {} })).rejects.toThrow();
+  });
+  const CONTROL_TOOLS = [
+    "cancel",
+    "load_model",
+    "start_runtime",
+    "stop_runtime",
+    "test_model",
+    "unload_model",
+  ];
+
+  it("hides the control tools at the read-only level", async () => {
+    await start("read");
+    const client = await connect();
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    for (const t of CONTROL_TOOLS) expect(names).not.toContain(t);
+  });
+
+  it("at the control level, runs Ações through the Supervisor and shows each one", async () => {
+    await start("control");
+    const perform = vi.spyOn(w.supervisor, "perform");
+    const sse = await fetch(`${base}/api/events`);
+    const reader = sse.body!.pipeThrough(new TextDecoderStream()).getReader();
+    const client = await connect("Claude Code");
+    expect(client.getInstructions()).toMatch(/allowed control/);
+
+    const { tools } = await client.listTools();
+    const names = tools.map((t) => t.name);
+    for (const t of CONTROL_TOOLS) expect(names).toContain(t);
+    expect(tools.find((t) => t.name === "unload_model")!.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+    });
+
+    const res = await client.callTool({
+      name: "unload_model",
+      arguments: { runtimeId: "ollama", modelId: "slow:8b" },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(res.structuredContent).toMatchObject({ done: true });
+    expect(perform).toHaveBeenCalledWith({
+      kind: "unload",
+      runtimeId: "ollama",
+      modelId: "slow:8b",
+    });
+
+    // A refusal comes back as a tool error with the Supervisor's message.
+    const refused = await client.callTool({
+      name: "load_model",
+      arguments: { runtimeId: "lmstudio", modelId: "nada" },
+    });
+    expect(refused.isError).toBe(true);
+
+    const test = await client.callTool({
+      name: "test_model",
+      arguments: { runtimeId: "ollama", modelId: "fast:1b" },
+    });
+    expect(test.isError).toBeFalsy();
+    expect(test.structuredContent).toMatchObject({ outcome: "ok" });
+
+    // Histórico: one agent_action per request, with the agent's name.
+    const asked = w.activity.list().filter((e) => e.kind === "agent_action");
+    expect(asked.map((e) => e.text)).toEqual([
+      "Claude Code pediu: testar fast:1b",
+      "Claude Code pediu: carregar nada",
+      "Claude Code pediu: descarregar slow:8b",
+    ]);
+    expect(asked[2]!.agent).toEqual({
+      client: "Claude Code",
+      tool: "unload_model",
+      action: "descarregar slow:8b",
+    });
+
+    // Aviso on every open tab.
+    let buffer = "";
+    while (!buffer.includes("pediu: descarregar slow:8b")) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+    }
+    await reader.cancel();
+    expect(buffer).toMatch(/event: notice\ndata: .*Claude Code pediu: descarregar slow:8b/);
+  });
+
+  it("changing the level closes the sessions; clients reconnect to the new tools", async () => {
+    await start("control");
+    const client = await connect();
+    await fetch(`${base}/api/settings`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ mcp: { level: "read" } }),
+    });
+    await expect(
+      client.callTool({ name: "stop_runtime", arguments: { runtimeId: "ollama" } }),
+    ).rejects.toThrow();
+    const again = await connect();
+    const names = (await again.listTools()).tools.map((t) => t.name);
+    expect(names).not.toContain("stop_runtime");
+    expect(w.supervisor.getSnapshot().runtimes[0]!.state).toBe("running");
   });
 });
