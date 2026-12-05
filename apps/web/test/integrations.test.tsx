@@ -224,6 +224,9 @@ describe("MCP queries in the Histórico", () => {
   it("say how long the group of calls lasted", () => {
     const [detail] = eventDetails(queried(2, "Cursor"));
     expect(detail).toMatch(/^de \d\d:\d\d a \d\d:\d\d$/);
+    const oneMinute = queried(3, "Cursor");
+    oneMinute.mcp!.since = oneMinute.at;
+    expect(eventDetails(oneMinute)).toEqual([]);
   });
 
   it("don't show in the top-bar Atividade nor count as new", () => {

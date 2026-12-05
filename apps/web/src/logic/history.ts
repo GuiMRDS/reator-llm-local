@@ -51,7 +51,7 @@ export function eventDetails(e: ActivityEvent): string[] {
       break;
     case "queried":
       // The text already says who and which tools; how long the group lasted is the detail.
-      if (e.mcp && e.mcp.since !== e.at) {
+      if (e.mcp && clock(e.mcp.since) !== clock(e.at)) {
         out.push(`de ${clock(e.mcp.since)} a ${clock(e.at)}`);
       }
       break;
