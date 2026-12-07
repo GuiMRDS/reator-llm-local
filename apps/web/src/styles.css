@@ -3010,3 +3010,164 @@ p.intg-ro[data-level="control"] svg {
   gap: 8px;
   margin-top: 4px;
 }
+
+/* ---- Assistente de memória (ADR-0015) ---- */
+.asst {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.asst-facts p {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--text);
+}
+.asst-dim,
+.asst-facts p.asst-dim {
+  font-size: 12px;
+  color: var(--muted);
+}
+.asst-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 20px;
+}
+.asst select {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: 400 12px var(--font-mono);
+}
+.asst-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text);
+  cursor: pointer;
+}
+.asst-check input,
+.asst-profile input {
+  accent-color: var(--yellow);
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.asst-confirm {
+  padding: 10px 12px;
+  border: 1px solid rgba(252, 211, 77, 0.35);
+  border-radius: var(--r-sm);
+  background: var(--yellow-soft);
+}
+.asst-verdict {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 77, 94, 0.4);
+  border-radius: var(--r-sm);
+  background: rgba(255, 77, 94, 0.08);
+  color: var(--text);
+  font-size: 13px;
+}
+.asst-profiles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.asst-profiles legend {
+  margin-bottom: 8px;
+}
+.asst-profile {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease-io);
+}
+.asst-profile input {
+  margin-top: 2px;
+}
+.asst-profile[data-checked] {
+  border-color: var(--yellow);
+}
+.asst-profile:has(input:focus-visible) {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+}
+.asst-profile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+.asst-profile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.asst-profile-head b {
+  font: 500 15px var(--font-display);
+}
+.asst-speed {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font: 500 10.5px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border: 1px solid var(--line-2);
+  color: var(--muted);
+}
+.asst-speed.alta {
+  color: var(--ok);
+  border-color: rgba(74, 222, 128, 0.4);
+}
+.asst-speed.media {
+  color: var(--coolant);
+  border-color: rgba(63, 216, 255, 0.4);
+}
+.asst-good {
+  font-size: 12px;
+  color: var(--ok);
+}
+.asst-bad,
+.asst-warn {
+  font-size: 12px;
+  color: var(--err);
+}
+.asst .cfg-foot {
+  align-items: center;
+}
+.asst .srv-endpoint code {
+  white-space: pre-wrap;
+  word-break: break-all;
+  /* "--fit" must read as two hyphens, not a dash. */
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "liga" 0,
+    "calt" 0;
+}
+.row-actions .asst-open {
+  padding-inline: 8px;
+}
+/* The command is long: its label above, the command across the dialog. */
+.asst .srv-endpoint {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+}
+.asst .srv-endpoint .label {
+  grid-column: 1 / -1;
+}
