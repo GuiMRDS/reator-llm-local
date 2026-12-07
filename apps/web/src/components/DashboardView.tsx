@@ -12,6 +12,7 @@ import type {
   SettingsView,
   Snapshot,
   McpLevel,
+  StorageView as StorageViewData,
   UsageView,
 } from "@reator-llm-local/shared";
 import type { ModelTest } from "../hooks/useModelTest.ts";
@@ -26,6 +27,7 @@ import { PerformanceView } from "./PerformanceView.tsx";
 import { HistoryView } from "./HistoryView.tsx";
 import { ServersView } from "./ServersView.tsx";
 import { AgentsView } from "./AgentsView.tsx";
+import { StorageView } from "./StorageView.tsx";
 import { LlamaCppSettings } from "./LlamaCppSettings.tsx";
 import { MemoryAssistant } from "./MemoryAssistant.tsx";
 import { assistantStatus } from "../logic/assistant.ts";
@@ -40,6 +42,8 @@ export interface DashboardViewProps {
   onAction: (action: Action) => void;
   onDismissNotice: (id: string) => void;
   onClearHistory: () => void;
+  /** Forgets the Gateway's token counts. */
+  onClearUsage?: () => void;
   servers: LocalServer[];
   onRefreshServers: () => void;
   onAddServer: (url: string) => Promise<string | null>;
@@ -61,12 +65,17 @@ export interface DashboardViewProps {
     modelId: string,
     profile: ExecutionProfile,
   ) => Promise<string | null>;
+  /** Armazenamento (ADR-0016): drives, models, Removidos. */
+  storage?: StorageViewData | null;
+  onRefreshStorage?: () => void;
+  onForgetRemoved?: (id: number) => void;
 }
 
-type Tab = "control" | "usage" | "servers" | "history" | "agents";
+type Tab = "control" | "usage" | "storage" | "servers" | "history" | "agents";
 const TABS: [Tab, string][] = [
   ["control", "Controle"],
   ["usage", "Desempenho"],
+  ["storage", "Armazenamento"],
   ["servers", "Servidores"],
   ["history", "Histórico"],
   ["agents", "Agentes"],
@@ -107,6 +116,7 @@ export function DashboardView({
   onAction,
   onDismissNotice,
   onClearHistory,
+  onClearUsage,
   servers,
   onRefreshServers,
   onAddServer,
@@ -119,6 +129,9 @@ export function DashboardView({
   onLlamaCpp = () => Promise.resolve(null),
   assistant,
   onLoadProfile = () => Promise.resolve(null),
+  storage = null,
+  onRefreshStorage = () => {},
+  onForgetRemoved = () => {},
 }: DashboardViewProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [configuring, setConfiguring] = useState(false);
@@ -215,6 +228,14 @@ export function DashboardView({
       <main className="view" id="view" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === "usage" ? (
           <PerformanceView snapshot={snapshot} metrics={metrics} live={usage?.live ?? []} />
+        ) : tab === "storage" ? (
+          <StorageView
+            storage={storage}
+            snapshot={snapshot}
+            onAction={onAction}
+            onRefresh={onRefreshStorage}
+            onForget={onForgetRemoved}
+          />
         ) : tab === "servers" ? (
           <ServersView
             servers={servers}
@@ -232,7 +253,13 @@ export function DashboardView({
             onGateway={onGateway}
           />
         ) : tab === "history" ? (
-          <HistoryView events={events} snapshot={snapshot} onClear={onClearHistory} />
+          <HistoryView
+            events={events}
+            snapshot={snapshot}
+            onClear={onClearHistory}
+            tokenUsage={usage}
+            {...(onClearUsage && { onClearUsage })}
+          />
         ) : !snapshot ? (
           <p className="empty">Conectando ao daemon…</p>
         ) : (

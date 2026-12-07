@@ -301,11 +301,11 @@ describe("Assistente de memória: words", () => {
     ).toBe("Falhou aqui: Sem memória");
   });
 
-  it("offers the contexts below the model's maximum, then the maximum", () => {
+  it("offers the model's own context first, then the smaller fixed ones", () => {
     expect(contextChoices(16384).map((c) => c.label)).toEqual([
+      "Padrão do modelo (16.384 tokens)",
       "4.096 tokens",
       "8.192 tokens",
-      "Máximo (16.384)",
     ]);
     expect(contextChoices(null)).toHaveLength(4);
   });

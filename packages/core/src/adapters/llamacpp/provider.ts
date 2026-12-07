@@ -20,12 +20,14 @@ import type {
   Detection,
   LoadedInstanceInfo,
   LoadOptions,
+  ModelDisk,
   ModelInfo,
   ProviderStatus,
   RuntimeProvider,
 } from "../../provider.ts";
 import { buildLlamaServerArgs, defaultProfile, formatCommand } from "./args.ts";
-import type { GgufSummary } from "../../gguf/summary.ts";
+import { splitParts, type GgufSummary } from "../../gguf/summary.ts";
+import { ggufReinstall } from "../../reinstall.ts";
 import { createSummaryCache, parameterLabel, scanLibrary, type LibraryModel } from "./library.ts";
 
 export interface LlamaCppConfig {
@@ -342,6 +344,36 @@ export class LlamaCppProvider implements RuntimeProvider {
       m = this.library.find((x) => x.id === modelId);
     }
     return m ?? null;
+  }
+
+  modelDirs(): string[] {
+    return this.opts.config().modelDirs;
+  }
+
+  /** The model's files and the `hf download` that brings them back (ADR-0016). */
+  async modelDisk(modelId: string, repo?: string): Promise<ModelDisk | null> {
+    const d = await this.describe(modelId);
+    if (!d) return null;
+    const files = splitParts(d.model.file) ?? [d.model.file];
+    return {
+      dir: path.dirname(d.model.file),
+      freedBytes: d.model.sizeBytes,
+      reinstall: ggufReinstall(files, d.summary?.source, repo),
+    };
+  }
+
+  /**
+   * To the Recycle Bin, every part of it (ADR-0016). Only a file this Provider listed from the
+   * user's folders, never one a llama-server of the Reator is serving.
+   */
+  async deleteModel(modelId: string): Promise<void> {
+    const model = await this.modelFile(modelId);
+    if (!model) throw new Error(`Modelo não encontrado nas pastas do llama.cpp: ${modelId}`);
+    if ((await this.loadState()).some((r) => r.modelId === modelId)) {
+      throw new Error(`Descarregue ${modelId} antes de apagar.`);
+    }
+    await this.opts.runner.recycle(splitParts(model.file) ?? [model.file]);
+    this.library = this.library.filter((m) => m.id !== modelId);
   }
 
   /** A model and its GGUF summary (null when the header can't be read). */

@@ -101,7 +101,7 @@ describe("usage log (ADR-0013)", () => {
     expect(log.days().map((d) => d.day)).toEqual([localDay(t)]);
   });
 
-  it("the view's days cover the last 7 local days", async () => {
+  it("the view's days are every kept day (90), so the Histórico can pick a period", async () => {
     let t = Date.parse("2026-12-01T12:00:00");
     const log = createUsageLog({ now: () => t });
     await log.start();
@@ -115,8 +115,26 @@ describe("usage log (ADR-0013)", () => {
     log.begin(START).finish(end);
     t += 7 * 24 * 3600_000;
     log.begin(START).finish(end);
-    expect(log.view().days.map((d) => d.day)).toEqual(["2026-12-08"]);
+    expect(log.view().days.map((d) => d.day)).toEqual(["2026-12-01", "2026-12-08"]);
     expect(log.days()).toHaveLength(2);
+  });
+
+  it("clearing forgets records and totals, saves, and tells listeners", async () => {
+    const store = createMemoryUsageStore();
+    const log = createUsageLog({ store });
+    await log.start();
+    const seen: number[] = [];
+    log.subscribe((v) => seen.push(v.days.length));
+    log
+      .begin(START)
+      .finish({ outcome: "ok", status: 200, inputTokens: 5, outputTokens: 5, estimated: false });
+    await log.clear();
+    expect(log.records()).toEqual([]);
+    expect(log.days()).toEqual([]);
+    expect(store.saved).toMatchObject({ records: [], days: [] });
+    expect(seen.at(-1)).toBe(0);
+    // Ids keep growing: a cleared log never reuses one.
+    expect(log.begin(START).id).toBe(2);
   });
 
   it("survives a restart through the file, and never holds text", async () => {

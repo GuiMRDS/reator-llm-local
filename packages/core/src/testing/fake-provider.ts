@@ -5,8 +5,10 @@ import type {
   Detection,
   LoadOptions,
   LoadedInstanceInfo,
+  ModelDisk,
   ModelInfo,
   ProviderStatus,
+  PullProgress,
   RuntimeProvider,
 } from "../provider.ts";
 
@@ -18,9 +20,11 @@ export interface FakeProviderOptions {
   models?: ModelInfo[];
   /** Like llama.cpp: no start; a load runs the model's own process, the last unload ends it. */
   processPerModel?: boolean;
+  /** Like Ollama: deleting and downloading need the Runtime on. */
+  diskNeedsRunning?: boolean;
 }
 
-type FakeHoldable = "start" | "stop" | "load" | "unload" | "test";
+type FakeHoldable = "start" | "stop" | "load" | "unload" | "test" | "pull";
 
 export const fakeModel = (id: string, overrides: Partial<ModelInfo> = {}): ModelInfo => ({
   id,
@@ -51,7 +55,16 @@ export class FakeProvider implements RuntimeProvider {
   loaded = new Map<string, LoadedInstanceInfo>();
   crash: ProviderStatus["crash"] = null;
   calls: string[] = [];
-  failNext: Partial<Record<"start" | "stop" | "load" | "unload", string>> = {};
+  failNext: Partial<Record<"start" | "stop" | "load" | "unload" | "delete" | "pull", string>> = {};
+  readonly diskNeedsRunning: boolean;
+  /** Models deleted, in order. */
+  deleted: string[] = [];
+  /** Progress the next pulls report before finishing. */
+  pullSteps: PullProgress[] = [
+    { status: "pulling manifest", completed: 0, total: 0 },
+    { status: "pulling abc", completed: 500, total: 1000 },
+    { status: "success", completed: 1000, total: 1000 },
+  ];
   /** What the next tests answer: tokens streamed, then the result (merged over a ✅). */
   testScript: { tokens: string[]; result?: Partial<ModelTestResult> } = { tokens: ["OK"] };
   /** Prompts received by testModel, to check what reached the Provider. */
@@ -64,6 +77,7 @@ export class FakeProvider implements RuntimeProvider {
     this.id = opts.id ?? "fake";
     this.displayName = opts.displayName ?? "Fake";
     this.processPerModel = opts.processPerModel ?? false;
+    this.diskNeedsRunning = opts.diskNeedsRunning ?? false;
     this.installed = opts.installed ?? true;
     this.running = opts.running ?? false;
     this.models = opts.models ?? [fakeModel("chat-1"), fakeModel("embed-1", { kind: "embedding" })];
@@ -167,6 +181,49 @@ export class FakeProvider implements RuntimeProvider {
     await this.act("unload", `unload:${modelId}`);
     this.loaded.delete(modelId);
     if (this.processPerModel && this.loaded.size === 0) this.running = false;
+  }
+
+  modelDirs(): string[] {
+    return [`C:\\fake\\${this.id}`];
+  }
+
+  async modelDisk(modelId: string, repo?: string): Promise<ModelDisk | null> {
+    const m = this.models.find((x) => x.id === modelId);
+    if (!m) return null;
+    return {
+      dir: `C:\\fake\\${this.id}`,
+      freedBytes: m.sizeBytes,
+      reinstall: { command: `fake get ${repo ?? modelId}`, repo: repo ?? null, guessed: false },
+    };
+  }
+
+  async deleteModel(modelId: string): Promise<void> {
+    this.calls.push(`delete:${modelId}`);
+    const fail = this.failNext.delete;
+    if (fail) {
+      delete this.failNext.delete;
+      throw new Error(fail);
+    }
+    this.models = this.models.filter((m) => m.id !== modelId);
+    this.deleted.push(modelId);
+  }
+
+  /** Reports `pullSteps`; `hold("pull")` waits after the first step until released or cancelled. */
+  async pullModel(
+    modelId: string,
+    signal: AbortSignal,
+    onProgress: (p: PullProgress) => void,
+  ): Promise<void> {
+    const [first, ...rest] = this.pullSteps;
+    if (first) onProgress(first);
+    await this.act("pull", `pull:${modelId}`, signal);
+    const fail = this.failNext.pull;
+    if (fail) {
+      delete this.failNext.pull;
+      throw new Error(fail);
+    }
+    for (const p of rest) onProgress(p);
+    if (!this.models.some((m) => m.id === modelId)) this.models.push(fakeModel(modelId));
   }
 
   private testResult(testKind: ModelTestResult["testKind"]): ModelTestResult {

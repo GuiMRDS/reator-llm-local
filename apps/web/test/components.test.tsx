@@ -254,6 +254,7 @@ describe("Acessibilidade", () => {
       "false",
       "false",
       "false",
+      "false",
     ]);
     expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("tab-control");
     fireEvent.keyDown(tabs[0]!, { key: "ArrowRight" });

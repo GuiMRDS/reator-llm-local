@@ -3,7 +3,7 @@ import { access, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { ModelKind, ModelTestEvent, ModelTestResult } from "@reator-llm-local/shared";
 import type { CommandRunner } from "../command-runner.ts";
-import { answers, getJson, postJson, waitFor } from "../http.ts";
+import { answers, deleteJson, getJson, postJson, postNdjson, waitFor } from "../http.ts";
 import {
   failedResult,
   ollamaChatTest,
@@ -16,8 +16,10 @@ import {
 import type {
   Detection,
   LoadedInstanceInfo,
+  ModelDisk,
   ModelInfo,
   ProviderStatus,
+  PullProgress,
   RuntimeProvider,
 } from "../provider.ts";
 
@@ -54,8 +56,18 @@ interface PsResponse {
 
 interface Manifest {
   config?: { digest: string; size: number };
-  layers?: { size: number }[];
+  layers?: { digest?: string; size: number }[];
 }
+
+interface PullLine {
+  status?: string;
+  total?: number;
+  completed?: number;
+  error?: string;
+}
+
+/** "llama3" and "llama3:latest" are one model in Ollama. */
+const fullName = (id: string) => (/:[^/]*$/.test(id) ? id : `${id}:latest`);
 
 interface ConfigBlob {
   model_family?: string;
@@ -86,6 +98,8 @@ export function manifestPathToModelId(parts: string[]): string | null {
 export class OllamaProvider implements RuntimeProvider {
   readonly id = "ollama";
   readonly displayName = "Ollama";
+  /** Deleting and downloading go through Ollama's API (ADR-0016). */
+  readonly diskNeedsRunning = true;
 
   private readonly base: string;
   private readonly t: { probeMs: number; startMs: number; stopMs: number; loadMs: number };
@@ -211,6 +225,93 @@ export class OllamaProvider implements RuntimeProvider {
       }
     }
     return models.sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  /** Every manifest on disk: model id → the digests and sizes of its blobs. */
+  private async manifests(): Promise<Map<string, Map<string, number>>> {
+    const root = path.join(this.opts.modelsDir, "manifests");
+    const out = new Map<string, Map<string, number>>();
+    let files: string[];
+    try {
+      files = (await readdir(root, { recursive: true, withFileTypes: true }))
+        .filter((d) => d.isFile())
+        .map((d) => path.join(d.parentPath, d.name));
+    } catch {
+      return out;
+    }
+    for (const file of files) {
+      const id = manifestPathToModelId(path.relative(root, file).split(path.sep));
+      if (!id) continue;
+      try {
+        const m = JSON.parse(await readFile(file, "utf8")) as Manifest;
+        const blobs = new Map<string, number>();
+        for (const b of [...(m.layers ?? []), ...(m.config ? [m.config] : [])]) {
+          if (b.digest) blobs.set(b.digest, b.size);
+        }
+        out.set(id, blobs);
+      } catch {
+        // unreadable manifest: skip it
+      }
+    }
+    return out;
+  }
+
+  modelDirs(): string[] {
+    return [this.opts.modelsDir];
+  }
+
+  async modelDisk(modelId: string): Promise<ModelDisk | null> {
+    const all = await this.manifests();
+    const mine = all.get(fullName(modelId));
+    let freed: number | null = null;
+    if (mine) {
+      // Blobs another model also uses stay on the disk.
+      const shared = new Set<string>();
+      for (const [id, blobs] of all) {
+        if (id === fullName(modelId)) continue;
+        for (const d of blobs.keys()) shared.add(d);
+      }
+      freed = [...mine].reduce((s, [d, size]) => (shared.has(d) ? s : s + size), 0);
+    }
+    return {
+      dir: this.opts.modelsDir,
+      freedBytes: freed,
+      reinstall: { command: `ollama pull ${modelId}`, repo: null, guessed: false },
+    };
+  }
+
+  /** `ollama rm`, through the API: Ollama keeps the blobs other models still use. */
+  async deleteModel(modelId: string): Promise<void> {
+    await deleteJson(`${this.base}/api/delete`, { model: modelId }, 60_000);
+  }
+
+  /** `ollama pull`, through the API, reporting the bytes of the layer in progress. */
+  async pullModel(
+    modelId: string,
+    signal: AbortSignal,
+    onProgress: (p: PullProgress) => void,
+  ): Promise<void> {
+    try {
+      let done = false;
+      for await (const line of postNdjson<PullLine>(
+        `${this.base}/api/pull`,
+        { model: modelId, stream: true },
+        signal,
+      )) {
+        if (line.error) throw new Error(line.error);
+        if (line.status === "success") done = true;
+        onProgress({
+          completed: line.completed ?? 0,
+          total: line.total ?? 0,
+          status: line.status ?? "",
+        });
+      }
+      if (!done) throw new Error("O download terminou sem confirmação do Ollama.");
+    } catch (err) {
+      // What was downloaded stays with Ollama, which resumes it next time.
+      if (signal.aborted) throw new ActionCancelledError();
+      throw err;
+    }
   }
 
   async start(signal?: AbortSignal): Promise<void> {

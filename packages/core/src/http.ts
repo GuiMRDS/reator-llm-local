@@ -23,6 +23,46 @@ export async function postJson<T>(
   return (await res.json()) as T;
 }
 
+/** DELETE with a JSON body (Ollama's /api/delete); throws with the server's message. */
+export async function deleteJson(url: string, body: unknown, timeoutMs: number): Promise<void> {
+  const res = await fetch(url, {
+    method: "DELETE",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) throw new Error(await errorText(res));
+}
+
+/**
+ * POSTs and yields each line of an NDJSON answer as parsed JSON (Ollama's streams). Aborting
+ * `signal` ends the request; the caller sees the AbortError.
+ */
+export async function* postNdjson<T>(
+  url: string,
+  body: unknown,
+  signal: AbortSignal,
+): AsyncGenerator<T> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok || !res.body) throw new Error(await errorText(res));
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = done ? "" : (lines.pop() ?? "");
+    for (const line of lines) if (line.trim()) yield JSON.parse(line) as T;
+    if (done) return;
+  }
+}
+
 /** True when `url` answers at all (any HTTP status). */
 export async function answers(url: string, timeoutMs: number): Promise<boolean> {
   try {

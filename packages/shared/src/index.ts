@@ -39,12 +39,14 @@ export const ActionKind = z.enum(["start", "stop", "load", "unload"]);
 export type ActionKind = z.infer<typeof ActionKind>;
 
 /** What holds a Runtime's lock: an Ação, or a Teste de modelo (ADR-0010). */
-export const PendingKind = z.enum(["start", "stop", "load", "unload", "test"]);
+export const PendingKind = z.enum(["start", "stop", "load", "unload", "test", "delete", "pull"]);
 export type PendingKind = z.infer<typeof PendingKind>;
 
 export const PendingAction = z.object({
   kind: PendingKind,
   modelId: z.string().optional(),
+  /** "pull" only: bytes downloaded of the layer in progress, and what Ollama says it does. */
+  progress: z.object({ completed: z.number(), total: z.number(), status: z.string() }).optional(),
 });
 export type PendingAction = z.infer<typeof PendingAction>;
 
@@ -100,6 +102,17 @@ export const ExecutionProfile = z.object({
 });
 export type ExecutionProfile = z.infer<typeof ExecutionProfile>;
 
+/** "unsloth/Qwen3-8B-GGUF": a Hugging Face repository, nothing else. */
+export const HfRepo = z
+  .string()
+  .trim()
+  .regex(/^[\w.-]+\/[\w.-]+$/, "Repositório inválido: use dono/repositório.");
+
+/** "qwen3:8b", "user/model:tag", "host/ns/model:tag": what `ollama pull` accepts. */
+export const OllamaModelName = z
+  .string()
+  .regex(/^[\w.-]+(\/[\w.-]+){0,2}(:[\w.-]+)?$/, "Nome de modelo inválido.");
+
 export const Action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("start"), runtimeId: z.string() }),
   z.object({ kind: z.literal("stop"), runtimeId: z.string() }),
@@ -113,6 +126,19 @@ export const Action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("unload"), runtimeId: z.string(), modelId: z.string() }),
   /** Stops whatever is starting the Runtime or loading a model on it, and undoes it. */
   z.object({ kind: z.literal("cancel"), runtimeId: z.string() }),
+  /**
+   * Deletes a model from the disk (ADR-0016): Ollama through its API, a GGUF to the Recycle
+   * Bin. Only the user asks for it. `repo` corrects the Hugging Face repository the
+   * download-again command uses (llama.cpp).
+   */
+  z.object({
+    kind: z.literal("delete"),
+    runtimeId: z.string(),
+    modelId: z.string(),
+    repo: HfRepo.optional(),
+  }),
+  /** Downloads an Ollama model again (ADR-0016); "cancel" stops it. */
+  z.object({ kind: z.literal("pull"), runtimeId: z.string(), modelId: OllamaModelName }),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -174,6 +200,10 @@ export const ActivityKind = z.enum([
   "queried",
   /** An agent asked for an Ação or a test through MCP (ADR-0012). */
   "agent_action",
+  /** A model was deleted from the disk by the user (ADR-0016). */
+  "deleted",
+  /** An Ollama model was downloaded again (ADR-0016). */
+  "pulled",
 ]);
 export type ActivityKind = z.infer<typeof ActivityKind>;
 
@@ -219,6 +249,8 @@ export const ActivityEvent = z.object({
       since: z.string(),
     })
     .optional(),
+  /** "deleted" / "pulled" (ADR-0016): the model's size on disk. */
+  sizeBytes: z.number().nullable().optional(),
   /** "agent_action" only: which agent, through which tool, asked for what (ADR-0012). */
   agent: z
     .object({
@@ -515,7 +547,7 @@ export const UsageView = z.object({
   live: z.array(LiveRequest),
   /** Newest first, at most 50. */
   recent: z.array(UsageRecord),
-  /** The last 7 local days. */
+  /** Every kept daily total: the last 90 local days. */
   days: z.array(UsageDay),
 });
 export type UsageView = z.infer<typeof UsageView>;
@@ -616,3 +648,72 @@ export const AssistantQuery = z.object({
   kvCache: KvCacheType.default("f16"),
 });
 export type AssistantQuery = z.infer<typeof AssistantQuery>;
+
+/* ---- Armazenamento and Removidos (ADR-0016) ---- */
+
+/** How to get a model back after deleting it. */
+export const ReinstallHint = z.object({
+  /** "ollama pull qwen3:8b", "lms get …", "hf download …"; null when unknown. */
+  command: z.string().nullable(),
+  /** llama.cpp / LM Studio: the Hugging Face repository the command uses. */
+  repo: z.string().nullable(),
+  /** The repository was guessed from the file: the user should confirm it. */
+  guessed: z.boolean(),
+});
+export type ReinstallHint = z.infer<typeof ReinstallHint>;
+
+/** A drive that holds models. */
+export const StorageDrive = z.object({
+  /** "C:\\" on Windows, the mount point elsewhere. */
+  root: z.string(),
+  totalBytes: z.number(),
+  freeBytes: z.number(),
+  /** Sum of the models on it the Reator lists. */
+  modelsBytes: z.number(),
+  /** Below 10 % or 20 GB free. */
+  low: z.boolean(),
+});
+export type StorageDrive = z.infer<typeof StorageDrive>;
+
+export const StorageModel = z.object({
+  runtimeId: z.string(),
+  modelId: z.string(),
+  sizeBytes: z.number().nullable(),
+  /** What deleting frees (Ollama: the blobs no other model uses); null when unknown. */
+  freedBytes: z.number().nullable(),
+  /** Drive root it lives on; null when unknown. */
+  drive: z.string().nullable(),
+  reinstall: ReinstallHint,
+  /** Why "Apagar" is off now, in the user's words; null when it can be deleted. */
+  blocked: z.string().nullable(),
+});
+export type StorageModel = z.infer<typeof StorageModel>;
+
+/** One entry of Removidos: a model that left the disk. Never the model itself. */
+export const RemovedModel = z.object({
+  id: z.number(),
+  runtimeId: z.string(),
+  modelId: z.string(),
+  sizeBytes: z.number().nullable(),
+  removedAt: z.string(),
+  /** "reator": deleted by the button; "outside": it vanished from the Runtime's listing. */
+  how: z.enum(["reator", "outside"]),
+  reinstall: ReinstallHint,
+});
+export type RemovedModel = z.infer<typeof RemovedModel>;
+
+/** GET /api/storage. */
+export const StorageView = z.object({
+  drives: z.array(StorageDrive),
+  /** Largest first. */
+  models: z.array(StorageModel),
+  /** Newest first. */
+  removed: z.array(RemovedModel),
+  /** Runtimes that can download a removed model again (Ollama). */
+  pullable: z.array(z.string()),
+});
+export type StorageView = z.infer<typeof StorageView>;
+
+/** Body of POST /api/removed/forget. */
+export const ForgetRemovedRequest = z.object({ id: z.number().int() });
+export type ForgetRemovedRequest = z.infer<typeof ForgetRemovedRequest>;

@@ -14,6 +14,7 @@ export function App() {
       onAction={(action) => void d.perform(action)}
       onDismissNotice={d.dismissNotice}
       onClearHistory={() => void d.clearActivity()}
+      onClearUsage={() => void d.clearUsage()}
       servers={d.servers}
       onRefreshServers={() => void d.refreshServers()}
       onAddServer={d.addServer}
@@ -26,6 +27,9 @@ export function App() {
       onLlamaCpp={d.setLlamaCpp}
       assistant={d.assistant}
       onLoadProfile={d.loadWithProfile}
+      storage={d.storage}
+      onRefreshStorage={() => void d.refreshStorage()}
+      onForgetRemoved={(id) => void d.forgetRemoved(id)}
     />
   );
 }

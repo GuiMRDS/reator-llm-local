@@ -7,6 +7,7 @@ import type {
   Notice,
   RuntimeView,
   Snapshot,
+  StorageView,
 } from "@reator-llm-local/shared";
 import { DaemonError, type DaemonClient, type DaemonHandlers } from "../src/api/daemon-client.ts";
 import { useDashboard } from "../src/hooks/useDashboard.ts";
@@ -28,6 +29,9 @@ function fakeClient() {
   const performed: Action[] = [];
   let failWith: DaemonError | null = null;
   let cleared = 0;
+  const forgotten: number[] = [];
+  const storageView: StorageView = { drives: [], models: [], removed: [], pullable: ["ollama"] };
+  let usageCleared = 0;
   const client: DaemonClient = {
     connect(h) {
       handlers = h;
@@ -39,6 +43,16 @@ function fakeClient() {
     },
     async clearActivity() {
       cleared++;
+      if (failWith) throw failWith;
+    },
+    async storage() {
+      return storageView;
+    },
+    async forgetRemoved(id) {
+      forgotten.push(id);
+    },
+    async clearUsage() {
+      usageCleared++;
       if (failWith) throw failWith;
     },
     async refreshServers() {},
@@ -62,6 +76,10 @@ function fakeClient() {
     failNext: (e: DaemonError) => (failWith = e),
     get cleared() {
       return cleared;
+    },
+    forgotten,
+    get usageCleared() {
+      return usageCleared;
     },
     get handlers() {
       return handlers!;
@@ -401,6 +419,36 @@ describe("Histórico", () => {
     ]);
   });
 
+  it("keeps only the newest Armazenamento read when two overlap", async () => {
+    const f = fakeClient();
+    const answers: ((v: StorageView) => void)[] = [];
+    f.client.storage = () => new Promise((r) => answers.push(r));
+    const { result } = renderHook(() => useDashboard(f.client));
+    let first!: Promise<void>;
+    let second!: Promise<void>;
+    act(() => {
+      first = result.current.refreshStorage();
+      second = result.current.refreshStorage();
+    });
+    const view = (pullable: string[]) => ({ drives: [], models: [], removed: [], pullable });
+    await act(async () => {
+      answers.at(-1)!(view(["new"]));
+      await second;
+      answers.at(-2)!(view(["old"]));
+      await first;
+    });
+    expect(result.current.storage?.pullable).toEqual(["new"]);
+  });
+
+  it("reads Armazenamento on connect and again after forgetting a Removidos entry", async () => {
+    const f = fakeClient();
+    const { result } = renderHook(() => useDashboard(f.client));
+    await act(() => result.current.refreshStorage());
+    expect(result.current.storage?.pullable).toEqual(["ollama"]);
+    await act(() => result.current.forgetRemoved(4));
+    expect(f.forgotten).toEqual([4]);
+  });
+
   it("clearActivity asks the daemon; failures become a notice", async () => {
     const f = fakeClient();
     const { result } = renderHook(() => useDashboard(f.client));
@@ -409,6 +457,16 @@ describe("Histórico", () => {
     f.failNext(new DaemonError("network", "Sem conexão com o daemon."));
     await act(() => result.current.clearActivity());
     expect(result.current.notices[0]!.message).toMatch(/limpar o histórico/);
+  });
+
+  it("clearUsage asks the daemon; failures become a notice", async () => {
+    const f = fakeClient();
+    const { result } = renderHook(() => useDashboard(f.client));
+    await act(() => result.current.clearUsage());
+    expect(f.usageCleared).toBe(1);
+    f.failNext(new DaemonError("network", "Sem conexão com o daemon."));
+    await act(() => result.current.clearUsage());
+    expect(result.current.notices[0]!.message).toMatch(/limpar o uso de tokens/);
   });
 });
 

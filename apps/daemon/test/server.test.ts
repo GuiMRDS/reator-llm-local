@@ -7,6 +7,8 @@ import {
   createActivityLog,
   createServerDirectory,
   createSupervisor,
+  createRemovedLog,
+  createUsageLog,
   type RuntimeSupervisor,
 } from "@reator-llm-local/core";
 import { FakeProvider } from "@reator-llm-local/core/testing";
@@ -218,6 +220,101 @@ describe("activity endpoint", () => {
     });
     expect(cleared.statusCode).toBe(200);
     expect((await app.inject({ url: "/api/activity", headers: HOST })).json()).toEqual([]);
+    await app.close();
+    await supervisor.dispose();
+  });
+});
+
+describe("storage endpoints (ADR-0016)", () => {
+  it("serves the storage view and forgets a Removidos entry by id", async () => {
+    const supervisor = createSupervisor({
+      providers: [new FakeProvider({ id: "ollama", displayName: "Ollama" })],
+      systemMemory: () => ({ totalRamBytes: 1, freeRamBytes: 1 }),
+    });
+    await supervisor.start();
+    const removed = createRemovedLog();
+    await removed.start();
+    removed.recordDeleted({
+      runtimeId: "ollama",
+      modelId: "qwen3:8b",
+      sizeBytes: 5,
+      reinstall: { command: "ollama pull qwen3:8b", repo: null, guessed: false },
+    });
+    const app = await buildServer({
+      supervisor,
+      removed,
+      storage: async () => ({ drives: [], models: [], removed: removed.list(), pullable: [] }),
+      port: PORT,
+    });
+    const view = (await app.inject({ url: "/api/storage", headers: HOST })).json();
+    expect(view.removed).toMatchObject([{ modelId: "qwen3:8b", how: "reator" }]);
+    const id = view.removed[0].id as number;
+    const forget = (body: unknown) =>
+      app.inject({
+        method: "POST",
+        url: "/api/removed/forget",
+        headers: json,
+        payload: JSON.stringify(body),
+      });
+    expect((await forget({ id: "x" })).statusCode).toBe(400);
+    expect((await forget({ id })).statusCode).toBe(200);
+    expect((await forget({ id })).statusCode).toBe(404);
+    expect(removed.list()).toEqual([]);
+    await app.close();
+    await supervisor.dispose();
+  });
+
+  it("rejects a pull with a name that isn't a model name", async () => {
+    const supervisor = createSupervisor({
+      providers: [new FakeProvider({ id: "ollama", displayName: "Ollama", running: true })],
+      systemMemory: () => ({ totalRamBytes: 1, freeRamBytes: 1 }),
+    });
+    await supervisor.start();
+    const app = await buildServer({ supervisor, port: PORT });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/actions",
+      headers: json,
+      payload: JSON.stringify({ kind: "pull", runtimeId: "ollama", modelId: "x; rm -rf /" }),
+    });
+    expect(res.statusCode).toBe(400);
+    expect((await app.inject({ url: "/api/storage", headers: HOST })).statusCode).toBe(404);
+    await app.close();
+    await supervisor.dispose();
+  });
+});
+
+describe("usage endpoint", () => {
+  it("serves every kept day and clears the counts on request (JSON only)", async () => {
+    const supervisor = createSupervisor({
+      providers: [new FakeProvider({ id: "ollama", displayName: "Ollama" })],
+      systemMemory: () => ({ totalRamBytes: 1, freeRamBytes: 1 }),
+    });
+    await supervisor.start();
+    const usage = createUsageLog();
+    await usage.start();
+    usage
+      .begin({ agent: "aider", runtimeId: "ollama", modelId: "m", api: "openai", kind: "chat" })
+      .finish({ outcome: "ok", status: 200, inputTokens: 3, outputTokens: 4, estimated: false });
+    const app = await buildServer({ supervisor, usage, port: PORT });
+    const before = (await app.inject({ url: "/api/usage", headers: HOST })).json();
+    expect(before.days).toMatchObject([{ agent: "aider", inputTokens: 3, outputTokens: 4 }]);
+    const plain = await app.inject({
+      method: "POST",
+      url: "/api/usage/clear",
+      headers: { ...HOST, "content-type": "text/plain" },
+      payload: "{}",
+    });
+    expect(plain.statusCode).toBe(415);
+    const cleared = await app.inject({
+      method: "POST",
+      url: "/api/usage/clear",
+      headers: json,
+      payload: "{}",
+    });
+    expect(cleared.statusCode).toBe(200);
+    const after = (await app.inject({ url: "/api/usage", headers: HOST })).json();
+    expect(after).toMatchObject({ days: [], recent: [] });
     await app.close();
     await supervisor.dispose();
   });

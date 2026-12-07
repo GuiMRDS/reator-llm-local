@@ -5,6 +5,7 @@ import {
   type Action,
   type ModelTestEvent,
   type ModelTestResult,
+  type ReinstallHint,
 } from "@reator-llm-local/shared";
 import type {
   Model,
@@ -29,7 +30,18 @@ export type SupervisorEvent =
   | { type: "snapshot"; snapshot: Snapshot }
   | { type: "notice"; notice: Notice }
   /** A Teste de modelo finished (or was cancelled): the Histórico records it. */
-  | { type: "test"; runtimeId: string; modelId: string; model: ModelInfo; result: ModelTestResult };
+  | { type: "test"; runtimeId: string; modelId: string; model: ModelInfo; result: ModelTestResult }
+  /** The user deleted a model from the disk (ADR-0016): Removidos and the Histórico keep it. */
+  | {
+      type: "deleted";
+      runtimeId: string;
+      modelId: string;
+      model: ModelInfo;
+      freedBytes: number | null;
+      reinstall: ReinstallHint;
+    }
+  /** An Ollama model was downloaded again (ADR-0016). */
+  | { type: "pulled"; runtimeId: string; modelId: string; model: ModelInfo | null };
 
 export interface TestRequest {
   runtimeId: string;
@@ -328,13 +340,20 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
     unload: "descarregar",
     cancel: "cancelar",
     test: "testar",
+    delete: "apagar",
+    pull: "baixar",
   };
+
+  /** Download progress is published at most this often. */
+  const PROGRESS_MS = 500;
 
   /** "Cancelar": only what is being started, loaded or tested can be cancelled. */
   const cancel = async (e: Entry) => {
     const kind = e.pending?.kind;
-    if (!e.abort || (kind !== "start" && kind !== "load" && kind !== "test")) {
-      throw notAllowed(`Nada sendo ligado, carregado ou testado em ${e.provider.displayName}.`);
+    if (!e.abort || (kind !== "start" && kind !== "load" && kind !== "test" && kind !== "pull")) {
+      throw notAllowed(
+        `Nada sendo ligado, carregado, baixado ou testado em ${e.provider.displayName}.`,
+      );
     }
     e.abort.abort();
     // Answer once the Provider has undone its work, so the UI sees the final state.
@@ -465,7 +484,28 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       if (action.kind === "stop" && e.state !== "running") {
         throw notAllowed(`${name} não está ligado.`);
       }
-      if (action.kind === "load" && perModel && e.models.some((m) => m.id === action.modelId)) {
+      const p = e.provider;
+      if (action.kind === "delete") {
+        if (!p.deleteModel) throw notAllowed(`${name} não apaga modelos pelo Reator.`);
+        if (p.diskNeedsRunning && e.state !== "running") {
+          throw notAllowed(`Ligue o ${name} para apagar modelos.`);
+        }
+        if (!e.models.some((m) => m.id === action.modelId)) {
+          throw notFound(`Modelo desconhecido em ${name}: ${action.modelId}`);
+        }
+        if (e.instances.some((i) => i.modelId === action.modelId)) {
+          throw notAllowed(`Descarregue ${action.modelId} antes de apagar.`);
+        }
+      } else if (action.kind === "pull") {
+        if (!p.pullModel) throw notAllowed(`${name} não baixa modelos pelo Reator.`);
+        if (p.diskNeedsRunning && e.state !== "running") {
+          throw notAllowed(`Ligue o ${name} para baixar modelos.`);
+        }
+      } else if (
+        action.kind === "load" &&
+        perModel &&
+        e.models.some((m) => m.id === action.modelId)
+      ) {
         if (e.instances.some((i) => i.modelId === action.modelId)) {
           throw notAllowed(`${action.modelId} já está carregado.`);
         }
@@ -477,7 +517,7 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       }
 
       e.pending =
-        action.kind === "load" || action.kind === "unload"
+        "modelId" in action
           ? { kind: action.kind, modelId: action.modelId }
           : { kind: action.kind };
       if (action.kind === "start") {
@@ -487,8 +527,21 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       }
       if (action.kind === "stop") e.state = "stopping";
       const controller = new AbortController();
-      e.abort = action.kind === "start" || action.kind === "load" ? controller : null;
+      e.abort =
+        action.kind === "start" || action.kind === "load" || action.kind === "pull"
+          ? controller
+          : null;
       publish();
+
+      // Deleting: what Removidos needs, read before the model is gone.
+      const deleting =
+        action.kind === "delete"
+          ? {
+              model: e.models.find((m) => m.id === action.modelId)!,
+              disk: await p.modelDisk?.(action.modelId, action.repo).catch(() => null),
+            }
+          : null;
+      let lastProgress = 0;
 
       let failure: string | null = null;
       const run = (async () => {
@@ -505,6 +558,17 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
             );
           case "unload":
             return e.provider.unload(action.modelId);
+          case "delete":
+            return p.deleteModel!(action.modelId);
+          case "pull":
+            return p.pullModel!(action.modelId, controller.signal, (progress) => {
+              if (!e.pending || e.pending.kind !== "pull") return;
+              e.pending = { ...e.pending, progress };
+              const t = Date.now();
+              if (t - lastProgress < PROGRESS_MS) return;
+              lastProgress = t;
+              publish();
+            });
         }
       })();
       e.inflight = run;
@@ -537,6 +601,24 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
         const message = `Falha ao ${actionLabel[action.kind]}${target} (${name}): ${failure}`;
         notice("error", e.provider.id, message);
         throw actionFailed(message);
+      }
+      if (deleting && action.kind === "delete") {
+        emit({
+          type: "deleted",
+          runtimeId: e.provider.id,
+          modelId: action.modelId,
+          model: deleting.model,
+          freedBytes: deleting.disk?.freedBytes ?? null,
+          reinstall: deleting.disk?.reinstall ?? { command: null, repo: null, guessed: false },
+        });
+      }
+      if (action.kind === "pull") {
+        emit({
+          type: "pulled",
+          runtimeId: e.provider.id,
+          modelId: action.modelId,
+          model: e.models.find((m) => m.id === action.modelId) ?? null,
+        });
       }
     },
   };

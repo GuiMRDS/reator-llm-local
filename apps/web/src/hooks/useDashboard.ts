@@ -14,6 +14,7 @@ import type {
   GatewaySettings,
   LlamaCppSettings,
   UsageView,
+  StorageView,
 } from "@reator-llm-local/shared";
 import { createDaemonClient, DaemonError, type DaemonClient } from "../api/daemon-client.ts";
 import { useModelTest, type ModelTest } from "./useModelTest.ts";
@@ -35,6 +36,14 @@ export interface Dashboard {
   dismissNotice: (id: string) => void;
   /** Asks the Daemon to forget the activity history (the list updates via the stream). */
   clearActivity: () => Promise<void>;
+  /** Armazenamento (ADR-0016); null until the Daemon answers. */
+  storage: StorageView | null;
+  /** Reads Armazenamento again now. */
+  refreshStorage: () => Promise<void>;
+  /** Takes one entry out of Removidos. */
+  forgetRemoved: (id: number) => Promise<void>;
+  /** Asks the Daemon to forget the token counts (the usage updates via the stream). */
+  clearUsage: () => Promise<void>;
   /** Local AI servers, as the Daemon last checked them. */
   servers: LocalServer[];
   refreshServers: () => Promise<void>;
@@ -75,6 +84,7 @@ export function useDashboard(client?: DaemonClient): Dashboard {
   const [servers, setServers] = useState<LocalServer[]>([]);
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [usage, setUsage] = useState<UsageView | null>(null);
+  const [storage, setStorage] = useState<StorageView | null>(null);
   const modelTest = useModelTest(clientRef);
 
   const onMetrics = useCallback((m: Metrics) => {
@@ -125,6 +135,49 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     [pushNotice],
   );
 
+  // Reads can overlap (a snapshot change while one is on its way): only the newest one counts.
+  const storageSeq = useRef(0);
+  const refreshStorage = useCallback(async () => {
+    const mine = ++storageSeq.current;
+    try {
+      const view = await clientRef.current.storage();
+      if (mine === storageSeq.current) setStorage(view);
+    } catch {
+      // Not offered or the Daemon is away: the tab says so with null.
+    }
+  }, []);
+
+  // Armazenamento follows what changes on the disk: models listed, Runtimes on/off, an Ação
+  // ending (a delete, a download). The drives' free space is read again every 30 s.
+  const diskSignature = JSON.stringify(
+    snapshot?.runtimes.map((r) => [
+      r.id,
+      r.state,
+      r.pendingAction?.kind ?? null,
+      r.models.map((m) => [m.id, m.sizeBytes, m.loaded !== null]),
+    ]) ?? null,
+  );
+  useEffect(() => {
+    if (diskSignature === "null") return;
+    void refreshStorage();
+  }, [diskSignature, refreshStorage]);
+  useEffect(() => {
+    const t = setInterval(() => void refreshStorage(), 30_000);
+    return () => clearInterval(t);
+  }, [refreshStorage]);
+
+  const forgetRemoved = useCallback(
+    async (id: number) => {
+      try {
+        await clientRef.current.forgetRemoved(id);
+      } catch {
+        // Already gone: the refresh below shows the list as it is.
+      }
+      await refreshStorage();
+    },
+    [refreshStorage],
+  );
+
   const dismissNotice = useCallback(
     (id: string) => setNotices((prev) => prev.filter((n) => n.id !== id)),
     [],
@@ -139,6 +192,20 @@ export function useDashboard(client?: DaemonClient): Dashboard {
         level: "warning",
         runtimeId: null,
         message: `Não foi possível limpar o histórico: ${err instanceof Error ? err.message : String(err)}`,
+        at: new Date().toISOString(),
+      });
+    }
+  }, [pushNotice]);
+
+  const clearUsage = useCallback(async () => {
+    try {
+      await clientRef.current.clearUsage();
+    } catch (err) {
+      pushNotice({
+        id: `local-${++localSeq}`,
+        level: "warning",
+        runtimeId: null,
+        message: `Não foi possível limpar o uso de tokens: ${err instanceof Error ? err.message : String(err)}`,
         at: new Date().toISOString(),
       });
     }
@@ -227,5 +294,9 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     perform,
     dismissNotice,
     clearActivity,
+    storage,
+    refreshStorage,
+    forgetRemoved,
+    clearUsage,
   };
 }
