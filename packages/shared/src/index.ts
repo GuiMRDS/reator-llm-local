@@ -519,3 +519,100 @@ export const UsageView = z.object({
   days: z.array(UsageDay),
 });
 export type UsageView = z.infer<typeof UsageView>;
+
+/* ---- Assistente de memória (ADR-0015) ---- */
+
+/** The four ways the Assistente places a model, fastest first. */
+export const ProfileKind = z.enum(["gpu", "experts_ram", "partial", "experts_disk"]);
+export type ProfileKind = z.infer<typeof ProfileKind>;
+
+export const SpeedClass = z.enum(["alta", "media", "baixa"]);
+export type SpeedClass = z.infer<typeof SpeedClass>;
+
+/** Only the disk's type is known, never a benchmark. */
+export const DiskKind = z.enum(["nvme", "ssd", "hdd"]);
+export type DiskKind = z.infer<typeof DiskKind>;
+
+/** What happened the last time a profile ran on this machine. */
+export const MeasuredProfile = z.object({
+  outcome: z.enum(["ok", "failed"]),
+  /** From the latest Teste de modelo with this profile. */
+  tokensPerSecond: z.number().nullable(),
+  error: z.string().nullable(),
+  at: z.string(),
+});
+export type MeasuredProfile = z.infer<typeof MeasuredProfile>;
+
+export const AssistantProfile = z.object({
+  kind: ProfileKind,
+  /** "Experts na RAM". */
+  title: z.string(),
+  /** One line of what goes where: "Atenção na GPU; experts de 30 de 48 camadas na RAM". */
+  placement: z.string(),
+  profile: ExecutionProfile,
+  vramBytes: z.number(),
+  ramBytes: z.number(),
+  /** Model bytes left on disk, read as needed (experts_disk only). */
+  diskBytes: z.number(),
+  tokensPerSecond: z.number(),
+  speed: SpeedClass,
+  /** True when the estimate was corrected by this machine's measured tests. */
+  calibrated: z.boolean(),
+  warnings: z.array(z.string()),
+  /** Uses more than half of the free RAM: the user confirms first. */
+  needsConfirm: z.boolean(),
+  /** The exact llama-server command, to see and copy. */
+  command: z.string(),
+  measured: MeasuredProfile.nullable(),
+});
+export type AssistantProfile = z.infer<typeof AssistantProfile>;
+
+/** GET /api/llamacpp/assistant: everything the Assistente shows for one model. */
+export const AssistantView = z.object({
+  modelId: z.string(),
+  model: z.object({
+    name: z.string().nullable(),
+    architecture: z.string(),
+    parameters: z.number(),
+    layers: z.number(),
+    contextLength: z.number().nullable(),
+    quantization: z.string().nullable(),
+    moe: z
+      .object({ experts: z.number().nullable(), activeExperts: z.number().nullable() })
+      .nullable(),
+    totalBytes: z.number(),
+    expertBytes: z.number(),
+    /** KV cache for the chosen context. */
+    kvBytes: z.number(),
+  }),
+  machine: z.object({
+    gpuName: z.string().nullable(),
+    vramFreeBytes: z.number().nullable(),
+    vramTotalBytes: z.number().nullable(),
+    ramFreeBytes: z.number(),
+    ramTotalBytes: z.number(),
+    disk: DiskKind.nullable(),
+    /** What the Assistente may use: free minus the margin. */
+    vramBudgetBytes: z.number(),
+    ramBudgetBytes: z.number(),
+  }),
+  contextSize: z.number(),
+  kvCache: KvCacheType,
+  profiles: z.array(AssistantProfile),
+  /** Set when nothing fits: why, in the user's words. */
+  verdict: z.string().nullable(),
+  /** The newest profile that loaded on this machine (what plain "Carregar" uses). */
+  lastWorking: ExecutionProfile.nullable(),
+});
+export type AssistantView = z.infer<typeof AssistantView>;
+
+/** Context sizes the Assistente offers; "max" is the model's own. */
+export const ASSISTANT_CONTEXTS = [4096, 8192, 16384, 32768] as const;
+
+/** Query of GET /api/llamacpp/assistant. */
+export const AssistantQuery = z.object({
+  modelId: z.string().min(1, "Informe o modelo."),
+  contextSize: z.coerce.number().int().min(512).max(1_048_576).default(8192),
+  kvCache: KvCacheType.default("f16"),
+});
+export type AssistantQuery = z.infer<typeof AssistantQuery>;

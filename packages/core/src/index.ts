@@ -34,3 +34,4 @@ export * from "./model-test.ts";
 export * from "./settings.ts";
 export * from "./usage.ts";
 export * from "./gguf/index.ts";
+export * from "./assistant/index.ts";
