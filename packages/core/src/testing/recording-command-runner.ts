@@ -29,7 +29,7 @@ export function createRecordingCommandRunner(): RecordingCommandRunner {
       const r = match ? (typeof match[1] === "function" ? match[1]() : match[1]) : {};
       return { exitCode: 0, stdout: "", stderr: "", ...r };
     },
-    async spawn(file, args): Promise<SpawnedProcess> {
+    async spawn(file, args, _opts): Promise<SpawnedProcess> {
       runner.calls.push(`spawn ${[file, ...args].join(" ")}`);
       runner.onSpawn?.(file, args);
       const exited = new Promise<{ code: number | null; stderrTail: string }>((resolve) => {
@@ -41,6 +41,10 @@ export function createRecordingCommandRunner(): RecordingCommandRunner {
       runner.calls.push(`killTree ${pid}`);
       runner.onKill?.(String(pid));
       lastExit?.({ code: 1, stderrTail: "" });
+    },
+    async killPid(pid, image) {
+      runner.calls.push(`killPid ${pid} ${image}`);
+      runner.onKill?.(String(pid));
     },
     async killImage(name) {
       runner.calls.push(`killImage ${name}`);

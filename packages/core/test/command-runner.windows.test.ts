@@ -39,6 +39,18 @@ describe.runIf(process.platform === "win32")(
       expect(code).toBeNull(); // not our child: the exit code is unknown
     }, 30_000);
 
+    it("passes every argument as it is, one by one (spaces, quotes, backslashes)", async () => {
+      const runner = createNodeCommandRunner([node]);
+      const args = ["a b", 'q"x', "D:\\Meus Modelos\\m.gguf", "end\\", "-c", "8192"];
+      const child = await runner.spawn(node, [
+        "-e",
+        "console.error(JSON.stringify(process.argv.slice(1)))",
+        ...args,
+      ]);
+      const { stderrTail } = await child.exited;
+      expect(JSON.parse(stderrTail.trim())).toEqual(args);
+    }, 30_000);
+
     it("reports a Runtime that dies on its own, with what it printed to stderr", async () => {
       const runner = createNodeCommandRunner([node]);
       const child = await runner.spawn(node, [
