@@ -4,6 +4,7 @@ export type {
   ModelInfo,
   Detection,
   LoadedInstanceInfo,
+  LoadOptions,
 } from "./provider.ts";
 export {
   createSupervisor,
@@ -21,6 +22,8 @@ export {
   type CommandRunner,
   type RunResult,
   type SpawnedProcess,
+  type SpawnOptions,
+  runtimeLogFile,
 } from "./command-runner.ts";
 export * from "./adapters/index.ts";
 export * from "./metrics.ts";

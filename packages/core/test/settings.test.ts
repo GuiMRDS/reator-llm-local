@@ -15,7 +15,8 @@ describe("settings.json (ADR-0011)", () => {
   };
 
   const GW_OFF = { enabled: false, allowLoad: false };
-  const OFF = { mcp: { level: "off" }, gateway: GW_OFF };
+  const LC = { serverPath: null, modelDirs: [] };
+  const OFF = { mcp: { level: "off" }, gateway: GW_OFF, llamacpp: LC };
 
   it("starts with the MCP off when there is no file or it is broken", async () => {
     const f = await file();
@@ -32,6 +33,7 @@ describe("settings.json (ADR-0011)", () => {
     expect(await createFileSettingsStore(f).load()).toEqual({
       mcp: { level: "read" },
       gateway: GW_OFF,
+      llamacpp: LC,
     });
     await writeFile(f, JSON.stringify({ mcp: { enabled: false } }));
     expect(await createFileSettingsStore(f).load()).toEqual(OFF);
@@ -42,6 +44,7 @@ describe("settings.json (ADR-0011)", () => {
     const saved = {
       mcp: { level: "control" as const },
       gateway: { enabled: true, allowLoad: false },
+      llamacpp: { serverPath: null, modelDirs: [] },
     };
     await createFileSettingsStore(f).save(saved);
     expect(JSON.parse(await readFile(f, "utf8"))).toEqual(saved);
@@ -49,6 +52,7 @@ describe("settings.json (ADR-0011)", () => {
     expect(await createFileSettingsStore(f).load()).toEqual({
       mcp: { level: "read" },
       gateway: GW_OFF,
+      llamacpp: LC,
     });
   });
 });
