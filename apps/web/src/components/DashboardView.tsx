@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type {
+  LlamaCppSettings as LlamaCppSettingsValue,
   Action,
   ActivityEvent,
   LocalServer,
@@ -22,6 +23,7 @@ import { PerformanceView } from "./PerformanceView.tsx";
 import { HistoryView } from "./HistoryView.tsx";
 import { ServersView } from "./ServersView.tsx";
 import { AgentsView } from "./AgentsView.tsx";
+import { LlamaCppSettings } from "./LlamaCppSettings.tsx";
 import { agentsOn } from "../logic/agents.ts";
 
 export interface DashboardViewProps {
@@ -45,6 +47,8 @@ export interface DashboardViewProps {
   /** Gateway requests and token totals (ADR-0013). */
   usage?: UsageView | null;
   onGateway?: (patch: { enabled?: boolean; allowLoad?: boolean }) => Promise<string | null>;
+  /** llama.cpp settings (ADR-0014): resolves with the problem, or null when saved. */
+  onLlamaCpp?: (next: LlamaCppSettingsValue) => Promise<string | null>;
 }
 
 type Tab = "control" | "usage" | "servers" | "history" | "agents";
@@ -100,8 +104,10 @@ export function DashboardView({
   onMcpLevel = () => Promise.resolve(null),
   usage = null,
   onGateway = () => Promise.resolve(null),
+  onLlamaCpp = () => Promise.resolve(null),
 }: DashboardViewProps) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [configuring, setConfiguring] = useState(false);
   const [tab, setTab] = useState<Tab>("control");
   // Leaving a tab closes its test card (and stops a test still running).
   const closeTest = modelTest?.close;
@@ -244,6 +250,8 @@ export function DashboardView({
                   totalRamBytes={total}
                   index={i}
                   onAction={onAction}
+                  {...(r.processPerModel &&
+                    settings && { onConfigure: () => setConfiguring(true) })}
                 />
               ))}
             </section>
@@ -321,6 +329,13 @@ export function DashboardView({
           </>
         )}
       </main>
+      {configuring && settings && (
+        <LlamaCppSettings
+          settings={settings.llamacpp}
+          onSave={onLlamaCpp}
+          onClose={() => setConfiguring(false)}
+        />
+      )}
       <NoticeList notices={notices} onDismiss={onDismissNotice} />
     </div>
   );

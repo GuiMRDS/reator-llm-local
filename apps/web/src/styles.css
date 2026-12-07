@@ -2885,3 +2885,128 @@ p.intg-ro[data-level="control"] svg {
     border-radius: var(--r-md);
   }
 }
+
+/* ---- Dialog (modal, WAI-ARIA dialog pattern) ---- */
+.dlg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(7, 8, 10, 0.72);
+  backdrop-filter: blur(3px);
+}
+.dlg {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+}
+.dlg.wide {
+  width: min(980px, 100%);
+}
+.dlg:focus {
+  outline: none;
+}
+.dlg-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.dlg-head h2 {
+  margin: 2px 0 0;
+  font: 500 20px/1.2 var(--font-display);
+}
+.dlg-body {
+  padding: 16px 22px 20px;
+  overflow: auto;
+}
+
+/* ---- llama.cpp settings ---- */
+.cfg {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cfg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.cfg input {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: 400 12px var(--font-mono);
+  min-width: 0;
+}
+.cfg input::placeholder {
+  color: var(--dim);
+}
+.cfg input:focus {
+  border-color: var(--coolant);
+  outline: none;
+}
+.cfg input[aria-invalid] {
+  border-color: var(--err);
+}
+.cfg-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cfg code {
+  font: 400 11.5px var(--font-mono);
+  color: var(--text);
+  word-break: break-all;
+}
+.cfg-dirs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cfg-dirs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+.cfg-add {
+  display: flex;
+  gap: 8px;
+}
+.cfg-add input {
+  flex: 1;
+}
+.cfg-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--err);
+}
+.cfg-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}

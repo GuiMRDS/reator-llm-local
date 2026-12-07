@@ -36,6 +36,7 @@ const URL_MCP = "http://127.0.0.1:4317/mcp";
 const view = (over: Partial<SettingsView["mcp"]> = {}): SettingsView => ({
   mcp: { level: "off", url: URL_MCP, sessions: [], ...over },
   gateway: { enabled: false, allowLoad: false, url: "http://127.0.0.1:4317/gateway" },
+  llamacpp: { serverPath: null, modelDirs: [] },
 });
 
 describe("clientConfigs", () => {

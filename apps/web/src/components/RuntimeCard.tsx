@@ -14,10 +14,18 @@ export interface RuntimeCardProps {
   totalRamBytes: number;
   index: number;
   onAction: (action: Action) => void;
+  /** llama.cpp: opens its settings (executable, model folders). */
+  onConfigure?: () => void;
 }
 
 /** A Runtime as a Reator core: ring, halo and edge beams light up while it runs. */
-export function RuntimeCard({ runtime: r, totalRamBytes, index, onAction }: RuntimeCardProps) {
+export function RuntimeCard({
+  runtime: r,
+  totalRamBytes,
+  index,
+  onAction,
+  onConfigure,
+}: RuntimeCardProps) {
   const c = runtimeControls(r);
   const used = loadedBytes(r);
   const inMemory = r.models.filter((m) => m.loaded).length;
@@ -57,18 +65,34 @@ export function RuntimeCard({ runtime: r, totalRamBytes, index, onAction }: Runt
       {r.error && <div className="core-err">{r.error}</div>}
 
       <div className="core-foot">
+        {r.processPerModel && onConfigure && (
+          <button
+            className={`btn ${r.state === "not_installed" ? "primary" : ""}`}
+            onClick={onConfigure}
+            aria-label={`Configurar ${r.displayName}`}
+          >
+            <Icon name="terminal" size={15} />
+            Configurar
+          </button>
+        )}
         {r.state === "not_installed" ? (
-          <span className="core-meta">Instale para controlar daqui.</span>
+          <span className="core-meta">
+            {r.processPerModel
+              ? "Aponte o llama-server ou instale-o."
+              : "Instale para controlar daqui."}
+          </span>
         ) : (
           <>
-            <button
-              className="btn primary"
-              disabled={!c.canStart}
-              onClick={() => onAction({ kind: "start", runtimeId: r.id })}
-            >
-              <Icon name="power" size={15} />
-              {r.state === "starting" ? "Ligando…" : "Ligar"}
-            </button>
+            {!r.processPerModel && (
+              <button
+                className="btn primary"
+                disabled={!c.canStart}
+                onClick={() => onAction({ kind: "start", runtimeId: r.id })}
+              >
+                <Icon name="power" size={15} />
+                {r.state === "starting" ? "Ligando…" : "Ligar"}
+              </button>
+            )}
             {c.canCancel ? (
               <button
                 className="btn danger"
@@ -83,6 +107,11 @@ export function RuntimeCard({ runtime: r, totalRamBytes, index, onAction }: Runt
                 className="btn"
                 disabled={!c.canStop}
                 onClick={() => onAction({ kind: "stop", runtimeId: r.id })}
+                title={
+                  r.processPerModel
+                    ? "Descarrega todos os modelos deste Runtime. Os arquivos não são afetados."
+                    : undefined
+                }
               >
                 {r.state === "stopping" ? "Desligando…" : "Desligar"}
               </button>

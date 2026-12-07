@@ -11,6 +11,7 @@ import { ServersView } from "../src/components/ServersView.tsx";
 const runtime = (over: Partial<RuntimeView> = {}): RuntimeView => ({
   id: "ollama",
   displayName: "Ollama",
+  processPerModel: false,
   state: "running",
   externallyStarted: false,
   installPath: "C:/Ollama/ollama.exe",

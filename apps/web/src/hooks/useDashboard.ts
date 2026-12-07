@@ -9,6 +9,7 @@ import type {
   Snapshot,
   McpLevel,
   GatewaySettings,
+  LlamaCppSettings,
   UsageView,
 } from "@reator-llm-local/shared";
 import { createDaemonClient, DaemonError, type DaemonClient } from "../api/daemon-client.ts";
@@ -47,6 +48,7 @@ export interface Dashboard {
   usage: UsageView | null;
   /** Changes the Gateway's switches; resolves to an error message, or null when saved. */
   setGateway: (patch: Partial<GatewaySettings>) => Promise<string | null>;
+  setLlamaCpp: (next: LlamaCppSettings) => Promise<string | null>;
 }
 
 let localSeq = 0;
@@ -165,8 +167,18 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     }
   }, []);
 
+  const setLlamaCpp = useCallback(async (next: LlamaCppSettings) => {
+    try {
+      await clientRef.current.saveSettings({ llamacpp: next });
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+  }, []);
+
   return {
     settings,
+    setLlamaCpp,
     setMcpLevel,
     usage,
     setGateway,
