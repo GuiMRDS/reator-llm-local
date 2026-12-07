@@ -48,6 +48,8 @@ export interface DaemonClient {
   perform(action: Action): Promise<void>;
   /** Forgets the Daemon's activity history; throws DaemonError on failure. */
   clearActivity(): Promise<void>;
+  /** Forgets the Gateway's token counts (usage.json); throws DaemonError on failure. */
+  clearUsage(): Promise<void>;
   /** Checks every server address now. */
   refreshServers(): Promise<void>;
   /** Adds an address (maybe another machine); throws DaemonError when it's invalid. */
@@ -223,6 +225,7 @@ export function createDaemonClient(baseUrl = ""): DaemonClient {
     perform: (action) => post(`${baseUrl}/api/actions`, Action.parse(action)),
 
     clearActivity: () => post(`${baseUrl}/api/activity/clear`, {}),
+    clearUsage: () => post(`${baseUrl}/api/usage/clear`, {}),
 
     refreshServers: () => post(`${baseUrl}/api/servers/refresh`, {}),
     addServer: (url) => post(`${baseUrl}/api/servers`, { url }),

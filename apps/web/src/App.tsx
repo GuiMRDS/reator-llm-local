@@ -14,6 +14,7 @@ export function App() {
       onAction={(action) => void d.perform(action)}
       onDismissNotice={d.dismissNotice}
       onClearHistory={() => void d.clearActivity()}
+      onClearUsage={() => void d.clearUsage()}
       servers={d.servers}
       onRefreshServers={() => void d.refreshServers()}
       onAddServer={d.addServer}

@@ -115,6 +115,8 @@ export interface UsageLog {
   /** Daily totals, oldest first (90 days). */
   days(): UsageDay[];
   subscribe(listener: (view: UsageView) => void): () => void;
+  /** Forgets every record and daily total (requests running now still finish and count). */
+  clear(): Promise<void>;
   /** Writes what is pending; call before exiting. */
   flush(): Promise<void>;
 }
@@ -172,14 +174,11 @@ export function createUsageLog(opts: UsageLogOptions = {}): UsageLog {
     days = days.filter((d) => d.day >= oldestDay);
   };
 
-  const view = (): UsageView => {
-    const weekStart = localDay(now() - 6 * DAY_MS);
-    return {
-      live: [...live.values()].map(({ startedMs: _s, firstMs: _f, ...l }) => l),
-      recent: records.slice(0, 50),
-      days: days.filter((d) => d.day >= weekStart),
-    };
-  };
+  const view = (): UsageView => ({
+    live: [...live.values()].map(({ startedMs: _s, firstMs: _f, ...l }) => l),
+    recent: records.slice(0, 50),
+    days: [...days],
+  });
 
   const publishNow = () => {
     if (publishTimer) clearTimeout(publishTimer);
@@ -332,6 +331,15 @@ export function createUsageLog(opts: UsageLogOptions = {}): UsageLog {
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+
+    async clear() {
+      records = [];
+      days = [];
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = null;
+      publishNow();
+      await save();
     },
 
     async flush() {

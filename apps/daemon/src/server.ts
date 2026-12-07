@@ -219,6 +219,10 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     }),
   );
   app.get("/api/usage", () => usage.view());
+  app.post("/api/usage/clear", async () => {
+    await usage.clear();
+    return { ok: true };
+  });
 
   app.get("/api/llamacpp/assistant", async (req, reply) => {
     if (!opts.assistant) {
