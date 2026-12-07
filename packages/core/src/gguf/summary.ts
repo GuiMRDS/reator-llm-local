@@ -37,6 +37,8 @@ export interface GgufSummary {
     activeExperts: number | null;
     sharedExperts: number | null;
   } | null;
+  /** Embedding models pool their output (`<arch>.pooling_type` > 0); chat models don't. */
+  embedding: boolean;
   /** The file type ("Q4_K_M"), or the type with the most bytes when the file doesn't say. */
   quantization: string | null;
   bytes: TensorGroups & { embeddings: number; output: number; total: number };
@@ -136,6 +138,7 @@ export function summarize(files: string[], headers: GgufHeader[]): GgufSummary {
           sharedExperts: num(k("expert_shared_count")),
         }
       : null,
+    embedding: (num(k("pooling_type")) ?? 0) > 0,
     quantization: fileTypeName(num(meta.get("general.file_type"))) ?? dominantType(byType),
     bytes,
     layerBytes,
