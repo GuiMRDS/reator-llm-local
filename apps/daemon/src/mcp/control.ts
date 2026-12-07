@@ -86,6 +86,14 @@ export async function runAction(
   action: Action,
   opts: RunOptions = {},
 ): Promise<McpActionOutput> {
+  const runtime = view.snapshot().runtimes.find((r) => r.id === action.runtimeId);
+  if (action.kind === "load" && runtime?.processPerModel) {
+    // Placing a llama.cpp model in memory takes a Perfil de execução and, for large ones, the
+    // user's confirmation of the RAM it takes (ADR-0014): a person does it in the Reator.
+    throw new McpToolError(
+      `not_allowed: ${runtime.displayName} models are loaded by a person in the Reator, with an execution profile (Assistente de memória). Agents may unload them and test loaded ones.`,
+    );
+  }
   const waitMs = opts.waitMs ?? 50_000;
   const every = opts.progressEveryMs ?? 5_000;
   const started = Date.now();

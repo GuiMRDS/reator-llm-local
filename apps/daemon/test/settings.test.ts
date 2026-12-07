@@ -14,6 +14,9 @@ const HOST = { host: `127.0.0.1:${PORT}` };
 const json = { ...HOST, "content-type": "application/json" };
 
 const GW_OFF = { enabled: false, allowLoad: false };
+const LC = { serverPath: null, modelDirs: [] };
+const EVIL = "C:/x/evil.exe";
+const DIR = "D:/Modelos";
 
 describe("settings API (ADR-0011)", () => {
   let supervisor: RuntimeSupervisor;
@@ -39,6 +42,7 @@ describe("settings API (ADR-0011)", () => {
     expect(res.json()).toEqual({
       mcp: { level: "off", url: "http://127.0.0.1:4317/mcp", sessions: [] },
       gateway: { enabled: false, allowLoad: false, url: "http://127.0.0.1:4317/gateway" },
+      llamacpp: LC,
     });
   });
 
@@ -51,7 +55,11 @@ describe("settings API (ADR-0011)", () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().mcp.level).toBe("control");
-    expect(await store.load()).toEqual({ mcp: { level: "control" }, gateway: GW_OFF });
+    expect(await store.load()).toEqual({
+      mcp: { level: "control" },
+      gateway: GW_OFF,
+      llamacpp: LC,
+    });
   });
 
   it("refuses a bad body and non-JSON posts", async () => {
@@ -69,7 +77,7 @@ describe("settings API (ADR-0011)", () => {
       payload: JSON.stringify({ mcp: { level: "read" } }),
     });
     expect(plain.statusCode).toBe(415);
-    expect(await store.load()).toEqual({ mcp: { level: "off" }, gateway: GW_OFF });
+    expect(await store.load()).toEqual({ mcp: { level: "off" }, gateway: GW_OFF, llamacpp: LC });
   });
 
   it("a patch changes only what it names (the Gateway, ADR-0013)", async () => {
@@ -92,7 +100,41 @@ describe("settings API (ADR-0011)", () => {
     expect(await store.load()).toEqual({
       mcp: { level: "read" },
       gateway: { enabled: true, allowLoad: false },
+      llamacpp: LC,
     });
+  });
+
+  it("saves llama.cpp settings only once they pass the check (ADR-0014)", async () => {
+    await app.close();
+    const seen: unknown[] = [];
+    app = await buildServer({
+      supervisor,
+      settings: store,
+      port: PORT,
+      checkLlamaCpp: (s) => Promise.resolve(s.serverPath === EVIL ? "nope" : null),
+      onSettings: (s) => seen.push(s.llamacpp),
+    });
+    const bad = await app.inject({
+      method: "POST",
+      url: "/api/settings",
+      headers: json,
+      payload: { llamacpp: { serverPath: EVIL } },
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json()).toEqual({ error: "bad_request", message: "nope" });
+    expect((await store.load()).llamacpp).toEqual(LC);
+
+    const ok = await app.inject({
+      method: "POST",
+      url: "/api/settings",
+      headers: json,
+      payload: { llamacpp: { modelDirs: [DIR] } },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().llamacpp).toEqual({ serverPath: null, modelDirs: [DIR] });
+    expect((await store.load()).llamacpp.modelDirs).toEqual([DIR]);
+    // Loaded once at start, then after the save that passed; never with the refused one.
+    expect(seen).toEqual([LC, { serverPath: null, modelDirs: [DIR] }]);
   });
 
   it("starts from what was saved", async () => {

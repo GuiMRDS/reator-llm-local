@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,10 +17,13 @@ import {
   createWindowsMetricsSource,
   createNodeCommandRunner,
   createSupervisor,
+  checkLlamaCppSettings,
+  LlamaCppProvider,
+  llamaServerExe,
   LmStudioProvider,
   OllamaProvider,
 } from "@reator-llm-local/core";
-import { APP_ID, DEFAULT_PORT } from "@reator-llm-local/shared";
+import { APP_ID, DEFAULT_PORT, DEFAULT_SETTINGS, type Settings } from "@reator-llm-local/shared";
 import { buildServer } from "./server.ts";
 
 const VERSION = "0.1.0";
@@ -31,6 +34,14 @@ const env = (name: string) =>
 const port = Number(env("PORT") ?? DEFAULT_PORT);
 const home = os.homedir();
 const localAppData = process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local");
+
+function readdirSafe(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
 
 /** Known install locations first, then every PATH entry. */
 function candidates(known: string[], exe: string): string[] {
@@ -46,18 +57,38 @@ const ollamaExes = candidates(
   "ollama.exe",
 );
 const lmsExes = candidates([path.join(home, ".lmstudio", "bin", "lms.exe")], "lms.exe");
+// llama.cpp installed with winget (`winget install ggml.llamacpp`) or anywhere on PATH.
+const wingetPackages = path.join(localAppData, "Microsoft", "WinGet", "Packages");
+const llamaServerExes = candidates(
+  [
+    path.join(localAppData, "Microsoft", "WinGet", "Links", llamaServerExe()),
+    // winget puts the package folder on the user's PATH, which a running shell doesn't see yet.
+    ...readdirSafe(wingetPackages)
+      .filter((d) => d.toLowerCase().startsWith("ggml.llamacpp_"))
+      .map((d) => path.join(wingetPackages, d, llamaServerExe())),
+  ],
+  llamaServerExe(),
+);
 
-// The fixed set of executables the Daemon may ever run or kill.
-const runner = createNodeCommandRunner([
-  ...ollamaExes,
-  ...ollamaExes.map((p) => path.join(path.dirname(p), "ollama app.exe")),
-  ...lmsExes,
-]);
+// The user's choices, read by the llama.cpp Provider on every call (set by the server).
+let settings: Settings = DEFAULT_SETTINGS;
+
+// The fixed set of executables the Daemon may ever run or kill, plus the llama-server the
+// user chose (checked to be one before it is saved).
+const runner = createNodeCommandRunner(
+  [
+    ...ollamaExes,
+    ...ollamaExes.map((p) => path.join(path.dirname(p), "ollama app.exe")),
+    ...lmsExes,
+    ...llamaServerExes,
+  ],
+  () => (settings.llamacpp.serverPath ? [settings.llamacpp.serverPath] : []),
+);
 
 // Windows gets GPU/VRAM and per-process numbers; elsewhere only CPU and RAM.
 const metrics = createMetricsMonitor({
   source: process.platform === "win32" ? createWindowsMetricsSource() : createNodeMetricsSource(),
-  runtimeIds: ["ollama", "lmstudio"],
+  runtimeIds: ["ollama", "lmstudio", "llamacpp"],
 });
 
 // %LOCALAPPDATA%\\reator-llm-local (moved from the old llm-local folder on first run).
@@ -77,6 +108,14 @@ const servers = createServerDirectory({
   store: createFileServerStore(path.join(dataDir, "servers.json")),
 });
 
+// llama.cpp (ADR-0014): one llama-server per loaded model, started by the Reator.
+const llamacpp = new LlamaCppProvider({
+  config: () => settings.llamacpp,
+  candidates: llamaServerExes,
+  runner,
+  stateFile: path.join(dataDir, "llamacpp.json"),
+});
+
 const supervisor = createSupervisor({
   providers: [
     new OllamaProvider({
@@ -89,6 +128,7 @@ const supervisor = createSupervisor({
       modelsDir: path.join(home, ".lmstudio", "models"),
       runner,
     }),
+    llamacpp,
   ],
   modelCache: createFileModelCache(path.join(dataDir, "cache.json")),
 });
@@ -109,6 +149,8 @@ async function alreadyRunning(): Promise<boolean> {
   }
 }
 
+let supervisorStarted = false;
+
 async function main() {
   const app = await buildServer({
     supervisor,
@@ -117,6 +159,15 @@ async function main() {
     servers,
     settings: createFileSettingsStore(path.join(dataDir, "settings.json")),
     usage,
+    upstreamFor: (runtimeId, modelId) =>
+      runtimeId === llamacpp.id ? llamacpp.baseUrlFor(modelId) : null,
+    checkLlamaCpp: (s) => checkLlamaCppSettings(s),
+    onSettings: (next) => {
+      const changed = JSON.stringify(next.llamacpp) !== JSON.stringify(settings.llamacpp);
+      settings = next;
+      // New executable or folders: detect and list llama.cpp again now, not in 30 s.
+      if (changed && supervisorStarted) void supervisor.rescan(llamacpp.id);
+    },
     webDir,
     port,
     version: VERSION,
@@ -139,6 +190,7 @@ async function main() {
   await activity.start();
   await usage.start();
   await supervisor.start();
+  supervisorStarted = true;
   // Baseline after detection, so a restart doesn't log "ligado" for what was already on.
   activity.observe(supervisor.getSnapshot().runtimes);
   supervisor.subscribe((e) => {
