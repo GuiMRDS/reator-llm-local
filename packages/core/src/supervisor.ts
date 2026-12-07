@@ -273,7 +273,9 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       e.state = "error";
       e.error = e.detectError;
     } else {
-      if (prev === "running") {
+      // A process-per-model Runtime goes off when its last model is unloaded; its crashes
+      // come as `status.crash` (a process that served its model and went away).
+      if (prev === "running" && !e.provider.processPerModel) {
         notice("warning", id, `${e.provider.displayName} parou inesperadamente.`);
       }
       e.state = "stopped";

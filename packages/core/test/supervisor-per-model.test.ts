@@ -57,6 +57,19 @@ describe("RuntimeSupervisor with a process-per-model Runtime", () => {
     expect(rt().state).toBe("stopped");
   });
 
+  it("unloading the last model switches it off without an 'unexpected stop' notice", async () => {
+    await make();
+    const notices: string[] = [];
+    sup.subscribe((e) => {
+      if (e.type === "notice") notices.push(e.notice.message);
+    });
+    await sup.perform({ kind: "load", runtimeId: "llamacpp", modelId: "gguf/a.gguf" });
+    expect(rt().state).toBe("running");
+    await sup.perform({ kind: "unload", runtimeId: "llamacpp", modelId: "gguf/a.gguf" });
+    expect(rt().state).toBe("stopped");
+    expect(notices.filter((m) => /inesperadamente/.test(m))).toEqual([]);
+  });
+
   it("refuses to load the same model twice and unknown models", async () => {
     await make();
     await sup.perform({ kind: "load", runtimeId: "llamacpp", modelId: "gguf/a.gguf" });
