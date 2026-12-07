@@ -76,30 +76,10 @@ export function createFileRemovedStore(file: string): RemovedStore {
     async save(state) {
       await mkdir(path.dirname(file), { recursive: true });
       const tmp = `${file}.tmp`;
-      const text = JSON.stringify(state);
-      await retryingBusy(async () => {
-        await writeFile(tmp, text);
-        await rename(tmp, file);
-      });
+      await writeFile(tmp, JSON.stringify(state));
+      await rename(tmp, file);
     },
   };
-}
-
-/**
- * Windows refuses a write or a rename for a moment while another process (an antivirus, the
- * indexer) holds the file open: try a few times before giving up on this write.
- */
-async function retryingBusy(write: () => Promise<void>): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await write();
-      return;
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code;
-      if (attempt >= 5 || (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES")) throw err;
-      await new Promise((r) => setTimeout(r, 20 * (attempt + 1)));
-    }
-  }
 }
 
 export function createMemoryRemovedStore(initial: RemovedState = EMPTY): RemovedStore & {

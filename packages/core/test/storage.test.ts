@@ -203,6 +203,8 @@ describe("Removidos (ADR-0016)", () => {
     expect(again.list().map((e) => e.modelId)).toEqual(["x"]);
     again.recordDeleted({ runtimeId: "ollama", modelId: "z", sizeBytes: 1, reinstall: hint("z") });
     expect(again.list()[0]!.id).toBe(3);
+    // Let the last write land before afterEach removes the folder (else ENOTEMPTY).
+    await again.flush();
   });
 
   it("remembers models seen before a restart, so one deleted meanwhile still has its command", async () => {
