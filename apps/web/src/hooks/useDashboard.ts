@@ -42,6 +42,8 @@ export interface Dashboard {
   refreshStorage: () => Promise<void>;
   /** Takes one entry out of Removidos. */
   forgetRemoved: (id: number) => Promise<void>;
+  /** Asks the Daemon to forget the token counts (the usage updates via the stream). */
+  clearUsage: () => Promise<void>;
   /** Local AI servers, as the Daemon last checked them. */
   servers: LocalServer[];
   refreshServers: () => Promise<void>;
@@ -195,6 +197,20 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     }
   }, [pushNotice]);
 
+  const clearUsage = useCallback(async () => {
+    try {
+      await clientRef.current.clearUsage();
+    } catch (err) {
+      pushNotice({
+        id: `local-${++localSeq}`,
+        level: "warning",
+        runtimeId: null,
+        message: `Não foi possível limpar o uso de tokens: ${err instanceof Error ? err.message : String(err)}`,
+        at: new Date().toISOString(),
+      });
+    }
+  }, [pushNotice]);
+
   const refreshServers = useCallback(async () => {
     await clientRef.current.refreshServers().catch(() => {});
   }, []);
@@ -281,5 +297,6 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     storage,
     refreshStorage,
     forgetRemoved,
+    clearUsage,
   };
 }

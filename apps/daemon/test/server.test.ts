@@ -8,6 +8,7 @@ import {
   createServerDirectory,
   createSupervisor,
   createRemovedLog,
+  createUsageLog,
   type RuntimeSupervisor,
 } from "@reator-llm-local/core";
 import { FakeProvider } from "@reator-llm-local/core/testing";
@@ -278,6 +279,42 @@ describe("storage endpoints (ADR-0016)", () => {
     });
     expect(res.statusCode).toBe(400);
     expect((await app.inject({ url: "/api/storage", headers: HOST })).statusCode).toBe(404);
+    await app.close();
+    await supervisor.dispose();
+  });
+});
+
+describe("usage endpoint", () => {
+  it("serves every kept day and clears the counts on request (JSON only)", async () => {
+    const supervisor = createSupervisor({
+      providers: [new FakeProvider({ id: "ollama", displayName: "Ollama" })],
+      systemMemory: () => ({ totalRamBytes: 1, freeRamBytes: 1 }),
+    });
+    await supervisor.start();
+    const usage = createUsageLog();
+    await usage.start();
+    usage
+      .begin({ agent: "aider", runtimeId: "ollama", modelId: "m", api: "openai", kind: "chat" })
+      .finish({ outcome: "ok", status: 200, inputTokens: 3, outputTokens: 4, estimated: false });
+    const app = await buildServer({ supervisor, usage, port: PORT });
+    const before = (await app.inject({ url: "/api/usage", headers: HOST })).json();
+    expect(before.days).toMatchObject([{ agent: "aider", inputTokens: 3, outputTokens: 4 }]);
+    const plain = await app.inject({
+      method: "POST",
+      url: "/api/usage/clear",
+      headers: { ...HOST, "content-type": "text/plain" },
+      payload: "{}",
+    });
+    expect(plain.statusCode).toBe(415);
+    const cleared = await app.inject({
+      method: "POST",
+      url: "/api/usage/clear",
+      headers: json,
+      payload: "{}",
+    });
+    expect(cleared.statusCode).toBe(200);
+    const after = (await app.inject({ url: "/api/usage", headers: HOST })).json();
+    expect(after).toMatchObject({ days: [], recent: [] });
     await app.close();
     await supervisor.dispose();
   });

@@ -53,6 +53,8 @@ export interface DaemonClient {
   storage(): Promise<StorageView>;
   /** Takes one entry out of Removidos. */
   forgetRemoved(id: number): Promise<void>;
+  /** Forgets the Gateway's token counts (usage.json); throws DaemonError on failure. */
+  clearUsage(): Promise<void>;
   /** Checks every server address now. */
   refreshServers(): Promise<void>;
   /** Adds an address (maybe another machine); throws DaemonError when it's invalid. */
@@ -247,6 +249,7 @@ export function createDaemonClient(baseUrl = ""): DaemonClient {
     clearActivity: () => post(`${baseUrl}/api/activity/clear`, {}),
     storage: () => getStorage(baseUrl),
     forgetRemoved: (id) => post(`${baseUrl}/api/removed/forget`, { id }),
+    clearUsage: () => post(`${baseUrl}/api/usage/clear`, {}),
 
     refreshServers: () => post(`${baseUrl}/api/servers/refresh`, {}),
     addServer: (url) => post(`${baseUrl}/api/servers`, { url }),

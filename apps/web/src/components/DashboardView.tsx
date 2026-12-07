@@ -42,6 +42,8 @@ export interface DashboardViewProps {
   onAction: (action: Action) => void;
   onDismissNotice: (id: string) => void;
   onClearHistory: () => void;
+  /** Forgets the Gateway's token counts. */
+  onClearUsage?: () => void;
   servers: LocalServer[];
   onRefreshServers: () => void;
   onAddServer: (url: string) => Promise<string | null>;
@@ -114,6 +116,7 @@ export function DashboardView({
   onAction,
   onDismissNotice,
   onClearHistory,
+  onClearUsage,
   servers,
   onRefreshServers,
   onAddServer,
@@ -250,7 +253,13 @@ export function DashboardView({
             onGateway={onGateway}
           />
         ) : tab === "history" ? (
-          <HistoryView events={events} snapshot={snapshot} onClear={onClearHistory} />
+          <HistoryView
+            events={events}
+            snapshot={snapshot}
+            onClear={onClearHistory}
+            tokenUsage={usage}
+            {...(onClearUsage && { onClearUsage })}
+          />
         ) : !snapshot ? (
           <p className="empty">Conectando ao daemon…</p>
         ) : (

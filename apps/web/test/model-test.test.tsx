@@ -195,6 +195,7 @@ function fakeClient(script: () => AsyncIterable<ModelTestEvent>) {
       return { drives: [], models: [], removed: [], pullable: [] };
     },
     async forgetRemoved() {},
+    async clearUsage() {},
     async refreshServers() {},
     async addServer() {},
     async removeServer() {},

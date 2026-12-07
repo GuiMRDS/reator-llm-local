@@ -31,6 +31,7 @@ function fakeClient() {
   let cleared = 0;
   const forgotten: number[] = [];
   const storageView: StorageView = { drives: [], models: [], removed: [], pullable: ["ollama"] };
+  let usageCleared = 0;
   const client: DaemonClient = {
     connect(h) {
       handlers = h;
@@ -49,6 +50,10 @@ function fakeClient() {
     },
     async forgetRemoved(id) {
       forgotten.push(id);
+    },
+    async clearUsage() {
+      usageCleared++;
+      if (failWith) throw failWith;
     },
     async refreshServers() {},
     async addServer(url) {
@@ -73,6 +78,9 @@ function fakeClient() {
       return cleared;
     },
     forgotten,
+    get usageCleared() {
+      return usageCleared;
+    },
     get handlers() {
       return handlers!;
     },
@@ -449,6 +457,16 @@ describe("Histórico", () => {
     f.failNext(new DaemonError("network", "Sem conexão com o daemon."));
     await act(() => result.current.clearActivity());
     expect(result.current.notices[0]!.message).toMatch(/limpar o histórico/);
+  });
+
+  it("clearUsage asks the daemon; failures become a notice", async () => {
+    const f = fakeClient();
+    const { result } = renderHook(() => useDashboard(f.client));
+    await act(() => result.current.clearUsage());
+    expect(f.usageCleared).toBe(1);
+    f.failNext(new DaemonError("network", "Sem conexão com o daemon."));
+    await act(() => result.current.clearUsage());
+    expect(result.current.notices[0]!.message).toMatch(/limpar o uso de tokens/);
   });
 });
 

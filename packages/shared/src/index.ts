@@ -547,7 +547,7 @@ export const UsageView = z.object({
   live: z.array(LiveRequest),
   /** Newest first, at most 50. */
   recent: z.array(UsageRecord),
-  /** The last 7 local days. */
+  /** Every kept daily total: the last 90 local days. */
   days: z.array(UsageDay),
 });
 export type UsageView = z.infer<typeof UsageView>;
