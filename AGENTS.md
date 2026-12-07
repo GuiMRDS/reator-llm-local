@@ -22,10 +22,10 @@ A visible change also ends verified in the running app: the `reator-verify` skil
 These hold the security and the user's promises. A change that bends one is an ADR first.
 
 - **Only the Daemon touches Runtimes.** The web UI talks to the Daemon (`127.0.0.1:4317`, REST + SSE) and nothing else. The Daemon keeps its guards: Host header must be `127.0.0.1|localhost:<port>` (DNS rebinding), POSTs must be `application/json`, no auth because it binds to localhost (ADR-0002).
-- **A fixed set of Actions** (start, stop, load, unload, cancel) runs a fixed set of commands, through `CommandRunner` with an executable allowlist. New capabilities become new Actions, never "run this command".
+- **A fixed set of Actions** (start, stop, load, unload, cancel, delete, pull) runs a fixed set of commands, through `CommandRunner` with an executable allowlist. New capabilities become new Actions, never "run this command".
 - **Runtimes start through the launcher** (`CommandRunner.spawn`, ADR-0006): hidden console, outside the Daemon's process tree. That is what keeps terminal windows from popping up and Runtimes alive when the Daemon dies. Starting a Runtime any other way brings both problems back.
 - **Closing the app or the Daemon never switches a Runtime off.**
-- **Cancelling and unloading only touch processes and memory, never model files.**
+- **Cancelling and unloading only touch processes and memory, never model files.** `delete` is the only Ação that touches model files, after the user confirms, and never through agents (MCP or Gateway); GGUFs go to the Recycle Bin, Ollama models through its own API (ADR-0016).
 - **Observing LM Studio goes over HTTP and `.gguf` scans**: every `lms` command wakes the LM Studio service, so `lms` is for Actions only (ADR-0003).
 - **Servidores is read-only**: the Daemon only sends GETs to the addresses it lists, except the Teste de modelo the user starts (one bounded question to a model the server exposes, ADR-0010); it never starts, stops, loads or unloads anything on a server it doesn't own (ADR-0008).
 - **A Teste de modelo never loads a model** and holds the Runtime's lock like an Ação; the Histórico keeps its numbers, never the question or the answer (ADR-0010).
