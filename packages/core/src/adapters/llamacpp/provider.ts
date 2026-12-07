@@ -1,0 +1,473 @@
+import { access, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import path from "node:path";
+import {
+  ExecutionProfile,
+  type ModelTestEvent,
+  type ModelTestResult,
+} from "@reator-llm-local/shared";
+import { runtimeLogFile, type CommandRunner } from "../../command-runner.ts";
+import { ActionCancelledError } from "../../errors.ts";
+import { waitFor } from "../../http.ts";
+import {
+  openAiChatTest,
+  openAiEmbedTest,
+  type ChatTestOptions,
+  type EmbedTestOptions,
+  type TestClock,
+} from "../../model-test.ts";
+import type {
+  Detection,
+  LoadedInstanceInfo,
+  LoadOptions,
+  ModelInfo,
+  ProviderStatus,
+  RuntimeProvider,
+} from "../../provider.ts";
+import { buildLlamaServerArgs, defaultProfile } from "./args.ts";
+import { createSummaryCache, parameterLabel, scanLibrary, type LibraryModel } from "./library.ts";
+
+export interface LlamaCppConfig {
+  /** The llama-server the user chose; null = the first of `candidates` that exists. */
+  serverPath: string | null;
+  modelDirs: string[];
+}
+
+export interface LlamaCppProviderOptions {
+  /** Read on every call: the settings may change while the Daemon runs. */
+  config: () => LlamaCppConfig;
+  /** Where to look when the user chose none (PATH, the winget folder). */
+  candidates: string[];
+  runner: CommandRunner;
+  /** Processes this Daemon started, kept across restarts (llamacpp.json in the data folder). */
+  stateFile: string;
+  /** Ports for the processes, inclusive. Default 4400–4499. */
+  ports?: [number, number];
+  timeouts?: Partial<{
+    probeMs: number;
+    /** load waits this, plus `loadPerGbMs` per GB of the model file. */
+    loadBaseMs: number;
+    loadPerGbMs: number;
+    stopMs: number;
+    detectMs: number;
+  }>;
+  pollIntervalMs?: number;
+  testClock?: TestClock;
+  /** Tests replace the free-port check. */
+  isPortFree?: (port: number) => Promise<boolean>;
+}
+
+/** One llama-server this Daemon started. */
+interface Running {
+  modelId: string;
+  file: string;
+  pid: number;
+  port: number;
+  profile: ExecutionProfile;
+  exe: string;
+  startedAt: string;
+  /** Answered /health once: from then on, its going away is a crash. */
+  ready: boolean;
+}
+
+const HOST = "127.0.0.1";
+
+/** Plain-language reason from what llama-server (or Windows) printed. */
+export function explainFailure(text: string): string {
+  if (/Controle de Aplicativo|Application Control|spawn UNKNOWN/i.test(text)) {
+    return BLOCKED_MESSAGE;
+  }
+  if (
+    /out of memory|OutOfDeviceMemory|failed to allocate|unable to allocate|cannot allocate|not enough memory/i.test(
+      text,
+    )
+  ) {
+    return "Sem memória para este perfil: tente um mais econômico.";
+  }
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const important = lines.filter((l) => /error|failed|erro/i.test(l));
+  const pick = (important.length ? important : lines).slice(-3).join(" · ");
+  return pick || "o llama-server terminou sem dizer por quê.";
+}
+
+export const BLOCKED_MESSAGE =
+  "O Windows bloqueou este llama-server (Controle Inteligente de Aplicativos): o build não é assinado. Aponte um build assinado em Configurar, como o que vem com o LM Studio.";
+
+const samePath = (a: string, b: string) =>
+  path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+
+async function exists(p: string): Promise<boolean> {
+  try {
+    await access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function portIsFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const srv = createServer();
+    srv.once("error", () => resolve(false));
+    srv.listen(port, HOST, () => srv.close(() => resolve(true)));
+  });
+}
+
+/**
+ * llama.cpp's llama-server, one process per loaded model (ADR-0014). The Reator only manages
+ * the processes it started; other llama-servers on this machine are none of its business.
+ */
+export class LlamaCppProvider implements RuntimeProvider {
+  readonly id = "llamacpp";
+  readonly displayName = "llama.cpp";
+  readonly processPerModel = true;
+
+  private readonly t: {
+    probeMs: number;
+    loadBaseMs: number;
+    loadPerGbMs: number;
+    stopMs: number;
+    detectMs: number;
+  };
+  private readonly pollMs: number;
+  private readonly ports: [number, number];
+  private readonly summaries = createSummaryCache();
+  private exe: string | null = null;
+  /** The executable checked last, and what checking it found. */
+  private checked: { exe: string; mtimeMs: number; error: string | null } | null = null;
+  private running: Running[] | null = null;
+  private library: LibraryModel[] = [];
+  /** Models whose process is being started or ended right now (not a crash). */
+  private readonly busy = new Set<string>();
+  private crash: ProviderStatus["crash"] = null;
+
+  constructor(private readonly opts: LlamaCppProviderOptions) {
+    this.t = {
+      probeMs: 1500,
+      loadBaseMs: 60_000,
+      loadPerGbMs: 5_000,
+      stopMs: 15_000,
+      detectMs: 20_000,
+      ...opts.timeouts,
+    };
+    this.pollMs = opts.pollIntervalMs ?? 250;
+    this.ports = opts.ports ?? [4400, 4499];
+  }
+
+  /* ---- processes this Daemon started ---- */
+
+  private async loadState(): Promise<Running[]> {
+    if (this.running) return this.running;
+    try {
+      const text = await readFile(this.opts.stateFile, "utf8");
+      const data = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text) as unknown;
+      this.running = Array.isArray(data)
+        ? (data as Running[]).filter(
+            (r) =>
+              typeof r?.modelId === "string" &&
+              Number.isInteger(r.pid) &&
+              Number.isInteger(r.port) &&
+              ExecutionProfile.safeParse(r.profile).success,
+          )
+        : [];
+    } catch {
+      this.running = [];
+    }
+    return this.running;
+  }
+
+  private async saveState(): Promise<void> {
+    const list = this.running ?? [];
+    await mkdir(path.dirname(this.opts.stateFile), { recursive: true });
+    const tmp = `${this.opts.stateFile}.tmp`;
+    await writeFile(tmp, JSON.stringify(list, null, 1));
+    await rename(tmp, this.opts.stateFile);
+  }
+
+  private async forget(modelId: string): Promise<void> {
+    const list = await this.loadState();
+    this.running = list.filter((r) => r.modelId !== modelId);
+    await this.saveState();
+  }
+
+  private base(r: { port: number }) {
+    return `http://${HOST}:${r.port}`;
+  }
+
+  /** "ready" (200), "loading" (503 while it reads the model), or "down". */
+  private async health(r: { port: number }): Promise<"ready" | "loading" | "down"> {
+    try {
+      const res = await fetch(`${this.base(r)}/health`, {
+        signal: AbortSignal.timeout(this.t.probeMs),
+      });
+      await res.body?.cancel();
+      return res.ok ? "ready" : res.status === 503 ? "loading" : "down";
+    } catch {
+      return "down";
+    }
+  }
+
+  /** Whatever answers on the port serves this model's file (not a stranger on a reused port). */
+  private async servesFile(r: Running): Promise<boolean> {
+    try {
+      const res = await fetch(`${this.base(r)}/props`, {
+        signal: AbortSignal.timeout(this.t.probeMs),
+      });
+      if (!res.ok) return false;
+      const props = (await res.json()) as { model_path?: unknown };
+      return typeof props.model_path === "string" && samePath(props.model_path, r.file);
+    } catch {
+      return false;
+    }
+  }
+
+  private logTail(r: Running): Promise<string> {
+    return readFile(runtimeLogFile(r.exe, logName(r.port)), "utf8")
+      .then((t) => t.slice(-2000))
+      .catch(() => "");
+  }
+
+  /* ---- RuntimeProvider ---- */
+
+  async detect(): Promise<Detection> {
+    const { serverPath } = this.opts.config();
+    const candidates = serverPath ? [serverPath] : this.opts.candidates;
+    let found: string | null = null;
+    for (const c of candidates) {
+      if (await exists(c)) {
+        found = c;
+        break;
+      }
+    }
+    this.exe = found;
+    if (!found) {
+      this.checked = null;
+      return { installed: false, path: null };
+    }
+    const mtimeMs = (await stat(found).catch(() => null))?.mtimeMs ?? 0;
+    if (!this.checked || this.checked.exe !== found || this.checked.mtimeMs !== mtimeMs) {
+      // Once per executable: does Windows let it run? (`--list-devices` only lists GPUs.)
+      const r = await this.opts.runner.run(found, ["--list-devices"], {
+        timeoutMs: this.t.detectMs,
+      });
+      const error =
+        r.spawnError === "UNKNOWN" || /Controle de Aplicativo|Application Control/i.test(r.stderr)
+          ? BLOCKED_MESSAGE
+          : r.spawnError
+            ? `Não foi possível executar o llama-server (${r.spawnError}).`
+            : null;
+      this.checked = { exe: found, mtimeMs, error };
+    }
+    return { installed: true, path: found, error: this.checked.error };
+  }
+
+  async status(): Promise<ProviderStatus> {
+    const list = await this.loadState();
+    const instances: LoadedInstanceInfo[] = [];
+    let changed = false;
+    for (const r of [...list]) {
+      if (this.busy.has(r.modelId)) continue;
+      const h = await this.health(r);
+      if (h === "ready" && (await this.servesFile(r))) {
+        if (!r.ready) {
+          r.ready = true;
+          changed = true;
+        }
+        instances.push({
+          modelId: r.modelId,
+          totalBytes: null,
+          vramBytes: null,
+          ramBytes: null,
+          expiresAt: null,
+        });
+        continue;
+      }
+      if (h === "loading") continue;
+      // Gone (or a stranger on its port): it is not ours any more.
+      this.running = (this.running ?? []).filter((x) => x !== r);
+      changed = true;
+      if (r.ready) {
+        const why = explainFailure(await this.logTail(r));
+        this.crash = { message: `${r.modelId}: ${why}` };
+      }
+    }
+    if (changed) await this.saveState();
+    if (instances.length > 0) this.crash = null;
+    return {
+      running: instances.length > 0,
+      externallyStarted: false,
+      instances,
+      crash: instances.length > 0 ? null : this.crash,
+    };
+  }
+
+  async listModels(): Promise<ModelInfo[]> {
+    this.library = await scanLibrary(this.opts.config().modelDirs);
+    const out: ModelInfo[] = [];
+    for (const m of this.library) {
+      const s = await this.summaries(m);
+      out.push({
+        id: m.id,
+        sizeBytes: m.sizeBytes,
+        family: s?.architecture ?? null,
+        parameterSize: s ? parameterLabel(s.parameters) : null,
+        quantization: s?.quantization ?? null,
+        kind: s ? (s.embedding ? "embedding" : "chat") : "unknown",
+      });
+    }
+    return out;
+  }
+
+  /** The library entry of a model id, scanning again if it isn't known yet. */
+  async modelFile(modelId: string): Promise<LibraryModel | null> {
+    let m = this.library.find((x) => x.id === modelId);
+    if (!m) {
+      this.library = await scanLibrary(this.opts.config().modelDirs);
+      m = this.library.find((x) => x.id === modelId);
+    }
+    return m ?? null;
+  }
+
+  /** Where a loaded model answers (the Gateway and the Teste de modelo), or null. */
+  baseUrlFor(modelId: string): string | null {
+    const r = (this.running ?? []).find((x) => x.modelId === modelId && x.ready);
+    return r ? this.base(r) : null;
+  }
+
+  private async freePort(): Promise<number> {
+    const taken = new Set((await this.loadState()).map((r) => r.port));
+    const check = this.opts.isPortFree ?? portIsFree;
+    for (let p = this.ports[0]; p <= this.ports[1]; p++) {
+      if (!taken.has(p) && (await check(p))) return p;
+    }
+    throw new Error(`Nenhuma porta livre entre ${this.ports[0]} e ${this.ports[1]}.`);
+  }
+
+  start(): Promise<void> {
+    return Promise.reject(new Error("O llama.cpp liga ao carregar um modelo."));
+  }
+
+  async load(modelId: string, signal?: AbortSignal, options?: LoadOptions): Promise<void> {
+    const exe = this.exe ?? (await this.detect()).path;
+    if (!exe) throw new Error("llama-server não encontrado.");
+    if (this.checked?.error) throw new Error(this.checked.error);
+    const model = await this.modelFile(modelId);
+    if (!model) throw new Error(`Modelo não encontrado nas pastas: ${modelId}`);
+    const list = await this.loadState();
+    if (list.some((r) => r.modelId === modelId)) throw new Error(`${modelId} já está carregado.`);
+
+    const summary = await this.summaries(model);
+    const profile = options?.profile ?? defaultProfile(summary?.contextLength ?? null);
+    const port = await this.freePort();
+    const args = buildLlamaServerArgs(profile, { modelFile: model.file, alias: modelId, port });
+
+    this.busy.add(modelId);
+    try {
+      const spawned = await this.opts.runner.spawn(exe, args, { logName: logName(port) });
+      if (!spawned.pid) {
+        const { stderrTail } = await spawned.exited;
+        throw new Error(explainFailure(stderrTail));
+      }
+      const entry: Running = {
+        modelId,
+        file: model.file,
+        pid: spawned.pid,
+        port,
+        profile,
+        exe,
+        startedAt: new Date().toISOString(),
+        ready: false,
+      };
+      this.running = [...list, entry];
+      await this.saveState();
+
+      const kill = async () => {
+        await this.opts.runner.killPid(entry.pid, path.basename(exe)).catch(() => {});
+        await this.forget(modelId);
+      };
+
+      const exit: { tail: string | null } = { tail: null };
+      void spawned.exited.then(({ stderrTail }) => {
+        exit.tail = stderrTail;
+      });
+      const limitMs = this.t.loadBaseMs + (model.sizeBytes / 1e9) * this.t.loadPerGbMs;
+      const ready = await waitFor(
+        async () => exit.tail !== null || (await this.health(entry)) === "ready",
+        { timeoutMs: limitMs, intervalMs: this.pollMs, signal },
+      );
+      if (signal?.aborted) {
+        // "Cancelar": end the process and free its memory. The model file is never touched.
+        await kill();
+        throw new ActionCancelledError();
+      }
+      if (exit.tail !== null) {
+        await this.forget(modelId);
+        const tail = exit.tail || (await this.logTail(entry));
+        throw new Error(explainFailure(tail));
+      }
+      if (!ready) {
+        await kill();
+        throw new Error(`O llama-server não respondeu em ${Math.round(limitMs / 1000)} s.`);
+      }
+      entry.ready = true;
+      await this.saveState();
+      this.crash = null;
+    } finally {
+      this.busy.delete(modelId);
+    }
+  }
+
+  async unload(modelId: string): Promise<void> {
+    const r = (await this.loadState()).find((x) => x.modelId === modelId);
+    if (!r) return;
+    this.busy.add(modelId);
+    try {
+      await this.opts.runner.killPid(r.pid, path.basename(r.exe));
+      const down = await waitFor(async () => (await this.health(r)) === "down", {
+        timeoutMs: this.t.stopMs,
+        intervalMs: this.pollMs,
+      });
+      if (!down) throw new Error(`O llama-server de ${modelId} ainda responde.`);
+      await this.forget(modelId);
+    } finally {
+      this.busy.delete(modelId);
+    }
+  }
+
+  async stop(): Promise<void> {
+    const list = [...(await this.loadState())];
+    const failures: string[] = [];
+    for (const r of list) {
+      await this.unload(r.modelId).catch((e: unknown) =>
+        failures.push(e instanceof Error ? e.message : String(e)),
+      );
+    }
+    if (failures.length) throw new Error(failures.join(" · "));
+  }
+
+  testModel(modelId: string, opts: ChatTestOptions): AsyncIterable<ModelTestEvent> {
+    const base = this.baseUrlFor(modelId);
+    if (!base) return notLoaded();
+    return openAiChatTest(base, modelId, opts, this.opts.testClock);
+  }
+
+  testEmbedding(modelId: string, opts: EmbedTestOptions): Promise<ModelTestResult> {
+    const base = this.baseUrlFor(modelId);
+    if (!base) return Promise.reject(new Error("O modelo não está na memória."));
+    return openAiEmbedTest(base, modelId, opts, this.opts.testClock);
+  }
+}
+
+const logName = (port: number) => `llama-server-${port}`;
+
+/** A test stream that fails at once: the model has no server (the Supervisor checks first). */
+function notLoaded(): AsyncIterable<ModelTestEvent> {
+  return {
+    [Symbol.asyncIterator]: () => ({
+      next: () => Promise.reject(new Error("O modelo não está na memória.")),
+    }),
+  };
+}

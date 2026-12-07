@@ -66,6 +66,8 @@ export interface RuntimeSupervisor {
    * is released when it finishes, however it finishes. `signal` or the "cancel" Ação stop it.
    */
   test(request: TestRequest, signal?: AbortSignal): AsyncIterable<ModelTestEvent>;
+  /** Detects and lists a Runtime again now (its configuration changed). */
+  rescan(runtimeId: string): Promise<void>;
 }
 
 interface Entry {
@@ -78,6 +80,8 @@ interface Entry {
   state: RuntimeState;
   externallyStarted: boolean;
   error: string | null;
+  /** Installed but unusable (Detection.error): shown until detection says otherwise. */
+  detectError: string | null;
   /** Error from a failed start, shown until the Runtime runs or a new start begins. */
   startError: string | null;
   pending: PendingAction | null;
@@ -114,6 +118,7 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       state: "not_installed",
       externallyStarted: false,
       error: null,
+      detectError: null,
       startError: null,
       pending: null,
       abort: null,
@@ -166,6 +171,7 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
     return {
       id: e.provider.id,
       displayName: e.provider.displayName,
+      processPerModel: e.provider.processPerModel === true,
       state: e.state,
       externallyStarted: e.externallyStarted,
       installPath: e.installPath,
@@ -229,6 +235,7 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       e.detected = true;
       e.lastDetectAt = t;
       e.installPath = d.path;
+      e.detectError = d.installed ? (d.error ?? null) : null;
       if (d.installed && !e.installed) forceModels = true;
       e.installed = d.installed;
     }
@@ -262,8 +269,13 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
     } else if (e.startError) {
       e.state = "error";
       e.error = e.startError;
+    } else if (e.detectError) {
+      e.state = "error";
+      e.error = e.detectError;
     } else {
-      if (prev === "running") {
+      // A process-per-model Runtime goes off when its last model is unloaded; its crashes
+      // come as `status.crash` (a process that served its model and went away).
+      if (prev === "running" && !e.provider.processPerModel) {
         notice("warning", id, `${e.provider.displayName} parou inesperadamente.`);
       }
       e.state = "stopped";
@@ -421,6 +433,14 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
 
     getSnapshot,
 
+    async rescan(runtimeId) {
+      const e = entryFor(runtimeId);
+      e.lastDetectAt = 0;
+      e.detected = false;
+      await refresh(e, true);
+      schedule(e);
+    },
+
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -435,13 +455,21 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       }
       if (!e.installed) throw notAllowed(`${name} não está instalado.`);
 
+      const perModel = e.provider.processPerModel === true;
+      if (action.kind === "start" && perModel) {
+        throw notAllowed(`${name} liga ao carregar um modelo.`);
+      }
       if (action.kind === "start" && e.state === "running") {
         throw notAllowed(`${name} já está ligado.`);
       }
       if (action.kind === "stop" && e.state !== "running") {
         throw notAllowed(`${name} não está ligado.`);
       }
-      if (action.kind === "load" || action.kind === "unload") {
+      if (action.kind === "load" && perModel && e.models.some((m) => m.id === action.modelId)) {
+        if (e.instances.some((i) => i.modelId === action.modelId)) {
+          throw notAllowed(`${action.modelId} já está carregado.`);
+        }
+      } else if (action.kind === "load" || action.kind === "unload") {
         if (e.state !== "running") throw notAllowed(`${name} precisa estar ligado.`);
         if (!e.models.some((m) => m.id === action.modelId)) {
           throw notFound(`Modelo desconhecido em ${name}: ${action.modelId}`);
@@ -470,7 +498,11 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
           case "stop":
             return e.provider.stop();
           case "load":
-            return e.provider.load(action.modelId, controller.signal);
+            return e.provider.load(
+              action.modelId,
+              controller.signal,
+              action.profile ? { profile: action.profile } : undefined,
+            );
           case "unload":
             return e.provider.unload(action.modelId);
         }

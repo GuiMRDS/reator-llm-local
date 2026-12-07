@@ -28,7 +28,8 @@ export function runtimeControls(r: RuntimeView): RuntimeControls {
   const busy = r.pendingAction !== null;
   return {
     busy,
-    canStart: !busy && (r.state === "stopped" || r.state === "error"),
+    // A process-per-model Runtime (llama.cpp) switches on by loading a model.
+    canStart: !r.processPerModel && !busy && (r.state === "stopped" || r.state === "error"),
     canStop: !busy && r.state === "running",
     // "Cancelar" exists only while the Runtime is being switched on.
     canCancel: r.pendingAction?.kind === "start",
@@ -48,12 +49,17 @@ export interface ModelControls {
 }
 
 export function modelControls(r: RuntimeView, m: Model): ModelControls {
-  const running = r.state === "running" && r.pendingAction === null;
+  const free = r.pendingAction === null;
+  const running = r.state === "running" && free;
   const p = r.pendingAction?.modelId === m.id ? r.pendingAction.kind : null;
   const canTest = running && m.loaded !== null;
+  // llama.cpp: loading starts the model's own process, so it works while "Desligado" too.
+  const canLoadHere = r.processPerModel
+    ? free && r.state !== "not_installed" && r.state !== "stopping"
+    : running;
   return {
     loaded: m.loaded !== null,
-    canLoad: running && m.loaded === null,
+    canLoad: canLoadHere && m.loaded === null,
     canUnload: canTest,
     canTest,
     testHint: canTest

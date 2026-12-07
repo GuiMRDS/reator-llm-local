@@ -13,6 +13,7 @@ import {
 const runtime = (over: Partial<RuntimeView> = {}): RuntimeView => ({
   id: "ollama",
   displayName: "Ollama",
+  processPerModel: false,
   state: "running",
   externallyStarted: false,
   installPath: null,

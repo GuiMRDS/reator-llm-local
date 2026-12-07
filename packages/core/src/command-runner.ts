@@ -7,6 +7,13 @@ export interface RunResult {
   exitCode: number | null;
   stdout: string;
   stderr: string;
+  /** The process could not start: the system's code ("ENOENT", or "UNKNOWN" when Windows blocked it). */
+  spawnError?: string;
+}
+
+export interface SpawnOptions {
+  /** Name of its log files in %TEMP%\reator-llm-local (default: the executable's name). */
+  logName?: string;
 }
 
 export interface SpawnedProcess {
@@ -30,8 +37,13 @@ export interface CommandRunner {
     opts: { timeoutMs: number; signal?: AbortSignal },
   ): Promise<RunResult>;
   /** Starts a long-lived Runtime. It must outlive the Daemon, whatever way the Daemon dies. */
-  spawn(file: string, args: string[]): Promise<SpawnedProcess>;
+  spawn(file: string, args: string[], opts?: SpawnOptions): Promise<SpawnedProcess>;
   killTree(pid: number): Promise<void>;
+  /**
+   * Ends one process, only if it still runs `imageName` (an allowed executable's name): a pid
+   * kept in a file may belong to another program by now.
+   */
+  killPid(pid: number, imageName: string): Promise<void>;
   killImage(imageName: string): Promise<void>;
 }
 
@@ -59,8 +71,11 @@ const EXIT_POLL_MS = 1000;
 const LAUNCHER = String.raw`
 $ErrorActionPreference = 'Stop'
 try {
-  $a = @($env:REATOR_LAUNCH_ARGS | ConvertFrom-Json)
-  $quoted = @($a | Where-Object { $_ -ne $null } | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' })
+  # PowerShell 5.1 hands a JSON array down the pipeline as one object: enumerate it.
+  $a = @(($env:REATOR_LAUNCH_ARGS | ConvertFrom-Json) | ForEach-Object { $_ })
+  # Windows quoting: backslashes before a quote, and at the end, are doubled.
+  $quoted = @($a | Where-Object { $_ -ne $null } | ForEach-Object {
+    '"' + (([string]$_ -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"' })
   $opts = @{ FilePath = $env:REATOR_LAUNCH_FILE; WindowStyle = 'Hidden'; PassThru = $true
              RedirectStandardError = $env:REATOR_LAUNCH_LOG; RedirectStandardOutput = $env:REATOR_LAUNCH_OUT }
   if ($quoted.Count -gt 0) { $opts.ArgumentList = $quoted -join ' ' }
@@ -90,17 +105,27 @@ function tail(file: string): string {
 }
 
 /** Where a launched Runtime's stderr goes (truncated on every start). */
-export function runtimeLogFile(file: string): string {
+export function runtimeLogFile(file: string, logName?: string): string {
   const dir = path.join(os.tmpdir(), "reator-llm-local");
   mkdirSync(dir, { recursive: true });
-  return path.join(dir, `${path.basename(file, path.extname(file))}.stderr.log`);
+  const name = logName ?? path.basename(file, path.extname(file));
+  return path.join(dir, `${name.replace(/[^\w.-]/g, "_")}.stderr.log`);
 }
 
-/** Real runner on child_process. Windows-only kill helpers (taskkill). */
-export function createNodeCommandRunner(allowedExecutables: string[]): CommandRunner {
-  const allowed = new Set(allowedExecutables.map((f) => path.resolve(f).toLowerCase()));
+/**
+ * Real runner on child_process. Windows-only kill helpers (taskkill).
+ * `moreAllowed` adds executables the user configured (read on every call, so a change in the
+ * settings applies at once); they are still checked like the fixed ones.
+ */
+export function createNodeCommandRunner(
+  allowedExecutables: string[],
+  moreAllowed: () => string[] = () => [],
+): CommandRunner {
+  const norm = (f: string) => path.resolve(f).toLowerCase();
+  const fixed = new Set(allowedExecutables.map(norm));
+  const allowedNow = () => new Set([...fixed, ...moreAllowed().map(norm)]);
   const check = (file: string) => {
-    if (!allowed.has(path.resolve(file).toLowerCase())) throw new CommandNotAllowedError(file);
+    if (!allowedNow().has(norm(file))) throw new CommandNotAllowedError(file);
   };
 
   const taskkill = (args: string[]) =>
@@ -129,8 +154,12 @@ export function createNodeCommandRunner(allowedExecutables: string[]): CommandRu
   }
 
   /** Windows: through the launcher: hidden console, outside the Daemon's process tree. */
-  async function spawnOutsideTree(file: string, args: string[]): Promise<SpawnedProcess> {
-    const log = runtimeLogFile(file);
+  async function spawnOutsideTree(
+    file: string,
+    args: string[],
+    logName?: string,
+  ): Promise<SpawnedProcess> {
+    const log = runtimeLogFile(file, logName);
     const out = await new Promise<string>((resolve) => {
       execFile(
         "powershell.exe",
@@ -186,21 +215,36 @@ export function createNodeCommandRunner(allowedExecutables: string[]): CommandRu
     run(file, args, { timeoutMs, signal }) {
       check(file);
       return new Promise((resolve) => {
-        execFile(
-          file,
-          args,
-          { timeout: timeoutMs, windowsHide: true, maxBuffer: 10 * 1024 * 1024, signal },
-          (err, stdout, stderr) => {
-            const code = err ? (typeof err.code === "number" ? err.code : null) : 0;
-            resolve({ exitCode: code, stdout: String(stdout), stderr: String(stderr) });
-          },
-        );
+        try {
+          execFile(
+            file,
+            args,
+            { timeout: timeoutMs, windowsHide: true, maxBuffer: 10 * 1024 * 1024, signal },
+            (err, stdout, stderr) => {
+              const code = err ? (typeof err.code === "number" ? err.code : null) : 0;
+              const spawnError =
+                err && typeof err.code === "string" && !stdout && !stderr ? err.code : undefined;
+              resolve({
+                exitCode: code,
+                stdout: String(stdout),
+                stderr: String(stderr),
+                ...(spawnError && { spawnError }),
+              });
+            },
+          );
+        } catch (e) {
+          // Windows refuses some executables before they start (Smart App Control): "UNKNOWN".
+          const code = (e as NodeJS.ErrnoException).code ?? "UNKNOWN";
+          resolve({ exitCode: null, stdout: "", stderr: "", spawnError: code });
+        }
       });
     },
 
-    async spawn(file, args) {
+    async spawn(file, args, opts) {
       check(file);
-      return process.platform === "win32" ? spawnOutsideTree(file, args) : spawnDirect(file, args);
+      return process.platform === "win32"
+        ? spawnOutsideTree(file, args, opts?.logName)
+        : spawnDirect(file, args);
     },
 
     killTree(pid) {
@@ -208,9 +252,24 @@ export function createNodeCommandRunner(allowedExecutables: string[]): CommandRu
     },
 
     killImage(imageName) {
-      const known = [...allowed].some((f) => path.basename(f) === imageName.toLowerCase());
+      const known = [...allowedNow()].some((f) => path.basename(f) === imageName.toLowerCase());
       if (!known) return Promise.reject(new CommandNotAllowedError(imageName));
       return taskkill(["/IM", imageName, "/T", "/F"]);
+    },
+
+    killPid(pid, imageName) {
+      const known = [...allowedNow()].some((f) => path.basename(f) === imageName.toLowerCase());
+      if (!known) return Promise.reject(new CommandNotAllowedError(imageName));
+      if (process.platform !== "win32") {
+        try {
+          process.kill(pid);
+        } catch {
+          // already gone
+        }
+        return Promise.resolve();
+      }
+      // Both filters must match: a pid reused by another program is left alone.
+      return taskkill(["/F", "/FI", `PID eq ${pid}`, "/FI", `IMAGENAME eq ${imageName}`]);
     },
   };
 }

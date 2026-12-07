@@ -3,6 +3,7 @@ import { ActionCancelledError } from "../errors.ts";
 import type { ChatTestOptions, EmbedTestOptions } from "../model-test.ts";
 import type {
   Detection,
+  LoadOptions,
   LoadedInstanceInfo,
   ModelInfo,
   ProviderStatus,
@@ -15,6 +16,8 @@ export interface FakeProviderOptions {
   installed?: boolean;
   running?: boolean;
   models?: ModelInfo[];
+  /** Like llama.cpp: no start; a load runs the model's own process, the last unload ends it. */
+  processPerModel?: boolean;
 }
 
 type FakeHoldable = "start" | "stop" | "load" | "unload" | "test";
@@ -36,6 +39,9 @@ export const fakeModel = (id: string, overrides: Partial<ModelInfo> = {}): Model
 export class FakeProvider implements RuntimeProvider {
   readonly id: string;
   readonly displayName: string;
+  readonly processPerModel: boolean;
+  /** Profiles received by load, to check what reached the Provider. */
+  profiles: (LoadOptions["profile"] | undefined)[] = [];
   installed: boolean;
   running: boolean;
   externallyStarted = false;
@@ -57,6 +63,7 @@ export class FakeProvider implements RuntimeProvider {
   constructor(opts: FakeProviderOptions = {}) {
     this.id = opts.id ?? "fake";
     this.displayName = opts.displayName ?? "Fake";
+    this.processPerModel = opts.processPerModel ?? false;
     this.installed = opts.installed ?? true;
     this.running = opts.running ?? false;
     this.models = opts.models ?? [fakeModel("chat-1"), fakeModel("embed-1", { kind: "embedding" })];
@@ -143,8 +150,10 @@ export class FakeProvider implements RuntimeProvider {
     this.loaded.clear();
   }
 
-  async load(modelId: string, signal?: AbortSignal) {
+  async load(modelId: string, signal?: AbortSignal, options?: LoadOptions) {
     await this.act("load", `load:${modelId}`, signal);
+    this.profiles.push(options?.profile);
+    if (this.processPerModel) this.running = true;
     this.loaded.set(modelId, {
       modelId,
       totalBytes: 2000,
@@ -157,6 +166,7 @@ export class FakeProvider implements RuntimeProvider {
   async unload(modelId: string) {
     await this.act("unload", `unload:${modelId}`);
     this.loaded.delete(modelId);
+    if (this.processPerModel && this.loaded.size === 0) this.running = false;
   }
 
   private testResult(testKind: ModelTestResult["testKind"]): ModelTestResult {

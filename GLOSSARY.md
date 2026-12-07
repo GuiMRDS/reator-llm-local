@@ -5,7 +5,7 @@ Painel local para ver e controlar os runtimes de IA instalados na máquina e os 
 ## Runtimes
 
 **Runtime** (_Runtime_):
-Software instalado na máquina que executa modelos e expõe uma API local, como Ollama, LM Studio ou llama.cpp server. É o termo que o usuário vê.
+Software instalado na máquina que executa modelos e expõe uma API local, como Ollama, LM Studio ou llama.cpp server. É o termo que o usuário vê. O llama.cpp é gerenciado pelo Reator com um processo por modelo carregado: não tem "Ligar", liga ao carregar um modelo.
 _Avoid_: engine, backend, servidor de IA
 
 **Provider** (_RuntimeProvider_):
@@ -27,6 +27,16 @@ _Avoid_: LLM (como termo genérico), arquivo, peso
 
 **Tipo de modelo** (_ModelKind_):
 Classificação de um Modelo pelo que ele produz: de chat (gera texto) ou de embedding (gera vetores).
+
+**Perfil de execução** (_ExecutionProfile_):
+Como um modelo do llama.cpp é colocado na memória: quantas camadas vão para a GPU, os Experts de quantas camadas ficam na RAM, o tamanho do contexto e o tipo do cache KV. Um conjunto fechado de números; o mesmo perfil gera o comando que roda e o que o usuário vê.
+_Avoid_: preset, configuração de carga
+
+**Offload** (_offload_):
+Pôr parte de um modelo num lugar diferente do resto: camadas na GPU (VRAM) e o resto na RAM, ou os Experts na RAM enquanto a atenção fica na GPU. É o que o Perfil de execução escolhe.
+
+**Expert** (_expert_):
+Num modelo MoE (_mixture of experts_), cada um dos blocos da camada que só alguns tokens usam: o modelo tem muitos (128 no Qwen3-30B-A3B) e ativa poucos por token (8). São a maior parte do arquivo, mas lidos pouco a pouco, por isso podem ficar na RAM ou no disco.
 
 **Instância carregada** (_LoadedInstance_):
 Um Modelo que está na memória de um Runtime, pronto para uso, com seu consumo de RAM e VRAM. Hoje existe no máximo uma por Modelo.

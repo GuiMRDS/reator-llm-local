@@ -24,6 +24,7 @@ import {
   SettingsPatch,
   SSE_EVENTS,
   type Notice,
+  type Settings,
   type SettingsView,
   type ApiError,
   type ModelTestEvent,
@@ -53,6 +54,15 @@ export interface ServerOptions {
   usage?: UsageLog;
   /** Where each Runtime answers. Default: DEFAULT_UPSTREAMS. */
   upstreams?: Record<string, string>;
+  /** Process-per-model Runtimes (llama.cpp): where a loaded model answers. */
+  upstreamFor?: (runtimeId: string, modelId: string) => string | null;
+  /**
+   * Checks llama.cpp settings before they are saved (paths exist, the right executable);
+   * returns the problem in the user's words, or null. Default: everything passes.
+   */
+  checkLlamaCpp?: (s: Settings["llamacpp"]) => Promise<string | null>;
+  /** Called with the settings once loaded and after every change (the Daemon wires Providers). */
+  onSettings?: (s: Settings) => void;
   /** Built web UI (apps/web/dist). Skipped if missing. */
   webDir?: string;
   /** Host headers accepted (DNS-rebinding guard). Default: localhost/127.0.0.1 on `port`. */
@@ -143,6 +153,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // Settings: what the user chose, plus what it is doing now; every change goes to the SSE.
   const settingsStore = opts.settings ?? createMemorySettingsStore();
   let settings = await settingsStore.load();
+  opts.onSettings?.(settings);
   const settingsListeners = new Set<(view: SettingsView) => void>();
 
   // Avisos the Daemon raises itself (an agent's Ação, ADR-0012), next to the Supervisor's.
@@ -186,6 +197,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       sessions: mcp.sessions(),
     },
     gateway: { ...settings.gateway, url: `http://127.0.0.1:${opts.port}${GATEWAY_PATH}` },
+    llamacpp: settings.llamacpp,
   });
 
   // The Gateway (ADR-0013): agents use the Runtimes' models through the Reator, measured.
@@ -195,6 +207,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       settings: () => settings.gateway,
       snapshot: () => supervisor.getSnapshot(),
       upstreams: opts.upstreams ?? DEFAULT_UPSTREAMS,
+      ...(opts.upstreamFor && { upstreamFor: opts.upstreamFor }),
       usage,
     }),
   );
@@ -221,11 +234,18 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
         message: firstIssue(parsed.error, "Configuração inválida."),
       });
     }
-    settings = {
+    const next: Settings = {
       mcp: parsed.data.mcp ?? settings.mcp,
       gateway: { ...settings.gateway, ...parsed.data.gateway },
+      llamacpp: { ...settings.llamacpp, ...parsed.data.llamacpp },
     };
+    if (parsed.data.llamacpp) {
+      const problem = await opts.checkLlamaCpp?.(next.llamacpp);
+      if (problem) return reply.code(400).send({ error: "bad_request", message: problem });
+    }
+    settings = next;
     await settingsStore.save(settings);
+    opts.onSettings?.(settings);
     await mcp.setLevel(settings.mcp.level);
     publishSettings();
     return settingsView();

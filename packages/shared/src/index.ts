@@ -51,6 +51,11 @@ export type PendingAction = z.infer<typeof PendingAction>;
 export const RuntimeView = z.object({
   id: z.string(),
   displayName: z.string(),
+  /**
+   * One process per loaded model (llama.cpp, ADR-0014): there is no "Ligar"; loading a model
+   * starts its process, so "load" works while stopped, and the Runtime is on while any runs.
+   */
+  processPerModel: z.boolean(),
   state: RuntimeState,
   externallyStarted: z.boolean(),
   installPath: z.string().nullable(),
@@ -71,10 +76,40 @@ export const Snapshot = z.object({
 });
 export type Snapshot = z.infer<typeof Snapshot>;
 
+/** KV cache types the Reator offers (llama-server `-ctk`/`-ctv`). */
+export const KvCacheType = z.enum(["f16", "q8_0"]);
+export type KvCacheType = z.infer<typeof KvCacheType>;
+
+/**
+ * Perfil de execução (ADR-0014): how a llama.cpp model is placed in memory. A closed set of
+ * checked fields, never free text: the same object builds the command that runs and the one
+ * the user sees. mmap stays on (llama.cpp's default) and mlock is never used.
+ */
+export const ExecutionProfile = z.object({
+  /** Layers in VRAM (`-ngl`): a number, or "all". */
+  gpuLayers: z.union([z.literal("all"), z.number().int().min(0).max(1000)]),
+  /** MoE: expert weights of the first N layers stay in RAM (`--n-cpu-moe`); 0 = none. */
+  cpuMoeLayers: z.number().int().min(0).max(1000),
+  /** Context size in tokens (`-c`). */
+  contextSize: z
+    .number()
+    .int()
+    .min(512, "Contexto mínimo: 512 tokens.")
+    .max(1_048_576, "Contexto máximo: 1.048.576 tokens."),
+  kvCache: KvCacheType,
+});
+export type ExecutionProfile = z.infer<typeof ExecutionProfile>;
+
 export const Action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("start"), runtimeId: z.string() }),
   z.object({ kind: z.literal("stop"), runtimeId: z.string() }),
-  z.object({ kind: z.literal("load"), runtimeId: z.string(), modelId: z.string() }),
+  z.object({
+    kind: z.literal("load"),
+    runtimeId: z.string(),
+    modelId: z.string(),
+    /** llama.cpp only: how to place the model; the Runtime's default when left out. */
+    profile: ExecutionProfile.optional(),
+  }),
   z.object({ kind: z.literal("unload"), runtimeId: z.string(), modelId: z.string() }),
   /** Stops whatever is starting the Runtime or loading a model on it, and undoes it. */
   z.object({ kind: z.literal("cancel"), runtimeId: z.string() }),
@@ -359,10 +394,20 @@ export const GatewaySettings = z.object({
 });
 export type GatewaySettings = z.infer<typeof GatewaySettings>;
 
-/** What the user chose, kept in settings.json. Files without `gateway` load it off. */
+/** llama.cpp (ADR-0014): which llama-server to run and where the .gguf files are. */
+export const LlamaCppSettings = z.object({
+  /** Absolute path of llama-server(.exe); null = look in PATH and the winget folder. */
+  serverPath: z.string().nullable(),
+  /** Folders of .gguf files the user chose (absolute paths). */
+  modelDirs: z.array(z.string()).max(20, "No máximo 20 pastas."),
+});
+export type LlamaCppSettings = z.infer<typeof LlamaCppSettings>;
+
+/** What the user chose, kept in settings.json. Missing parts load with their defaults. */
 export const Settings = z.object({
   mcp: McpSettings,
   gateway: GatewaySettings.default({ enabled: false, allowLoad: false }),
+  llamacpp: LlamaCppSettings.default({ serverPath: null, modelDirs: [] }),
 });
 export type Settings = z.infer<typeof Settings>;
 /** What a settings file may hold: missing parts take their defaults. */
@@ -371,12 +416,14 @@ export type SettingsInput = z.input<typeof Settings>;
 export const DEFAULT_SETTINGS: Settings = {
   mcp: { level: "off" },
   gateway: { enabled: false, allowLoad: false },
+  llamacpp: { serverPath: null, modelDirs: [] },
 };
 
 /** POST /api/settings: any part of the settings; what is left out stays as it is. */
 export const SettingsPatch = z.object({
   mcp: McpSettings.optional(),
   gateway: GatewaySettings.partial().optional(),
+  llamacpp: LlamaCppSettings.partial().optional(),
 });
 export type SettingsPatch = z.infer<typeof SettingsPatch>;
 
@@ -400,6 +447,7 @@ export const SettingsView = z.object({
     /** Base address; each Runtime under it: …/gateway/ollama, …/gateway/lmstudio. */
     url: z.string(),
   }),
+  llamacpp: LlamaCppSettings,
 });
 export type SettingsView = z.infer<typeof SettingsView>;
 

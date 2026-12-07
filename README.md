@@ -6,7 +6,7 @@
 [![Testes](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/test.yml/badge.svg)](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/test.yml)
 [![Build](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/build.yml/badge.svg)](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/build.yml)
 
-Painel local (web + desktop) para ver e controlar os runtimes de IA instalados na máquina (Ollama e LM Studio; llama.cpp é reconhecido nas métricas). Tudo roda na sua máquina: nenhum dado sai dela.
+Painel local (web + desktop) para ver e controlar os runtimes de IA instalados na máquina: Ollama, LM Studio e llama.cpp (este gerenciado pelo próprio Reator, um processo por modelo). Tudo roda na sua máquina: nenhum dado sai dela.
 
 - Documentação: [docs/](docs/README.md) — arquitetura e decisões (ADRs)
 - Vocabulário: [GLOSSARY.md](GLOSSARY.md)
@@ -67,6 +67,16 @@ O **Gateway** deixa agentes de código (Claude Code, OpenCode, Aider, Continue, 
 - **Só os números** ficam guardados (`usage.json`: pedidos por 7 dias, totais por 90 dias), nunca o texto das perguntas e respostas.
 - Os tokens das APIs na nuvem (Anthropic, OpenAI) não passam pelo Reator e não são contados.
 
+### Rodar modelos GGUF com o llama.cpp
+
+O Reator liga o `llama-server` do llama.cpp ele mesmo, um processo por modelo carregado, para você escolher como o modelo ocupa a memória ([ADR-0014](docs/adr/0014-llamacpp-managed-runtime.md)).
+
+1. **Tenha um llama-server.** O Reator não baixa programas: instale com `winget install ggml.llamacpp` ou aponte um que você já tenha. Com o **Controle Inteligente de Aplicativos** do Windows ligado, o build oficial (não assinado) é bloqueado; aponte então o build assinado que vem com o LM Studio: `%USERPROFILE%\.lmstudio\extensions\backends\llama.cpp-win-x86_64-vulkan-avx2-<versão>\llama-server.exe`.
+2. **Configurar**, no cartão do llama.cpp na aba Controle: o caminho do `llama-server` (vazio = procurar no PATH e na pasta do winget) e as pastas com seus arquivos `.gguf`.
+3. **Carregar** num modelo da lista inicia o processo dele (não há "Ligar"): tudo na GPU, com contexto de 8.192 tokens. **Descarregar** encerra o processo; **Desligar** encerra todos. Fechar o app não desliga nada.
+
+Cada modelo carregado responde em `127.0.0.1`, numa porta entre 4400 e 4499, e pelo Gateway em `http://127.0.0.1:4317/gateway/llamacpp` (só modelos já carregados: o Gateway e os agentes via MCP nunca carregam um modelo do llama.cpp).
+
 ### Usar com agentes (MCP)
 
 O Reator também é um **servidor MCP** (Model Context Protocol): agentes como Claude Code, Claude Desktop, OpenCode, Cursor e VS Code podem perguntar o que está instalado, ligado e na memória, quanto da máquina está livre, a velocidade medida de cada modelo e qual modelo já carregado serve para a tarefa. Você escolhe o que eles podem fazer ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md), [ADR-0012](docs/adr/0012-mcp-permission-levels-and-control.md)):
@@ -96,10 +106,10 @@ Ferramentas de leitura: `get_status`, `list_models`, `get_resources`, `list_serv
 
 ### Arquivos que o app grava
 
-| Onde                               | O quê                                                                                                                                                                                                                                                                                    |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `%LOCALAPPDATA%\reator-llm-local\` | `cache.json` (última lista de modelos de cada runtime), `activity.json` (histórico, últimos 200 eventos), `servers.json` (endereços de servidores que você adicionou), `settings.json` (o nível do MCP e o Gateway) e `usage.json` (os números dos pedidos pelo Gateway, nunca o texto). |
-| `%TEMP%\reator-llm-local\`         | `<runtime>.stderr.log` e `.stdout.log`: o que o runtime iniciado pelo daemon escreveu (zerados a cada vez que ele é ligado).                                                                                                                                                             |
+| Onde                               | O quê                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `%LOCALAPPDATA%\reator-llm-local\` | `cache.json` (última lista de modelos de cada runtime), `activity.json` (histórico, últimos 200 eventos), `servers.json` (endereços de servidores que você adicionou), `settings.json` (o nível do MCP, o Gateway e o llama.cpp: caminho e pastas), `usage.json` (os números dos pedidos pelo Gateway, nunca o texto) e `llamacpp.json` (os `llama-server` que o Reator iniciou: modelo, porta, perfil). |
+| `%TEMP%\reator-llm-local\`         | `<runtime>.stderr.log` e `.stdout.log`: o que o runtime iniciado pelo daemon escreveu (zerados a cada vez que ele é ligado). No llama.cpp, um por porta: `llama-server-<porta>.stderr.log`.                                                                                                                                                                                                              |
 
 O projeto se chamava **LLM Local**: na primeira execução depois da troca de nome, a pasta antiga `%LOCALAPPDATA%\llm-local` é movida para a nova, sem perder histórico nem cache.
 
@@ -110,6 +120,8 @@ Apagar `activity.json` ou usar **Limpar histórico** zera o histórico. Nenhum a
 - **"A porta 4317 está ocupada"** — outro programa usa a porta: feche-o ou defina `REATOR_LLM_LOCAL_PORT`.
 - **Ollama não liga pelo painel** — o motivo aparece no aviso e em `%TEMP%\reator-llm-local\ollama.stderr.log`. A primeira partida pode levar ~40 s (detecção da GPU).
 - **`npm run desktop` diz que o Electron não está instalado** — o Controle Inteligente de Aplicativos do Windows pode bloquear o descompactador nativo que o instalador do Electron usa ("Uma política de Controle de Aplicativo bloqueou este arquivo"). Descompacte o zip oficial que ficou no cache: `Expand-Archive "$env:LOCALAPPDATA\electron\Cache\*\electron-v<versão>-win32-x64.zip" node_modules\electron\dist` e crie `node_modules\electron\path.txt` com o texto `electron.exe`.
+- **llama.cpp: "O Windows bloqueou este llama-server"** — o Controle Inteligente de Aplicativos recusa executáveis não assinados, como os builds oficiais do llama.cpp. Em **Configurar**, aponte o `llama-server.exe` assinado do LM Studio (caminho acima). Desligar essa proteção também resolve, mas ela só volta reinstalando o Windows.
+- **llama.cpp: "Sem memória para este perfil"** — o modelo não coube na VRAM com tudo na GPU. O que o `llama-server` escreveu está em `%TEMP%\reator-llm-local\llama-server-<porta>.stderr.log`.
 - **LM Studio não liga** — na máquina de referência, `lms server start` falha por um `llmster-pid.lock` antigo do próprio LM Studio (o app não mexe nele). Enquanto isso, ligue o servidor pelo próprio LM Studio: o painel detecta o servidor ligado e mostra os modelos.
 
 ## Desenvolvimento

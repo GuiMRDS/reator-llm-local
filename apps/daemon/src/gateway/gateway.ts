@@ -13,6 +13,11 @@ export interface GatewayOptions {
   snapshot(): Snapshot;
   /** Where each Runtime answers, e.g. { ollama: "http://127.0.0.1:11434" }. */
   upstreams: Record<string, string>;
+  /**
+   * Process-per-model Runtimes (llama.cpp, ADR-0014): where a loaded model answers, or null.
+   * Each model has its own address, and the Gateway never starts one.
+   */
+  upstreamFor?: (runtimeId: string, modelId: string) => string | null;
   usage: UsageLog;
 }
 
@@ -46,18 +51,38 @@ export function createGateway(opts: GatewayOptions) {
     if (!opts.settings().enabled) {
       return reply.code(404).send({ error: "not_found", message: "Gateway desligado." });
     }
-    const base = opts.upstreams[params.runtimeId];
-    if (!base) return fail(404, `Runtime desconhecido: ${params.runtimeId}.`);
+    const runtime = opts.snapshot().runtimes.find((r) => r.id === params.runtimeId);
+    const perModel = runtime?.processPerModel === true && opts.upstreamFor !== undefined;
+    let base: string | null = opts.upstreams[params.runtimeId] ?? null;
+    if (!base && !perModel) return fail(404, `Runtime desconhecido: ${params.runtimeId}.`);
     const route = findRoute(req.method, rest);
     if (!route) {
       return fail(404, `O Gateway do Reator não repassa ${req.method} /${rest}.`);
     }
 
-    const runtime = opts.snapshot().runtimes.find((r) => r.id === params.runtimeId);
     if (!runtime || runtime.state !== "running") {
       return fail(
         503,
-        `${runtime?.displayName ?? params.runtimeId} está desligado. Ligue o Runtime no Reator ou pelo MCP.`,
+        perModel
+          ? `Nenhum modelo do ${runtime?.displayName ?? params.runtimeId} está carregado. Carregue um no Reator.`
+          : `${runtime?.displayName ?? params.runtimeId} está desligado. Ligue o Runtime no Reator ou pelo MCP.`,
+        route.api,
+      );
+    }
+
+    if (perModel && !route.measured) {
+      // No single server to ask: the list is the models in memory, from the snapshot.
+      if (route.method === "GET" && route.path === "v1/models") {
+        return reply.send({
+          object: "list",
+          data: runtime.models
+            .filter((m) => m.loaded)
+            .map((m) => ({ id: m.id, object: "model", owned_by: runtime.id })),
+        });
+      }
+      return fail(
+        404,
+        `O Gateway não repassa /${route.path} ao ${runtime.displayName}.`,
         route.api,
       );
     }
@@ -66,6 +91,17 @@ export function createGateway(opts: GatewayOptions) {
     const modelId = typeof body?.model === "string" ? body.model : "";
     if (route.measured) {
       if (!modelId) return fail(400, "Informe o modelo (model).", route.api);
+      if (perModel) {
+        base = opts.upstreamFor?.(runtime.id, modelId) ?? null;
+        if (!base) {
+          // Never loads: placing a llama.cpp model in memory is a person's choice (a profile).
+          return fail(
+            409,
+            `O modelo ${modelId} não está na memória. Carregue-o no Reator: o Gateway nunca carrega modelos do ${runtime.displayName}.`,
+            route.api,
+          );
+        }
+      }
       const inMemory = runtime.models.some((m) => m.loaded && sameModel(runtime.id, modelId, m.id));
       if (!inMemory && !opts.settings().allowLoad) {
         return fail(
@@ -114,7 +150,7 @@ export function createGateway(opts: GatewayOptions) {
 
     let upstream: Response;
     try {
-      upstream = await fetch(`${base}/${route.path}${query}`, {
+      upstream = await fetch(`${base ?? ""}/${route.path}${query}`, {
         method: req.method,
         headers,
         body: req.method === "POST" ? JSON.stringify(body ?? {}) : undefined,

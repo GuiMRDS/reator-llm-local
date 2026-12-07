@@ -23,6 +23,7 @@ export function App() {
       onMcpLevel={d.setMcpLevel}
       usage={d.usage}
       onGateway={d.setGateway}
+      onLlamaCpp={d.setLlamaCpp}
     />
   );
 }
