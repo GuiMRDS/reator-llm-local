@@ -23,13 +23,18 @@ export interface ContextChoice {
   label: string;
 }
 
-/** 4k, 8k, 16k, 32k (those below the model's maximum) and the model's own maximum. */
+/**
+ * "Padrão do modelo" first (no limit of the Reator: the context the model was trained with,
+ * read from the GGUF, so the memory estimate still holds), then 4k, 8k, 16k, 32k below it.
+ */
 export function contextChoices(max: number | null): ContextChoice[] {
   const fixed = ASSISTANT_CONTEXTS.filter((c) => max === null || c < max).map((c) => ({
     value: c,
     label: `${fmtNum(c)} tokens`,
   }));
-  return max === null ? fixed : [...fixed, { value: max, label: `Máximo (${fmtNum(max)})` }];
+  return max === null
+    ? fixed
+    : [{ value: max, label: `Padrão do modelo (${fmtNum(max)} tokens)` }, ...fixed];
 }
 
 /** "VRAM 4,6 GB · RAM 1,0 GB · 13 GB no disco". */
