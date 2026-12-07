@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   Action,
   ActivityEvent,
+  AssistantQuery,
+  AssistantView,
+  ExecutionProfile,
   LocalServer,
   Metrics,
   Notice,
@@ -49,6 +52,14 @@ export interface Dashboard {
   /** Changes the Gateway's switches; resolves to an error message, or null when saved. */
   setGateway: (patch: Partial<GatewaySettings>) => Promise<string | null>;
   setLlamaCpp: (next: LlamaCppSettings) => Promise<string | null>;
+  /** The Assistente de memória for a llama.cpp model; throws with the reason in pt-BR. */
+  assistant: (q: AssistantQuery) => Promise<AssistantView>;
+  /** Loads a llama.cpp model with a profile; resolves with the problem, or null. */
+  loadWithProfile: (
+    runtimeId: string,
+    modelId: string,
+    profile: ExecutionProfile,
+  ) => Promise<string | null>;
 }
 
 let localSeq = 0;
@@ -176,9 +187,30 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     }
   }, []);
 
+  const assistant = useCallback((q: AssistantQuery) => {
+    const c = clientRef.current;
+    if (!c.assistant) return Promise.reject(new Error("Assistente indisponível."));
+    return c.assistant(q);
+  }, []);
+
+  const loadWithProfile = useCallback(
+    async (runtimeId: string, modelId: string, profile: ExecutionProfile) => {
+      try {
+        await clientRef.current.perform({ kind: "load", runtimeId, modelId, profile });
+        return null;
+      } catch (err) {
+        if (err instanceof DaemonError && err.code === "cancelled") return null;
+        return err instanceof Error ? err.message : String(err);
+      }
+    },
+    [],
+  );
+
   return {
     settings,
     setLlamaCpp,
+    assistant,
+    loadWithProfile,
     setMcpLevel,
     usage,
     setGateway,

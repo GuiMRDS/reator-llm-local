@@ -24,7 +24,8 @@ import type {
   ProviderStatus,
   RuntimeProvider,
 } from "../../provider.ts";
-import { buildLlamaServerArgs, defaultProfile } from "./args.ts";
+import { buildLlamaServerArgs, defaultProfile, formatCommand } from "./args.ts";
+import type { GgufSummary } from "../../gguf/summary.ts";
 import { createSummaryCache, parameterLabel, scanLibrary, type LibraryModel } from "./library.ts";
 
 export interface LlamaCppConfig {
@@ -55,6 +56,18 @@ export interface LlamaCppProviderOptions {
   testClock?: TestClock;
   /** Tests replace the free-port check. */
   isPortFree?: (port: number) => Promise<boolean>;
+  /**
+   * A load ended (not cancelled): the Assistente de memória keeps what each profile did
+   * (ADR-0015). Errors thrown here are ignored.
+   */
+  onLoadResult?: (r: {
+    modelId: string;
+    model: LibraryModel;
+    profile: ExecutionProfile;
+    error: string | null;
+  }) => void;
+  /** The profile a plain load uses: the last one that worked here, else the default. */
+  rememberedProfile?: (model: LibraryModel) => ExecutionProfile | null;
 }
 
 /** One llama-server this Daemon started. */
@@ -331,6 +344,34 @@ export class LlamaCppProvider implements RuntimeProvider {
     return m ?? null;
   }
 
+  /** A model and its GGUF summary (null when the header can't be read). */
+  async describe(
+    modelId: string,
+  ): Promise<{ model: LibraryModel; summary: GgufSummary | null } | null> {
+    const model = await this.modelFile(modelId);
+    return model ? { model, summary: await this.summaries(model) } : null;
+  }
+
+  /**
+   * The command a load with this profile would run, for the user to see and copy: the same
+   * builder as load, on the port that is free now.
+   */
+  async previewCommand(modelId: string, profile: ExecutionProfile): Promise<string | null> {
+    const model = await this.modelFile(modelId);
+    const exe = this.exe ?? (await this.detect()).path;
+    if (!model || !exe) return null;
+    const port = await this.freePort().catch(() => this.ports[0]);
+    return formatCommand(
+      exe,
+      buildLlamaServerArgs(profile, { modelFile: model.file, alias: modelId, port }),
+    );
+  }
+
+  /** The profile a loaded (or loading) model runs with. */
+  profileOf(modelId: string): ExecutionProfile | null {
+    return (this.running ?? []).find((x) => x.modelId === modelId)?.profile ?? null;
+  }
+
   /** Where a loaded model answers (the Gateway and the Teste de modelo), or null. */
   baseUrlFor(modelId: string): string | null {
     const r = (this.running ?? []).find((x) => x.modelId === modelId && x.ready);
@@ -360,16 +401,29 @@ export class LlamaCppProvider implements RuntimeProvider {
     if (list.some((r) => r.modelId === modelId)) throw new Error(`${modelId} já está carregado.`);
 
     const summary = await this.summaries(model);
-    const profile = options?.profile ?? defaultProfile(summary?.contextLength ?? null);
+    const profile =
+      options?.profile ??
+      this.opts.rememberedProfile?.(model) ??
+      defaultProfile(summary?.contextLength ?? null);
     const port = await this.freePort();
     const args = buildLlamaServerArgs(profile, { modelFile: model.file, alias: modelId, port });
+
+    const report = (error: string | null) => {
+      try {
+        this.opts.onLoadResult?.({ modelId, model, profile, error });
+      } catch {
+        // the log is a convenience; a load never fails because of it
+      }
+    };
 
     this.busy.add(modelId);
     try {
       const spawned = await this.opts.runner.spawn(exe, args, { logName: logName(port) });
       if (!spawned.pid) {
         const { stderrTail } = await spawned.exited;
-        throw new Error(explainFailure(stderrTail));
+        const why = explainFailure(stderrTail);
+        report(why);
+        throw new Error(why);
       }
       const entry: Running = {
         modelId,
@@ -406,15 +460,20 @@ export class LlamaCppProvider implements RuntimeProvider {
       if (exit.tail !== null) {
         await this.forget(modelId);
         const tail = exit.tail || (await this.logTail(entry));
-        throw new Error(explainFailure(tail));
+        const why = explainFailure(tail);
+        report(why);
+        throw new Error(why);
       }
       if (!ready) {
         await kill();
-        throw new Error(`O llama-server não respondeu em ${Math.round(limitMs / 1000)} s.`);
+        const why = `O llama-server não respondeu em ${Math.round(limitMs / 1000)} s.`;
+        report(why);
+        throw new Error(why);
       }
       entry.ready = true;
       await this.saveState();
       this.crash = null;
+      report(null);
     } finally {
       this.busy.delete(modelId);
     }

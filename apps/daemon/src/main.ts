@@ -17,13 +17,27 @@ import {
   createWindowsMetricsSource,
   createNodeCommandRunner,
   createSupervisor,
+  buildAssistantView,
   checkLlamaCppSettings,
+  createFileProfileStore,
+  createProfileLog,
+  fileKey,
+  machineKey,
+  type LibraryModel,
+  type Machine,
   LlamaCppProvider,
   llamaServerExe,
   LmStudioProvider,
   OllamaProvider,
 } from "@reator-llm-local/core";
-import { APP_ID, DEFAULT_PORT, DEFAULT_SETTINGS, type Settings } from "@reator-llm-local/shared";
+import {
+  APP_ID,
+  DEFAULT_PORT,
+  DEFAULT_SETTINGS,
+  type AssistantQuery,
+  type ExecutionProfile,
+  type Settings,
+} from "@reator-llm-local/shared";
 import { buildServer } from "./server.ts";
 
 const VERSION = "0.1.0";
@@ -108,13 +122,77 @@ const servers = createServerDirectory({
   store: createFileServerStore(path.join(dataDir, "servers.json")),
 });
 
+// Assistente de memória (ADR-0015): what each profile did, per model file and machine.
+const profileLog = createProfileLog(createFileProfileStore(path.join(dataDir, "profiles.json")));
+
+/** The machine as the Assistente sees it: free memory from the latest metrics sample. */
+async function machineNow(file: string | null): Promise<Machine> {
+  const m = metrics.latest();
+  const ramTotal = m?.ram.totalBytes ?? os.totalmem();
+  const vramTotal = m?.gpu.vramTotalBytes ?? null;
+  return {
+    gpuName: m?.gpu.name ?? null,
+    vramTotalBytes: vramTotal,
+    vramFreeBytes:
+      vramTotal !== null && m?.gpu.vramUsedBytes != null ? vramTotal - m.gpu.vramUsedBytes : null,
+    ramTotalBytes: ramTotal,
+    ramFreeBytes: m ? ramTotal - m.ram.usedBytes : os.freemem(),
+    disk: file ? await metrics.diskKindOf(file) : null,
+  };
+}
+const machineKeyNow = () => {
+  const m = metrics.latest();
+  return machineKey({
+    gpuName: m?.gpu.name ?? null,
+    vramTotalBytes: m?.gpu.vramTotalBytes ?? null,
+    ramTotalBytes: m?.ram.totalBytes ?? os.totalmem(),
+  });
+};
+const keyOf = (m: LibraryModel) =>
+  fileKey({ name: path.basename(m.file), sizeBytes: m.sizeBytes, mtimeMs: m.mtimeMs });
+/** Estimates the Assistente showed, so a load records what was expected of it. */
+const shownEstimates = new Map<string, number>();
+const estimateKey = (modelId: string, p: ExecutionProfile) =>
+  `${modelId}|${p.gpuLayers}|${p.cpuMoeLayers}|${p.contextSize}|${p.kvCache}`;
+
 // llama.cpp (ADR-0014): one llama-server per loaded model, started by the Reator.
 const llamacpp = new LlamaCppProvider({
   config: () => settings.llamacpp,
   candidates: llamaServerExes,
   runner,
   stateFile: path.join(dataDir, "llamacpp.json"),
+  rememberedProfile: (model) => profileLog.lastWorking(keyOf(model), machineKeyNow()),
+  onLoadResult: ({ modelId, model, profile, error }) => {
+    void profileLog.recordLoad(
+      keyOf(model),
+      machineKeyNow(),
+      profile,
+      error === null
+        ? { ok: true, estimatedTps: shownEstimates.get(estimateKey(modelId, profile)) ?? null }
+        : { ok: false, error },
+    );
+  },
 });
+
+async function assistant(q: AssistantQuery) {
+  const d = await llamacpp.describe(q.modelId);
+  if (!d) return { problem: `Modelo não encontrado nas pastas do llama.cpp: ${q.modelId}` };
+  if (!d.summary) return { problem: "Não foi possível ler o cabeçalho GGUF deste arquivo." };
+  const view = await buildAssistantView({
+    modelId: q.modelId,
+    summary: d.summary,
+    machine: await machineNow(d.model.file),
+    contextSize: q.contextSize,
+    kvCache: q.kvCache,
+    fileKey: keyOf(d.model),
+    machineKey: machineKeyNow(),
+    log: profileLog,
+    command: async (p) => (await llamacpp.previewCommand(q.modelId, p)) ?? "",
+  });
+  for (const p of view.profiles)
+    shownEstimates.set(estimateKey(q.modelId, p.profile), p.tokensPerSecond);
+  return view;
+}
 
 const supervisor = createSupervisor({
   providers: [
@@ -162,6 +240,7 @@ async function main() {
     upstreamFor: (runtimeId, modelId) =>
       runtimeId === llamacpp.id ? llamacpp.baseUrlFor(modelId) : null,
     checkLlamaCpp: (s) => checkLlamaCppSettings(s),
+    assistant,
     onSettings: (next) => {
       const changed = JSON.stringify(next.llamacpp) !== JSON.stringify(settings.llamacpp);
       settings = next;
@@ -189,12 +268,23 @@ async function main() {
   }
   await activity.start();
   await usage.start();
+  await profileLog.start();
   await supervisor.start();
   supervisorStarted = true;
   // Baseline after detection, so a restart doesn't log "ligado" for what was already on.
   activity.observe(supervisor.getSnapshot().runtimes);
   supervisor.subscribe((e) => {
     if (e.type === "snapshot") activity.observe(e.snapshot.runtimes);
+    // A Teste de modelo measured a llama.cpp profile: the Assistente shows it next time.
+    if (e.type === "test" && e.runtimeId === llamacpp.id && e.result.tokensPerSecond) {
+      const profile = llamacpp.profileOf(e.modelId);
+      const tps = e.result.tokensPerSecond;
+      if (profile && e.result.outcome === "ok") {
+        void llamacpp.describe(e.modelId).then((d) => {
+          if (d) void profileLog.recordSpeed(keyOf(d.model), machineKeyNow(), profile, tps);
+        });
+      }
+    }
   });
   // Busy time per loaded model comes from the Runtime processes' GPU/CPU.
   metrics.subscribe((m) => activity.observeUsage(m.runtimes));

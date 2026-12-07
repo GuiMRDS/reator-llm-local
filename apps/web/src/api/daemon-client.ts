@@ -1,6 +1,8 @@
 import {
   Action,
   ActivityEvent,
+  AssistantView,
+  type AssistantQuery,
   ApiError,
   LocalServer,
   Metrics,
@@ -54,6 +56,8 @@ export interface DaemonClient {
   /** Saves the user's choices (the MCP level); throws DaemonError on failure. */
   /** Saves part of the settings; what is left out stays as it is. */
   saveSettings(patch: SettingsPatch): Promise<void>;
+  /** The Assistente de memória for a llama.cpp model (ADR-0015); throws DaemonError. */
+  assistant?(q: AssistantQuery): Promise<AssistantView>;
   /**
    * Teste de modelo on a Runtime's loaded model: the answer's tokens, then one result.
    * Throws DaemonError before streaming when the Daemon refuses (not loaded, busy…).
@@ -150,8 +154,31 @@ async function post(url: string, body: unknown): Promise<void> {
     : new DaemonError("action_failed", `Erro ${res.status}`);
 }
 
+async function getAssistant(baseUrl: string, q: AssistantQuery): Promise<AssistantView> {
+  const qs = new URLSearchParams({
+    modelId: q.modelId,
+    contextSize: String(q.contextSize),
+    kvCache: q.kvCache,
+  });
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/api/llamacpp/assistant?${qs.toString()}`);
+  } catch {
+    throw new DaemonError("network", "Sem conexão com o daemon.");
+  }
+  const body: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const parsed = ApiError.safeParse(body);
+    throw parsed.success
+      ? new DaemonError(parsed.data.error, parsed.data.message)
+      : new DaemonError("action_failed", `Erro ${res.status}`);
+  }
+  return AssistantView.parse(body);
+}
+
 export function createDaemonClient(baseUrl = ""): DaemonClient {
   return {
+    assistant: (q) => getAssistant(baseUrl, q),
     connect(h) {
       const es = new EventSource(`${baseUrl}/api/events`);
       es.onopen = () => h.onConnectionChange(true);

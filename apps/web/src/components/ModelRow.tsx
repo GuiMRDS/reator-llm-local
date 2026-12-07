@@ -25,6 +25,10 @@ export interface ModelRowProps {
   onCloseTest?: () => void;
   /** Agents using this model through the Gateway now (ADR-0013): a test measures less. */
   agentTraffic?: string[];
+  /** llama.cpp models (ADR-0015): opens the Assistente de memória. */
+  onAssistant?: () => void;
+  /** Replaces the plain load (llama.cpp: last profile that worked, else the Assistente). */
+  onLoad?: () => void;
 }
 
 const noop = () => {};
@@ -40,6 +44,8 @@ export function ModelRow({
   onCancelTest = noop,
   onCloseTest = noop,
   agentTraffic = [],
+  onAssistant,
+  onLoad,
 }: ModelRowProps) {
   const c = modelControls(runtime, m);
   const testButton = useRef<HTMLButtonElement>(null);
@@ -96,6 +102,17 @@ export function ModelRow({
           <span className="mem-text">{memText}</span>
         </div>
         <div className="row-actions">
+          {onAssistant && (
+            <button
+              className="btn sm asst-open"
+              aria-label={`Assistente de memória: ${m.id}`}
+              title="Assistente de memória: como colocar este modelo na memória"
+              aria-haspopup="dialog"
+              onClick={onAssistant}
+            >
+              <Icon name="layers" size={14} />
+            </button>
+          )}
           <button
             ref={testButton}
             className="btn sm"
@@ -133,7 +150,7 @@ export function ModelRow({
             <button
               className="btn sm primary"
               disabled={!c.canLoad}
-              onClick={() => onAction({ kind: "load", ...target })}
+              onClick={() => (onLoad ? onLoad() : onAction({ kind: "load", ...target }))}
             >
               <Icon name="load" size={14} />
               Carregar

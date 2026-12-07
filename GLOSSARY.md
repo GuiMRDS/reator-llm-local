@@ -28,6 +28,10 @@ _Avoid_: LLM (como termo genérico), arquivo, peso
 **Tipo de modelo** (_ModelKind_):
 Classificação de um Modelo pelo que ele produz: de chat (gera texto) ou de embedding (gera vetores).
 
+**Assistente de memória** (_memory assistant_):
+Para um modelo do llama.cpp, lê o arquivo GGUF e a memória livre da máquina e propõe Perfis de execução, do mais rápido ao mais econômico, com a memória estimada, a velocidade esperada e o comando exato. Nunca passa da memória livre menos a margem de segurança e mostra ao lado o que os testes mediram.
+_Avoid_: otimizador, auto-config
+
 **Perfil de execução** (_ExecutionProfile_):
 Como um modelo do llama.cpp é colocado na memória: quantas camadas vão para a GPU, os Experts de quantas camadas ficam na RAM, o tamanho do contexto e o tipo do cache KV. Um conjunto fechado de números; o mesmo perfil gera o comando que roda e o que o usuário vê.
 _Avoid_: preset, configuração de carga

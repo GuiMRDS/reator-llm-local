@@ -18,6 +18,8 @@ import {
 } from "@reator-llm-local/core";
 import {
   Action,
+  AssistantQuery,
+  type AssistantView,
   APP_ID,
   ModelTestRequest,
   ServerTestRequest,
@@ -61,6 +63,11 @@ export interface ServerOptions {
    * returns the problem in the user's words, or null. Default: everything passes.
    */
   checkLlamaCpp?: (s: Settings["llamacpp"]) => Promise<string | null>;
+  /**
+   * The Assistente de memória for one llama.cpp model (ADR-0015): its view, or the problem
+   * in the user's words (unknown model, unreadable file). Default: not offered (404).
+   */
+  assistant?: (q: AssistantQuery) => Promise<AssistantView | { problem: string }>;
   /** Called with the settings once loaded and after every change (the Daemon wires Providers). */
   onSettings?: (s: Settings) => void;
   /** Built web UI (apps/web/dist). Skipped if missing. */
@@ -212,6 +219,23 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     }),
   );
   app.get("/api/usage", () => usage.view());
+
+  app.get("/api/llamacpp/assistant", async (req, reply) => {
+    if (!opts.assistant) {
+      return reply.code(404).send({ error: "not_found", message: "Assistente indisponível." });
+    }
+    const q = AssistantQuery.safeParse(req.query);
+    if (!q.success) {
+      return reply
+        .code(400)
+        .send({ error: "bad_request", message: firstIssue(q.error, "Pedido inválido.") });
+    }
+    const view = await opts.assistant(q.data);
+    if ("problem" in view) {
+      return reply.code(404).send({ error: "not_found", message: view.problem });
+    }
+    return view;
+  });
   const publishSettings = () => {
     const view = settingsView();
     for (const l of settingsListeners) l(view);

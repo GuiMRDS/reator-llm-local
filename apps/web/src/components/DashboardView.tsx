@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type {
   LlamaCppSettings as LlamaCppSettingsValue,
+  AssistantQuery,
+  AssistantView,
+  ExecutionProfile,
   Action,
   ActivityEvent,
   LocalServer,
@@ -24,6 +27,8 @@ import { HistoryView } from "./HistoryView.tsx";
 import { ServersView } from "./ServersView.tsx";
 import { AgentsView } from "./AgentsView.tsx";
 import { LlamaCppSettings } from "./LlamaCppSettings.tsx";
+import { MemoryAssistant } from "./MemoryAssistant.tsx";
+import { assistantStatus } from "../logic/assistant.ts";
 import { agentsOn } from "../logic/agents.ts";
 
 export interface DashboardViewProps {
@@ -49,6 +54,13 @@ export interface DashboardViewProps {
   onGateway?: (patch: { enabled?: boolean; allowLoad?: boolean }) => Promise<string | null>;
   /** llama.cpp settings (ADR-0014): resolves with the problem, or null when saved. */
   onLlamaCpp?: (next: LlamaCppSettingsValue) => Promise<string | null>;
+  /** Assistente de memória (ADR-0015): the view of one llama.cpp model. */
+  assistant?: (q: AssistantQuery) => Promise<AssistantView>;
+  onLoadProfile?: (
+    runtimeId: string,
+    modelId: string,
+    profile: ExecutionProfile,
+  ) => Promise<string | null>;
 }
 
 type Tab = "control" | "usage" | "servers" | "history" | "agents";
@@ -105,9 +117,13 @@ export function DashboardView({
   usage = null,
   onGateway = () => Promise.resolve(null),
   onLlamaCpp = () => Promise.resolve(null),
+  assistant,
+  onLoadProfile = () => Promise.resolve(null),
 }: DashboardViewProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [configuring, setConfiguring] = useState(false);
+  /** The model whose Assistente de memória is open (llama.cpp). */
+  const [assisting, setAssisting] = useState<{ runtimeId: string; modelId: string } | null>(null);
   const [tab, setTab] = useState<Tab>("control");
   // Leaving a tab closes its test card (and stops a test still running).
   const closeTest = modelTest?.close;
@@ -298,6 +314,21 @@ export function DashboardView({
                         index={i}
                         onAction={onAction}
                         agentTraffic={trafficOn(r.id, m.id)}
+                        {...(r.processPerModel &&
+                          assistant && {
+                            onAssistant: () => setAssisting({ runtimeId: r.id, modelId: m.id }),
+                            // The last profile that worked here; never one: the Assistente.
+                            onLoad: () => {
+                              void assistant({ modelId: m.id, contextSize: 8192, kvCache: "f16" })
+                                .then((v) => v.lastWorking !== null)
+                                .catch(() => false)
+                                .then((known) =>
+                                  known
+                                    ? onAction({ kind: "load", runtimeId: r.id, modelId: m.id })
+                                    : setAssisting({ runtimeId: r.id, modelId: m.id }),
+                                );
+                            },
+                          })}
                         {...(modelTest && {
                           test:
                             openKey ===
@@ -334,6 +365,21 @@ export function DashboardView({
           settings={settings.llamacpp}
           onSave={onLlamaCpp}
           onClose={() => setConfiguring(false)}
+        />
+      )}
+      {assisting && assistant && snapshot && (
+        <MemoryAssistant
+          modelId={assisting.modelId}
+          {...assistantStatus(snapshot, assisting)}
+          fetchView={assistant}
+          onLoad={(p) => onLoadProfile(assisting.runtimeId, assisting.modelId, p)}
+          onCancelLoad={() => onAction({ kind: "cancel", runtimeId: assisting.runtimeId })}
+          onTest={() => {
+            const target = assisting;
+            setAssisting(null);
+            modelTest?.toggle({ kind: "runtime", ...target, embedding: false });
+          }}
+          onClose={() => setAssisting(null)}
         />
       )}
       <NoticeList notices={notices} onDismiss={onDismissNotice} />
