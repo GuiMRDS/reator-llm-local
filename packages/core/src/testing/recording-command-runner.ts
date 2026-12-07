@@ -8,6 +8,8 @@ export interface RecordingCommandRunner extends CommandRunner {
   /** Hook invoked on every spawn / kill, to let tests flip the fake Runtime's state. */
   onSpawn?: (file: string, args: string[]) => void;
   onKill?: (target: string) => void;
+  /** Hook invoked on every recycle (the fake Recycle Bin). */
+  onRecycle?: (files: string[]) => void;
   /** Makes the most recent spawned process exit. */
   exitLast(code: number, stderrTail?: string): void;
 }
@@ -49,6 +51,10 @@ export function createRecordingCommandRunner(): RecordingCommandRunner {
     async killImage(name) {
       runner.calls.push(`killImage ${name}`);
       runner.onKill?.(name);
+    },
+    async recycle(files) {
+      runner.calls.push(`recycle ${files.join(" | ")}`);
+      runner.onRecycle?.(files);
     },
     exitLast(code, stderrTail = "") {
       lastExit?.({ code, stderrTail });

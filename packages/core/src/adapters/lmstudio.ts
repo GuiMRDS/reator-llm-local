@@ -14,6 +14,7 @@ import {
 import type {
   Detection,
   LoadedInstanceInfo,
+  ModelDisk,
   ModelInfo,
   ProviderStatus,
   RuntimeProvider,
@@ -179,6 +180,54 @@ export class LmStudioProvider implements RuntimeProvider {
       if (listing) return listing.models;
     }
     return this.listFromDisk();
+  }
+
+  modelDirs(): string[] {
+    return [this.opts.modelsDir];
+  }
+
+  /**
+   * The weight files of a model: its own file when listed from the disk
+   * ("publisher/repo/file.gguf"), or every .gguf in "<publisher>/<repo>" when listed by
+   * LM Studio's API (its key). Only files inside the models folder.
+   */
+  private async filesOf(modelId: string): Promise<string[]> {
+    const root = path.resolve(this.opts.modelsDir);
+    const target = path.resolve(root, ...modelId.split("/"));
+    const rel = path.relative(root, target);
+    if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return [];
+    const isWeights = (n: string) => {
+      const l = n.toLowerCase();
+      return l.endsWith(".gguf") && !l.startsWith("mmproj");
+    };
+    if (isWeights(target)) {
+      return (await stat(target).catch(() => null))?.isFile() ? [target] : [];
+    }
+    const entries = await readdir(target, { withFileTypes: true }).catch(() => []);
+    return entries
+      .filter((d) => d.isFile() && isWeights(d.name))
+      .map((d) => path.join(target, d.name));
+  }
+
+  async modelDisk(modelId: string): Promise<ModelDisk | null> {
+    const files = await this.filesOf(modelId);
+    if (files.length === 0) return null;
+    let size = 0;
+    for (const f of files) size += (await stat(f).catch(() => null))?.size ?? 0;
+    const rel = path.relative(this.opts.modelsDir, files[0]!).split(path.sep);
+    const repo = rel.length >= 3 ? `${rel[0]}/${rel[1]}` : null;
+    return {
+      dir: path.dirname(files[0]!),
+      freedBytes: size,
+      reinstall: { command: repo ? `lms get ${repo}` : null, repo, guessed: false },
+    };
+  }
+
+  /** The model's files to the Recycle Bin (ADR-0016); LM Studio drops it from its list. */
+  async deleteModel(modelId: string): Promise<void> {
+    const files = await this.filesOf(modelId);
+    if (files.length === 0) throw new Error(`Arquivo do modelo não encontrado: ${modelId}`);
+    await this.opts.runner.recycle(files);
   }
 
   /** ~/.lmstudio/models/<publisher>/<repo>/<file>.gguf → one Model per weights file. */

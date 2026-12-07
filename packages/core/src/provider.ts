@@ -4,6 +4,7 @@ import type {
   ModelKind,
   ModelTestEvent,
   ModelTestResult,
+  ReinstallHint,
 } from "@reator-llm-local/shared";
 import type { ChatTestOptions, EmbedTestOptions } from "./model-test.ts";
 
@@ -32,6 +33,21 @@ export interface ProviderStatus {
   instances: LoadedInstanceInfo[];
   /** Set when a process this Daemon started exited on its own with an error. */
   crash: { message: string } | null;
+}
+
+/** Where a model lives on the disk and how to get it back (ADR-0016). */
+export interface ModelDisk {
+  /** A folder on the model's drive (Armazenamento measures the drive). */
+  dir: string;
+  /** What deleting frees (Ollama: blobs no other model uses); null when unknown. */
+  freedBytes: number | null;
+  reinstall: ReinstallHint;
+}
+
+export interface PullProgress {
+  completed: number;
+  total: number;
+  status: string;
 }
 
 export interface ModelInfo {
@@ -75,4 +91,27 @@ export interface RuntimeProvider {
   unload(modelId: string): Promise<void>;
   testModel(modelId: string, opts: ChatTestOptions): AsyncIterable<ModelTestEvent>;
   testEmbedding(modelId: string, opts: EmbedTestOptions): Promise<ModelTestResult>;
+
+  /* ---- Disk (ADR-0016): optional; a Provider without them can't delete or download. ---- */
+
+  /** Folders holding this Runtime's models (Armazenamento measures their drives). */
+  modelDirs?(): string[];
+  /**
+   * Where a model lives and how to get it back; `repo` replaces the guessed Hugging Face
+   * repository in the command. Null for an unknown model. Never changes anything.
+   */
+  modelDisk?(modelId: string, repo?: string): Promise<ModelDisk | null>;
+  /** Deleting and downloading need the Runtime on (Ollama: they go through its API). */
+  readonly diskNeedsRunning?: boolean;
+  /**
+   * Deletes a model from the disk: through the Runtime's own API, or its files to the Recycle
+   * Bin. Only for a model that isn't loaded; the Supervisor checks that first.
+   */
+  deleteModel?(modelId: string): Promise<void>;
+  /** Downloads a model again; aborting `signal` stops it and throws ActionCancelledError. */
+  pullModel?(
+    modelId: string,
+    signal: AbortSignal,
+    onProgress: (p: PullProgress) => void,
+  ): Promise<void>;
 }

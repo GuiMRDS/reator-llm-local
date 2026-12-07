@@ -10,6 +10,10 @@ import {
   createFileSettingsStore,
   createFileUsageStore,
   createUsageLog,
+  createRemovedLog,
+  createFileRemovedStore,
+  storageView,
+  type RuntimeProvider,
   createServerDirectory,
   resolveDataDir,
   createMetricsMonitor,
@@ -194,21 +198,30 @@ async function assistant(q: AssistantQuery) {
   return view;
 }
 
+const providers: RuntimeProvider[] = [
+  new OllamaProvider({
+    exeCandidates: ollamaExes,
+    modelsDir: process.env.OLLAMA_MODELS ?? path.join(home, ".ollama", "models"),
+    runner,
+  }),
+  new LmStudioProvider({
+    lmsCandidates: lmsExes,
+    modelsDir: path.join(home, ".lmstudio", "models"),
+    runner,
+  }),
+  llamacpp,
+];
+
 const supervisor = createSupervisor({
-  providers: [
-    new OllamaProvider({
-      exeCandidates: ollamaExes,
-      modelsDir: process.env.OLLAMA_MODELS ?? path.join(home, ".ollama", "models"),
-      runner,
-    }),
-    new LmStudioProvider({
-      lmsCandidates: lmsExes,
-      modelsDir: path.join(home, ".lmstudio", "models"),
-      runner,
-    }),
-    llamacpp,
-  ],
+  providers,
   modelCache: createFileModelCache(path.join(dataDir, "cache.json")),
+});
+
+// Removidos (ADR-0016): models that left the disk, with the command that brings them back.
+const removed = createRemovedLog({
+  store: createFileRemovedStore(path.join(dataDir, "removed.json")),
+  hint: async (runtimeId, modelId) =>
+    (await providers.find((p) => p.id === runtimeId)?.modelDisk?.(modelId))?.reinstall ?? null,
 });
 
 // src/main.ts (tsx) and dist/daemon.mjs (bundle) sit at the same depth under apps/daemon.
@@ -237,6 +250,13 @@ async function main() {
     servers,
     settings: createFileSettingsStore(path.join(dataDir, "settings.json")),
     usage,
+    removed,
+    storage: () =>
+      storageView({
+        providers,
+        snapshot: () => supervisor.getSnapshot(),
+        removed: () => removed.list(),
+      }),
     upstreamFor: (runtimeId, modelId) =>
       runtimeId === llamacpp.id ? llamacpp.baseUrlFor(modelId) : null,
     checkLlamaCpp: (s) => checkLlamaCppSettings(s),
@@ -268,13 +288,43 @@ async function main() {
   }
   await activity.start();
   await usage.start();
+  await removed.start();
   await profileLog.start();
   await supervisor.start();
   supervisorStarted = true;
   // Baseline after detection, so a restart doesn't log "ligado" for what was already on.
   activity.observe(supervisor.getSnapshot().runtimes);
+  removed.observe(supervisor.getSnapshot().runtimes);
   supervisor.subscribe((e) => {
-    if (e.type === "snapshot") activity.observe(e.snapshot.runtimes);
+    if (e.type === "snapshot") {
+      activity.observe(e.snapshot.runtimes);
+      removed.observe(e.snapshot.runtimes);
+    }
+    // Deleted or downloaded again by the user (ADR-0016): Histórico and Removidos.
+    if (e.type === "deleted") {
+      activity.recordDisk({
+        kind: "deleted",
+        runtimeId: e.runtimeId,
+        modelId: e.modelId,
+        model: e.model,
+        sizeBytes: e.model.sizeBytes,
+      });
+      removed.recordDeleted({
+        runtimeId: e.runtimeId,
+        modelId: e.modelId,
+        sizeBytes: e.model.sizeBytes,
+        reinstall: e.reinstall,
+      });
+    }
+    if (e.type === "pulled") {
+      activity.recordDisk({
+        kind: "pulled",
+        runtimeId: e.runtimeId,
+        modelId: e.modelId,
+        model: e.model,
+        sizeBytes: e.model?.sizeBytes ?? null,
+      });
+    }
     // A Teste de modelo measured a llama.cpp profile: the Assistente shows it next time.
     if (e.type === "test" && e.runtimeId === llamacpp.id && e.result.tokensPerSecond) {
       const profile = llamacpp.profileOf(e.modelId);
@@ -300,6 +350,7 @@ async function main() {
     await supervisor.dispose();
     await activity.flush();
     await usage.flush();
+    await removed.flush();
     await app.close();
     process.exit(0);
   };

@@ -44,6 +44,11 @@ export interface GgufSummary {
   bytes: TensorGroups & { embeddings: number; output: number; total: number };
   /** Per repeating layer (`blk.N.*`), index N. */
   layerBytes: TensorGroups[];
+  /**
+   * Where it came from, as the file says (ADR-0016): `general.repo_url` (often only the
+   * quantizer's page, "https://huggingface.co/unsloth"), `general.basename`, `general.quantized_by`.
+   */
+  source?: { repoUrl: string | null; baseName: string | null; quantizedBy: string | null };
 }
 
 const SPLIT = /^(.*)-(\d{5})-of-(\d{5})\.gguf$/i;
@@ -120,6 +125,11 @@ export function summarize(files: string[], headers: GgufHeader[]): GgufSummary {
     files,
     architecture: arch,
     name: str(meta.get("general.name")),
+    source: {
+      repoUrl: str(meta.get("general.repo_url")),
+      baseName: str(meta.get("general.basename")),
+      quantizedBy: str(meta.get("general.quantized_by")),
+    },
     parameters,
     layers,
     contextLength: num(k("context_length")),

@@ -290,6 +290,53 @@ describe("LlamaCppProvider (ADR-0014)", () => {
   it("refuses a model that isn't in the folders", async () => {
     await expect(provider.load("gguf/nope.gguf")).rejects.toThrow(/não encontrado/);
   });
+
+  it("deleting sends every part to the Recycle Bin, never a model it serves (ADR-0016)", async () => {
+    await provider.listModels();
+    await provider.deleteModel("gguf/Big-00001-of-00002.gguf");
+    expect(runner.calls.filter((c) => c.startsWith("recycle"))).toEqual([
+      `recycle ${path.join(models, "Big-00001-of-00002.gguf")} | ${path.join(models, "Big-00002-of-00002.gguf")}`,
+    ]);
+    await provider.load("gguf/qwen/Dense-Q4_K_M.gguf");
+    await expect(provider.deleteModel("gguf/qwen/Dense-Q4_K_M.gguf")).rejects.toThrow(
+      /Descarregue/,
+    );
+    await expect(provider.deleteModel("gguf/nope.gguf")).rejects.toThrow(/não encontrado/);
+    expect(runner.calls.filter((c) => c.startsWith("recycle"))).toHaveLength(1);
+  });
+
+  it("the way back of a GGUF: hf download with the repository guessed from its header", async () => {
+    await writeFile(
+      path.join(models, "Qwen3-8B-Q4_K_M.gguf"),
+      buildGguf(
+        modelSpec({
+          layers: 1,
+          embd: 256,
+          heads: 4,
+          kvHeads: 2,
+          ffn: 256,
+          vocab: 256,
+          extra: {
+            "general.repo_url": { str: "https://huggingface.co/unsloth" },
+            "general.basename": { str: "Qwen3-8B" },
+          },
+        }),
+      ),
+    );
+    const d = await provider.modelDisk("gguf/Qwen3-8B-Q4_K_M.gguf");
+    expect(d).toMatchObject({
+      dir: models,
+      reinstall: {
+        repo: "unsloth/Qwen3-8B-GGUF",
+        guessed: true,
+        command: expect.stringMatching(
+          /^hf download unsloth\/Qwen3-8B-GGUF Qwen3-8B-Q4_K_M\.gguf --local-dir /,
+        ),
+      },
+    });
+    const fixed = await provider.modelDisk("gguf/Qwen3-8B-Q4_K_M.gguf", "me/mine");
+    expect(fixed?.reinstall).toMatchObject({ repo: "me/mine", guessed: false });
+  });
 });
 
 describe("explainLlamaServerFailure", () => {

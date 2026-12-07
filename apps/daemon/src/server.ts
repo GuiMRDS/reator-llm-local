@@ -14,6 +14,7 @@ import {
   createMemorySettingsStore,
   createUsageLog,
   type UsageLog,
+  type RemovedLog,
   agentActionText,
 } from "@reator-llm-local/core";
 import {
@@ -23,6 +24,8 @@ import {
   APP_ID,
   ModelTestRequest,
   ServerTestRequest,
+  ForgetRemovedRequest,
+  type StorageView,
   SettingsPatch,
   SSE_EVENTS,
   type Notice,
@@ -54,6 +57,10 @@ export interface ServerOptions {
   settings?: SettingsStore;
   /** What agents spent through the Gateway (ADR-0013). Default: in memory. */
   usage?: UsageLog;
+  /** Removidos (ADR-0016): models that left the disk. Optional. */
+  removed?: RemovedLog;
+  /** Armazenamento (ADR-0016): drives, models and Removidos. Default: not offered (404). */
+  storage?: () => Promise<StorageView>;
   /** Where each Runtime answers. Default: DEFAULT_UPSTREAMS. */
   upstreams?: Record<string, string>;
   /** Process-per-model Runtimes (llama.cpp): where a loaded model answers. */
@@ -219,6 +226,23 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     }),
   );
   app.get("/api/usage", () => usage.view());
+
+  app.get("/api/storage", async (_req, reply) => {
+    if (!opts.storage) {
+      return reply.code(404).send({ error: "not_found", message: "Armazenamento indisponível." });
+    }
+    return opts.storage();
+  });
+  app.post("/api/removed/forget", async (req, reply) => {
+    const parsed = ForgetRemovedRequest.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "bad_request", message: "Informe o id." });
+    }
+    if (!opts.removed?.forget(parsed.data.id)) {
+      return reply.code(404).send({ error: "not_found", message: "Não está em Removidos." });
+    }
+    return { ok: true };
+  });
 
   app.get("/api/llamacpp/assistant", async (req, reply) => {
     if (!opts.assistant) {
