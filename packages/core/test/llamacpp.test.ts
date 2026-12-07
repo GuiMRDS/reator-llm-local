@@ -156,6 +156,44 @@ describe("LlamaCppProvider (ADR-0014)", () => {
     );
   });
 
+  it("tells the Assistente what each load did, and a plain load uses the remembered profile", async () => {
+    const results: { profile: ExecutionProfile; error: string | null }[] = [];
+    const p = new LlamaCppProvider({
+      config: () => config,
+      candidates: [EXE],
+      runner,
+      stateFile: path.join(dir, "llamacpp.json"),
+      ports: [port, port],
+      isPortFree: () => Promise.resolve(true),
+      timeouts: { probeMs: 500, loadBaseMs: 400, loadPerGbMs: 0, stopMs: 300 },
+      pollIntervalMs: 10,
+      rememberedProfile: () => PROFILE,
+      onLoadResult: ({ profile, error }) => results.push({ profile, error }),
+    });
+    await p.detect();
+    await p.load("gguf/qwen/Dense-Q4_K_M.gguf");
+    expect(spawned()[0]).toContain("-ngl 10 --n-cpu-moe 2");
+    expect(p.profileOf("gguf/qwen/Dense-Q4_K_M.gguf")).toEqual(PROFILE);
+    await p.unload("gguf/qwen/Dense-Q4_K_M.gguf");
+
+    runner.onSpawn = () => setTimeout(() => runner.exitLast(1, "ErrorOutOfDeviceMemory"), 20);
+    await expect(p.load("gguf/qwen/Dense-Q4_K_M.gguf")).rejects.toThrow(/Sem memória/);
+    expect(results).toEqual([
+      { profile: PROFILE, error: null },
+      { profile: PROFILE, error: "Sem memória para este perfil: tente um mais econômico." },
+    ]);
+  });
+
+  it("shows the exact command of a profile before loading, and the GGUF summary", async () => {
+    const cmd = await provider.previewCommand("gguf/qwen/Dense-Q4_K_M.gguf", PROFILE);
+    expect(cmd).toContain(`--port ${port} -a gguf/qwen/Dense-Q4_K_M.gguf --fit off -c 4096`);
+    expect(cmd).toContain("--n-cpu-moe 2 -ctk q8_0 -ctv q8_0 -fa on");
+    expect(spawned()).toEqual([]);
+    const d = await provider.describe("gguf/qwen/Dense-Q4_K_M.gguf");
+    expect(d?.summary?.layers).toBe(2);
+    expect(await provider.describe("gguf/nope.gguf")).toBeNull();
+  });
+
   it("waits while llama-server reads the model (503) and answers once it is ready", async () => {
     served.loading = true;
     const loading = provider.load("gguf/qwen/Dense-Q4_K_M.gguf");

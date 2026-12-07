@@ -1,6 +1,7 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
+import path from "node:path";
 import os from "node:os";
-import type { Metrics, RuntimeUsage } from "@reator-llm-local/shared";
+import type { DiskKind, Metrics, RuntimeUsage } from "@reator-llm-local/shared";
 
 type Num = number | null;
 
@@ -70,6 +71,16 @@ export const emptySample = (): RawSample => ({
 export interface MetricsSource {
   start(onSample: (s: RawSample) => void): void;
   stop(): void;
+  /** The type of the disk a file is on (no benchmark); null when unknown. */
+  diskKindOf?(file: string): Promise<DiskKind | null>;
+}
+
+/** Windows' bus and media type of a disk, as the storage cmdlets report them. */
+export function diskKindFrom(busType: string, mediaType: string): DiskKind | null {
+  if (/nvme/i.test(busType)) return "nvme";
+  if (/ssd/i.test(mediaType)) return "ssd";
+  if (/hdd/i.test(mediaType)) return "hdd";
+  return null;
 }
 
 /**
@@ -226,6 +237,7 @@ while ($true) {
 /** Windows: one long-lived PowerShell loop printing a JSON line per sample. */
 export function createWindowsMetricsSource(): MetricsSource {
   let child: ChildProcess | null = null;
+  const diskKinds = new Map<string, Promise<DiskKind | null>>();
   let stopped = false;
   return {
     start(onSample) {
@@ -261,6 +273,28 @@ export function createWindowsMetricsSource(): MetricsSource {
         });
       };
       launch();
+    },
+    diskKindOf(file) {
+      const letter = /^([a-z]):/i.exec(path.resolve(file))?.[1]?.toUpperCase();
+      if (!letter) return Promise.resolve(null);
+      const cached = diskKinds.get(letter);
+      if (cached) return cached;
+      // One query per drive letter; the letter comes from a resolved path, never free text.
+      const script = `$d = Get-Partition -DriveLetter ${letter} | Get-Disk; $p = Get-PhysicalDisk | Where-Object DeviceId -eq $d.Number; "$($d.BusType)|$($p.MediaType)"`;
+      const kind = new Promise<DiskKind | null>((resolve) => {
+        execFile(
+          "powershell.exe",
+          ["-NoProfile", "-NonInteractive", "-Command", script],
+          { windowsHide: true, timeout: 15_000 },
+          (err, stdout) => {
+            if (err) return resolve(null);
+            const [bus = "", media = ""] = String(stdout).trim().split("|");
+            resolve(diskKindFrom(bus, media));
+          },
+        );
+      });
+      diskKinds.set(letter, kind);
+      return kind;
     },
     stop() {
       stopped = true;
@@ -327,6 +361,8 @@ export interface MetricsMonitor {
   start(): void;
   stop(): void;
   latest(): Metrics | null;
+  /** The type of the disk a file is on, when the source knows (Windows). */
+  diskKindOf(file: string): Promise<DiskKind | null>;
   subscribe(listener: (m: Metrics) => void): () => void;
 }
 
@@ -437,6 +473,7 @@ export function createMetricsMonitor(opts: MetricsMonitorOptions): MetricsMonito
       listeners.clear();
     },
     latest: () => last,
+    diskKindOf: (file) => opts.source.diskKindOf?.(file) ?? Promise.resolve(null),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

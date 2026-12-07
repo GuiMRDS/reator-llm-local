@@ -60,7 +60,13 @@ describe("MCP endpoint, end to end (ADR-0011, ADR-0012)", () => {
     app = await buildServer({
       supervisor: w.supervisor,
       activity: w.activity,
-      metrics: { start() {}, stop() {}, latest: () => w.metrics.latest, subscribe: () => () => {} },
+      metrics: {
+        start() {},
+        stop() {},
+        latest: () => w.metrics.latest,
+        subscribe: () => () => {},
+        diskKindOf: () => Promise.resolve(null),
+      },
       servers: directory,
       settings: createMemorySettingsStore({ mcp: { level } }),
       port,

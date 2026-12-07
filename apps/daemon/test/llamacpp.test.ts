@@ -157,3 +157,62 @@ describe("llama.cpp through the MCP and the Gateway", () => {
     expect(received).toEqual([]);
   });
 });
+
+/** GET /api/llamacpp/assistant (ADR-0015): the query is checked, problems come back in words. */
+describe("Assistente de memória route", () => {
+  let app: FastifyInstance;
+  let supervisor: RuntimeSupervisor;
+  afterEach(async () => {
+    await app.close();
+    await supervisor.dispose();
+  });
+
+  async function start(assistant?: Parameters<typeof buildServer>[0]["assistant"]) {
+    supervisor = createSupervisor({
+      providers: [
+        new FakeProvider({ id: "llamacpp", displayName: "llama.cpp", processPerModel: true }),
+      ],
+      systemMemory: () => ({ totalRamBytes: 16e9, freeRamBytes: 8e9 }),
+    });
+    app = await buildServer({
+      supervisor,
+      activity: createActivityLog(),
+      usage: createUsageLog(),
+      settings: createMemorySettingsStore(),
+      port: 4317,
+      ...(assistant && { assistant }),
+    });
+  }
+  const get = (url: string) =>
+    app.inject({ method: "GET", url, headers: { host: "127.0.0.1:4317" } });
+
+  it("passes the parsed query and answers the view", async () => {
+    const seen: unknown[] = [];
+    await start((q) => {
+      seen.push(q);
+      return Promise.resolve({ problem: "Modelo não encontrado nas pastas do llama.cpp: x" });
+    });
+    const res = await get(
+      "/api/llamacpp/assistant?modelId=gguf%2Fm.gguf&contextSize=16384&kvCache=q8_0",
+    );
+    expect(seen).toEqual([{ modelId: "gguf/m.gguf", contextSize: 16384, kvCache: "q8_0" }]);
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({
+      error: "not_found",
+      message: "Modelo não encontrado nas pastas do llama.cpp: x",
+    });
+    const defaults = await get("/api/llamacpp/assistant?modelId=a");
+    expect(defaults.statusCode).toBe(404);
+    expect(seen[1]).toEqual({ modelId: "a", contextSize: 8192, kvCache: "f16" });
+  });
+
+  it("refuses a bad query, and is 404 when not offered", async () => {
+    await start(() => Promise.resolve({ problem: "x" }));
+    expect((await get("/api/llamacpp/assistant?modelId=a&kvCache=q4_0")).statusCode).toBe(400);
+    expect((await get("/api/llamacpp/assistant")).statusCode).toBe(400);
+    await app.close();
+    await supervisor.dispose();
+    await start();
+    expect((await get("/api/llamacpp/assistant?modelId=a")).statusCode).toBe(404);
+  });
+});
