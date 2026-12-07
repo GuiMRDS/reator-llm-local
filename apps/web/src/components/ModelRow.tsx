@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Action, Model, RuntimeView } from "@reator-llm-local/shared";
 import type { TestState } from "../logic/model-test.ts";
-import { formatBytes, kindLabel, memoryLabel, modelControls } from "../logic/present.ts";
+import { formatBytes, kindLabel, modelControls, modelDetails, rowView } from "../logic/present.ts";
 import { Icon } from "./Icon.tsx";
 import { ModelTestCard } from "./ModelTestCard.tsx";
 
@@ -60,18 +60,9 @@ export function ModelRow({
     wasOpen.current = open;
   }, [open]);
   const target = { runtimeId: runtime.id, modelId: m.id };
-  // Share of the GPU budget used by this model (8 GB card on the reference machine).
-  const pct = m.loaded?.totalBytes ? Math.max(6, (m.loaded.totalBytes / 8.6e9) * 100) : 0;
-  const memText =
-    c.pending === "loading"
-      ? "carregando…"
-      : c.pending === "unloading"
-        ? "descarregando…"
-        : c.pending === "testing"
-          ? "testando…"
-          : c.loaded
-            ? memoryLabel(m)
-            : "fora da memória";
+  const v = rowView(runtime, m, c);
+  // An open Teste de modelo keeps its "Testar" toggle, whatever happens to the model.
+  const showTest = v.actions.includes("test") || open;
   return (
     <>
       <div
@@ -83,26 +74,38 @@ export function ModelRow({
         }}
         aria-label={m.id}
       >
-        <div>
-          <div className="m-id">{m.id}</div>
-          <div className="m-rt">{runtime.displayName}</div>
-        </div>
-        <span className="kind">
-          <Icon name={m.kind === "embedding" ? "vector" : "chat"} size={14} />
-          {kindLabel[m.kind]}
-        </span>
-        <span className="cell">{m.family ?? "—"}</span>
-        <span className="cell">{m.parameterSize ?? "—"}</span>
-        <span className="cell">{m.quantization ?? "—"}</span>
-        <span className="cell">{formatBytes(m.sizeBytes)}</span>
-        <div className="mem">
-          <div className={`mem-bar ${c.pending && c.pending !== "testing" ? "busy" : ""}`}>
-            <span style={{ width: `${pct}%` }} />
+        <div className="m-name">
+          <div className="m-id">
+            <span
+              className="kind"
+              role="img"
+              aria-label={kindLabel[m.kind]}
+              title={kindLabel[m.kind]}
+            >
+              <Icon name={m.kind === "embedding" ? "vector" : "chat"} size={14} />
+            </span>
+            <span className="m-id-text" title={m.id}>
+              {m.id}
+            </span>
           </div>
-          <span className="mem-text">{memText}</span>
+          <div className="m-rt">{modelDetails(runtime, m)}</div>
         </div>
+        <span className="cell">{formatBytes(m.sizeBytes)}</span>
+        {v.memory ? (
+          <div className="mem">
+            <div className={`mem-bar ${v.memory.busy ? "busy" : ""}`}>
+              <span style={{ width: `${v.memory.share * 100}%` }} />
+            </div>
+            <span className="mem-text">{v.memory.text}</span>
+          </div>
+        ) : (
+          <span className="mem-none" title="Fora da memória">
+            —<span className="sr-only">Fora da memória</span>
+          </span>
+        )}
         <div className="row-actions">
-          {onAssistant && (
+          {v.hint && !open && <span className="row-hint">{v.hint}</span>}
+          {onAssistant && v.actions.includes("load") && (
             <button
               className="btn sm asst-open"
               aria-label={`Assistente de memória: ${m.id}`}
@@ -113,22 +116,24 @@ export function ModelRow({
               <Icon name="layers" size={14} />
             </button>
           )}
-          <button
-            ref={testButton}
-            className="btn sm"
-            aria-disabled={!c.canTest && !open ? true : undefined}
-            aria-expanded={open}
-            aria-controls={open ? cardId : undefined}
-            title={!open && c.testHint ? c.testHint : undefined}
-            aria-label={`Testar ${m.id}`}
-            onClick={() => {
-              if (c.canTest || open) onToggleTest();
-            }}
-          >
-            <Icon name="pulse" size={14} />
-            Testar
-          </button>
-          {c.pending === "loading" ? (
+          {showTest && (
+            <button
+              ref={testButton}
+              className="btn sm"
+              aria-disabled={!c.canTest && !open ? true : undefined}
+              aria-expanded={open}
+              aria-controls={open ? cardId : undefined}
+              title={!open && c.testHint ? c.testHint : undefined}
+              aria-label={`Testar ${m.id}`}
+              onClick={() => {
+                if (c.canTest || open) onToggleTest();
+              }}
+            >
+              <Icon name="pulse" size={14} />
+              Testar
+            </button>
+          )}
+          {v.actions.includes("cancel") && (
             <button
               className="btn sm danger"
               onClick={() => onAction({ kind: "cancel", runtimeId: runtime.id })}
@@ -137,7 +142,8 @@ export function ModelRow({
               <Icon name="x" size={14} />
               Cancelar
             </button>
-          ) : c.loaded ? (
+          )}
+          {v.actions.includes("unload") && (
             <button
               className="btn sm"
               disabled={!c.canUnload}
@@ -146,7 +152,8 @@ export function ModelRow({
               <Icon name="unload" size={14} />
               Descarregar
             </button>
-          ) : (
+          )}
+          {v.actions.includes("load") && (
             <button
               className="btn sm primary"
               disabled={!c.canLoad}
