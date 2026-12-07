@@ -49,8 +49,12 @@ _Avoid_: modelo ativo, modelo rodando
 ## Controle
 
 **Ação** (_Action_):
-Uma das operações fixas que o usuário pode pedir: ligar ou desligar um Runtime, carregar ou descarregar um Modelo, ou cancelar. Nenhuma outra operação muda o estado dos Runtimes (o Teste de modelo só faz uma pergunta).
+Uma das operações fixas que o usuário pode pedir: ligar ou desligar um Runtime, carregar ou descarregar um Modelo, apagar um Modelo do disco, baixar de novo um Modelo do Ollama, ou cancelar. Nenhuma outra operação muda o estado dos Runtimes (o Teste de modelo só faz uma pergunta). Apagar e baixar só o usuário pede, nunca um agente.
 _Avoid_: comando
+
+**Removidos** (_RemovedLog_):
+A lista dos Modelos que saíram do disco, apagados pelo Reator ou sumidos por fora, com Runtime, tamanho, data e o comando para baixar de novo (`ollama pull`, `lms get`, `hf download`). Fica em `removed.json`; nunca guarda o Modelo em si.
+_Avoid_: nuvem, lixeira
 
 **Teste de modelo** (_ModelTest_):
 Uma pergunta curta enviada a um Modelo que já está na memória, para confirmar que ele responde e medir o desempenho: tempo até o primeiro token, tokens por segundo, tokens gerados e tempo total. Num Modelo de embedding, gera o vetor de uma frase fixa e mostra as dimensões. Não é um chat nem uma Ação: não guarda conversa e nunca carrega o Modelo, mas ocupa o Runtime como uma Ação enquanto roda e pode ser cancelado. O Histórico guarda o resultado e os números, nunca o texto. Também dá para testar os modelos de um Servidor local.

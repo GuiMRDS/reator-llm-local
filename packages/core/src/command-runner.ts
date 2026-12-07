@@ -45,6 +45,11 @@ export interface CommandRunner {
    */
   killPid(pid: number, imageName: string): Promise<void>;
   killImage(imageName: string): Promise<void>;
+  /**
+   * Moves files to the Recycle Bin (ADR-0016), never deleting them for good. Only `.gguf`
+   * files; throws when one can't be moved, or where there is no Recycle Bin yet.
+   */
+  recycle(files: string[]): Promise<void>;
 }
 
 export class CommandNotAllowedError extends Error {
@@ -85,6 +90,21 @@ try {
   @{ error = $_.Exception.Message } | ConvertTo-Json -Compress
 }`;
 const LAUNCHER_ENCODED = Buffer.from(LAUNCHER, "utf16le").toString("base64");
+
+/** Sends each file in $env:REATOR_RECYCLE (JSON array) to the Recycle Bin; prints errors. */
+const RECYCLER = String.raw`
+$ErrorActionPreference = 'Stop'
+try {
+  Add-Type -AssemblyName Microsoft.VisualBasic
+  $files = @(($env:REATOR_RECYCLE | ConvertFrom-Json) | ForEach-Object { $_ })
+  foreach ($f in $files) {
+    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f, 'OnlyErrorDialogs', 'SendToRecycleBin')
+  }
+  @{ ok = $true } | ConvertTo-Json -Compress
+} catch {
+  @{ error = $_.Exception.Message } | ConvertTo-Json -Compress
+}`;
+const RECYCLER_ENCODED = Buffer.from(RECYCLER, "utf16le").toString("base64");
 
 function isAlive(pid: number): boolean {
   try {
@@ -255,6 +275,45 @@ export function createNodeCommandRunner(
       const known = [...allowedNow()].some((f) => path.basename(f) === imageName.toLowerCase());
       if (!known) return Promise.reject(new CommandNotAllowedError(imageName));
       return taskkill(["/IM", imageName, "/T", "/F"]);
+    },
+
+    async recycle(files) {
+      if (files.length === 0) return;
+      for (const f of files) {
+        if (!path.isAbsolute(f) || !f.toLowerCase().endsWith(".gguf")) {
+          throw new Error(`Só arquivos .gguf vão para a Lixeira: ${f}`);
+        }
+      }
+      if (process.platform !== "win32") {
+        throw new Error("A Lixeira só é usada no Windows por enquanto.");
+      }
+      const out = await new Promise<string>((resolve) => {
+        execFile(
+          "powershell.exe",
+          [
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-EncodedCommand",
+            RECYCLER_ENCODED,
+          ],
+          {
+            windowsHide: true,
+            timeout: 120_000,
+            env: { ...process.env, REATOR_RECYCLE: JSON.stringify(files) },
+          },
+          (err, stdout) =>
+            resolve(err ? JSON.stringify({ error: err.message }) : String(stdout).trim()),
+        );
+      });
+      let parsed: { ok?: boolean; error?: string } = {};
+      try {
+        parsed = JSON.parse(out) as typeof parsed;
+      } catch {
+        parsed = { error: out || "a Lixeira não respondeu" };
+      }
+      if (!parsed.ok) throw new Error(`Não foi possível mover para a Lixeira: ${parsed.error}`);
     },
 
     killPid(pid, imageName) {

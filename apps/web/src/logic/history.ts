@@ -204,4 +204,8 @@ export const activityColor: Record<ActivityEvent["kind"], string> = {
   queried: "var(--coolant)",
   /** An agent asked for an Ação (ADR-0012): the AI acting. */
   agent_action: "var(--yellow)",
+  /** Deleted from the disk (ADR-0016): something lost, in the error's color. */
+  deleted: "var(--err)",
+  /** Downloaded again: the machine's disk, the machine's color. */
+  pulled: "var(--coolant)",
 };

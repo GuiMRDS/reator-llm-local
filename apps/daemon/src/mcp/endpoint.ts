@@ -8,7 +8,7 @@ import {
   type ServerNotification,
   type ServerRequest,
 } from "@modelcontextprotocol/sdk/types.js";
-import { APP_ID, type Action, type McpLevel, type McpSession } from "@reator-llm-local/shared";
+import { APP_ID, type McpLevel, type McpSession } from "@reator-llm-local/shared";
 import {
   McpActionOutput,
   McpModelInput,
@@ -38,7 +38,14 @@ import {
   summaries,
   type ReatorReadView,
 } from "./tools.ts";
-import { describeAction, McpToolError, runAction, runTest, type ReatorControl } from "./control.ts";
+import {
+  describeAction,
+  McpToolError,
+  runAction,
+  runTest,
+  type McpAllowedAction,
+  type ReatorControl,
+} from "./control.ts";
 
 /** Path of the endpoint on the Daemon. */
 export const MCP_PATH = "/mcp";
@@ -125,7 +132,7 @@ interface ControlOptions {
   /** Records the request (Histórico + Aviso) before it runs. */
   asked: (
     tool: string,
-    action: Action | { kind: "test"; runtimeId: string; modelId: string },
+    action: McpAllowedAction | { kind: "test"; runtimeId: string; modelId: string },
   ) => void;
   waitMs: number | undefined;
 }
@@ -299,7 +306,7 @@ function createMcpServer(
 function registerControlTools(server: McpServer, view: ReatorReadView, ctl: ControlOptions) {
   const CHANGES = { readOnlyHint: false, idempotentHint: false, openWorldHint: false } as const;
 
-  const act = (tool: string, action: Action) => async (extra: ToolExtra) => {
+  const act = (tool: string, action: McpAllowedAction) => async (extra: ToolExtra) => {
     if (ctl.level() !== "control") {
       return toolError(
         new McpToolError("not_allowed: the user switched the Reator's MCP to read-only."),

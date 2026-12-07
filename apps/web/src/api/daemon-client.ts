@@ -12,6 +12,7 @@ import {
   SettingsView,
   UsageView,
   Snapshot,
+  StorageView,
   SSE_EVENTS,
 } from "@reator-llm-local/shared";
 
@@ -48,6 +49,10 @@ export interface DaemonClient {
   perform(action: Action): Promise<void>;
   /** Forgets the Daemon's activity history; throws DaemonError on failure. */
   clearActivity(): Promise<void>;
+  /** Armazenamento (ADR-0016): drives, models and Removidos. */
+  storage(): Promise<StorageView>;
+  /** Takes one entry out of Removidos. */
+  forgetRemoved(id: number): Promise<void>;
   /** Forgets the Gateway's token counts (usage.json); throws DaemonError on failure. */
   clearUsage(): Promise<void>;
   /** Checks every server address now. */
@@ -156,6 +161,23 @@ async function post(url: string, body: unknown): Promise<void> {
     : new DaemonError("action_failed", `Erro ${res.status}`);
 }
 
+async function getStorage(baseUrl: string): Promise<StorageView> {
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/api/storage`);
+  } catch {
+    throw new DaemonError("network", "Sem conexão com o daemon.");
+  }
+  const body: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const parsed = ApiError.safeParse(body);
+    throw parsed.success
+      ? new DaemonError(parsed.data.error, parsed.data.message)
+      : new DaemonError("action_failed", `Erro ${res.status}`);
+  }
+  return StorageView.parse(body);
+}
+
 async function getAssistant(baseUrl: string, q: AssistantQuery): Promise<AssistantView> {
   const qs = new URLSearchParams({
     modelId: q.modelId,
@@ -225,6 +247,8 @@ export function createDaemonClient(baseUrl = ""): DaemonClient {
     perform: (action) => post(`${baseUrl}/api/actions`, Action.parse(action)),
 
     clearActivity: () => post(`${baseUrl}/api/activity/clear`, {}),
+    storage: () => getStorage(baseUrl),
+    forgetRemoved: (id) => post(`${baseUrl}/api/removed/forget`, { id }),
     clearUsage: () => post(`${baseUrl}/api/usage/clear`, {}),
 
     refreshServers: () => post(`${baseUrl}/api/servers/refresh`, {}),

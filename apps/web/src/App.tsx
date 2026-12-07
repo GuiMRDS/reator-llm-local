@@ -27,6 +27,9 @@ export function App() {
       onLlamaCpp={d.setLlamaCpp}
       assistant={d.assistant}
       onLoadProfile={d.loadWithProfile}
+      storage={d.storage}
+      onRefreshStorage={() => void d.refreshStorage()}
+      onForgetRemoved={(id) => void d.forgetRemoved(id)}
     />
   );
 }

@@ -22,6 +22,15 @@ export interface ReatorControl {
 /** A refusal or failure the agent should read (the tool answers with isError). */
 export class McpToolError extends Error {}
 
+/**
+ * The Ações an agent may ask for (ADR-0012). Deleting and downloading models are the user's
+ * alone (ADR-0016): no MCP tool can name them.
+ */
+export type McpAllowedAction = Extract<
+  Action,
+  { kind: "start" | "stop" | "load" | "unload" | "cancel" }
+>;
+
 /** Supervisor errors carry a code and a message for the user; the agent gets both. */
 function toToolError(err: unknown): McpToolError {
   const code = (err as { code?: unknown }).code;
@@ -32,7 +41,7 @@ function toToolError(err: unknown): McpToolError {
 /** "carregar qwen3:8b": what an agent asked for, in the user's words (Aviso, Histórico). */
 export function describeAction(
   view: ReatorReadView,
-  action: Action | { kind: "test"; runtimeId: string; modelId: string },
+  action: McpAllowedAction | { kind: "test"; runtimeId: string; modelId: string },
 ): string {
   const name =
     view.snapshot().runtimes.find((r) => r.id === action.runtimeId)?.displayName ??
@@ -60,7 +69,7 @@ const runtimeAfter = (view: ReatorReadView, runtimeId: string): McpActionOutput[
     : null;
 };
 
-const DONE: Record<Action["kind"], string> = {
+const DONE: Record<McpAllowedAction["kind"], string> = {
   start: "Runtime started.",
   stop: "Runtime stopped.",
   load: "Model loaded.",
@@ -83,7 +92,7 @@ export interface RunOptions {
 export async function runAction(
   view: ReatorReadView,
   control: ReatorControl,
-  action: Action,
+  action: McpAllowedAction,
   opts: RunOptions = {},
 ): Promise<McpActionOutput> {
   const runtime = view.snapshot().runtimes.find((r) => r.id === action.runtimeId);

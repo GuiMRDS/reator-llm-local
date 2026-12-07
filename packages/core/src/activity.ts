@@ -142,6 +142,28 @@ export interface AgentActionRecord {
   modelId?: string;
 }
 
+/** A model deleted from the disk or downloaded again by the user (ADR-0016). */
+export interface DiskRecord {
+  kind: "deleted" | "pulled";
+  runtimeId: string;
+  modelId: string;
+  model?: Pick<Model, "family" | "parameterSize" | "quantization" | "kind"> | null;
+  sizeBytes: number | null;
+}
+
+/** "qwen3:8b apagado do disco · 5,2 GB" / "qwen3:8b baixado de novo · 5,2 GB". */
+export function diskChange(r: DiskRecord): Omit<ActivityEvent, "id" | "at"> {
+  const what = r.kind === "deleted" ? "apagado do disco" : "baixado de novo";
+  return {
+    kind: r.kind,
+    runtimeId: r.runtimeId,
+    modelId: r.modelId,
+    ...(r.model ? { model: modelInfo(r.model) } : {}),
+    text: `${r.modelId} ${what}${r.sizeBytes === null ? "" : ` · ${gb(r.sizeBytes)}`}`,
+    sizeBytes: r.sizeBytes,
+  };
+}
+
 /** "Claude Code pediu: carregar qwen3:8b". */
 export const agentActionText = (client: string, action: string) => `${client} pediu: ${action}`;
 
@@ -256,6 +278,8 @@ export interface ActivityLog {
   recordQuery(record: QueryRecord): void;
   /** An agent asked for an Ação or a test (ADR-0012): one event each, shown in Atividade. */
   recordAgentAction(record: AgentActionRecord): void;
+  /** The user deleted a model from the disk or downloaded it again (ADR-0016). */
+  recordDisk(record: DiskRecord): void;
   /** Forgets every event (open sessions keep their timers). */
   clear(): void;
   /** Called with the whole list (newest first) after every change. */
@@ -451,6 +475,11 @@ export function createActivityLog(opts: ActivityLogOptions = {}): ActivityLog {
         };
         events = [fresh, ...events].slice(0, max);
       }
+      publish();
+    },
+    recordDisk(record) {
+      const at = now().toISOString();
+      events = [{ ...diskChange(record), id: ++seq, at }, ...events].slice(0, max);
       publish();
     },
     recordAgentAction(record) {
