@@ -72,6 +72,56 @@ export function modelControls(r: RuntimeView, m: Model): ModelControls {
   };
 }
 
+/** What a row of the Biblioteca local offers now: only the buttons that work. */
+export type RowAction = "load" | "test" | "unload" | "cancel";
+
+export interface RowView {
+  /** Buttons in order; a busy Runtime keeps them, disabled, so the row doesn't jump. */
+  actions: RowAction[];
+  /** Shown instead of buttons when none can work (the Runtime is off). */
+  hint: string | null;
+  /** The memory column: null shows a quiet "—" (not in memory, nothing happening). */
+  memory: { text: string; busy: boolean; share: number } | null;
+}
+
+export function rowView(r: RuntimeView, m: Model, c = modelControls(r, m)): RowView {
+  const memory =
+    c.pending === "loading"
+      ? { text: "carregando…", busy: true, share: 0 }
+      : c.pending === "unloading"
+        ? { text: "descarregando…", busy: true, share: 0 }
+        : c.loaded
+          ? {
+              text: c.pending === "testing" ? "testando…" : (memoryLabel(m) ?? ""),
+              busy: false,
+              // Share of the GPU budget (8 GB card on the reference machine), never invisible.
+              share: m.loaded?.totalBytes
+                ? Math.min(1, Math.max(0.06, m.loaded.totalBytes / 8.6e9))
+                : 0.06,
+            }
+          : null;
+  if (c.pending === "loading") return { actions: ["cancel"], hint: null, memory };
+  if (c.pending === "unloading") return { actions: [], hint: null, memory };
+  if (c.loaded) return { actions: ["test", "unload"], hint: null, memory };
+  if (r.state === "not_installed") {
+    return { actions: [], hint: `${r.displayName} não encontrado.`, memory };
+  }
+  // llama.cpp loads while "Desligado": each model starts its own process.
+  const reachable = r.processPerModel || r.state === "running" || r.state === "starting";
+  if (!reachable) return { actions: [], hint: `Ligue o ${r.displayName}.`, memory };
+  return { actions: ["load"], hint: null, memory };
+}
+
+/** "8.2B" → "8,2B": the decimal comma the rest of the screen uses. */
+const ptSize = (v: string) => v.replace(/^(\d+)\.(\d+)/, "$1,$2");
+
+/** The line under a model's name: "Ollama · qwen3 · 8,2B · Q4_K_M". */
+export function modelDetails(r: RuntimeView, m: Model): string {
+  return [r.displayName, m.family, m.parameterSize && ptSize(m.parameterSize), m.quantization]
+    .filter((x): x is string => Boolean(x))
+    .join(" · ");
+}
+
 /** A number as Brazilians write it: "5,2", "164.716". */
 export function fmtNum(v: number, digits = 0): string {
   return v.toLocaleString("pt-BR", {

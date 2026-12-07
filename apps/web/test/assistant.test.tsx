@@ -129,8 +129,11 @@ function renderDashboard(over: Partial<DashboardViewProps> = {}) {
     onLoadProfile: vi.fn(async () => null),
     ...over,
   };
-  render(<DashboardView {...props} />);
-  return props;
+  const { rerender } = render(<DashboardView {...props} />);
+  return Object.assign(props, {
+    rerender: (more: Partial<DashboardViewProps>) =>
+      rerender(<DashboardView {...props} {...more} />),
+  });
 }
 
 async function openAssistant() {
@@ -233,8 +236,7 @@ describe("Assistente de memória: screen", () => {
 
   it("loaded: Testar agora opens the Teste de modelo of the model", async () => {
     const toggle = vi.fn();
-    renderDashboard({
-      snapshot: snapshot(true),
+    const { rerender, modelTest } = renderDashboard({
       modelTest: {
         target: null,
         state: null,
@@ -245,6 +247,8 @@ describe("Assistente de memória: screen", () => {
       } as unknown as DashboardViewProps["modelTest"],
     });
     const dialog = await openAssistant();
+    // The model reaches memory while the Assistente is open (the row's icon goes away).
+    rerender({ snapshot: snapshot(true), modelTest });
     fireEvent.click(within(dialog).getByRole("button", { name: "Testar agora" }));
     expect(toggle).toHaveBeenCalledWith({
       kind: "runtime",

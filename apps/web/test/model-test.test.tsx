@@ -320,14 +320,10 @@ const chatTarget = {
 };
 
 describe("Controle: the test card", () => {
-  it("Testar is off (with the reason) on a model that isn't loaded", () => {
+  it("Testar shows only on a loaded model", () => {
     const mt = modelTestProp();
     renderControle(mt);
-    const off = screen.getByRole("button", { name: "Testar llama3.2:3b" });
-    expect(off.getAttribute("aria-disabled")).toBe("true");
-    expect(off.getAttribute("title")).toBe("Carregue o modelo para testar.");
-    fireEvent.click(off);
-    expect(mt.toggle).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Testar llama3.2:3b" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Testar qwen3:8b" }));
     expect(mt.toggle).toHaveBeenCalledWith(chatTarget);
   });

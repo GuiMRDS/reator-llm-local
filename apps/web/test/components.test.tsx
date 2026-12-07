@@ -106,13 +106,10 @@ describe("Controle", () => {
     const ollama = screen.getByRole("article", { name: "Ollama" });
     fireEvent.click(within(ollama).getByRole("button", { name: /Ligar/ }));
     expect(props.onAction).toHaveBeenCalledWith({ kind: "start", runtimeId: "ollama" });
-    // Stopped runtime: its models can't be loaded.
+    // Stopped runtime: no buttons on its models, only what to do.
     const row = screen.getByLabelText("qwen3:8b");
-    expect(
-      within(row)
-        .getByRole("button", { name: /Carregar/ })
-        .hasAttribute("disabled"),
-    ).toBe(true);
+    expect(within(row).queryByRole("button")).toBeNull();
+    expect(row.textContent).toContain("Ligue o Ollama.");
   });
 
   it("loads a model when its runtime is on", () => {

@@ -294,10 +294,6 @@ export function DashboardView({
               <div className="table">
                 <div className="thead label">
                   <span>Modelo</span>
-                  <span>Tipo</span>
-                  <span>Família</span>
-                  <span>Parâm.</span>
-                  <span>Quant.</span>
                   <span>Tamanho</span>
                   <span>Memória</span>
                   <span />
