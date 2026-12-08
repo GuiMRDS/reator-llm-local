@@ -140,10 +140,11 @@ describe("LlamaCppProvider (ADR-0014)", () => {
     const [call] = spawned();
     expect(call).toContain(`-m ${path.join(models, "qwen", "Dense-Q4_K_M.gguf")}`);
     expect(call).toContain(`--host 127.0.0.1 --port ${port} -a gguf/qwen/Dense-Q4_K_M.gguf`);
-    expect(call).toContain("--fit off -c 8192 -np 1 -ngl all");
+    expect(call).toContain("--fit off -c 40960 -np 1 -ngl all");
     const st = await provider.status();
     expect(st).toMatchObject({ running: true, externallyStarted: false, crash: null });
     expect(st.instances.map((i) => i.modelId)).toEqual(["gguf/qwen/Dense-Q4_K_M.gguf"]);
+    expect(st.instances[0]!.contextLength).toBe(40960);
     expect(provider.baseUrlFor("gguf/qwen/Dense-Q4_K_M.gguf")).toBe(http.baseUrl);
     const saved = JSON.parse(await readFile(path.join(dir, "llamacpp.json"), "utf8")) as unknown[];
     expect(saved).toHaveLength(1);
@@ -157,7 +158,7 @@ describe("LlamaCppProvider (ADR-0014)", () => {
   });
 
   it("tells the Assistente what each load did, and a plain load uses the remembered profile", async () => {
-    const results: { profile: ExecutionProfile; error: string | null }[] = [];
+    const results: { profile: ExecutionProfile; error: string | null; chosen: boolean }[] = [];
     const p = new LlamaCppProvider({
       config: () => config,
       candidates: [EXE],
@@ -168,7 +169,7 @@ describe("LlamaCppProvider (ADR-0014)", () => {
       timeouts: { probeMs: 500, loadBaseMs: 400, loadPerGbMs: 0, stopMs: 300 },
       pollIntervalMs: 10,
       rememberedProfile: () => PROFILE,
-      onLoadResult: ({ profile, error }) => results.push({ profile, error }),
+      onLoadResult: ({ profile, error, chosen }) => results.push({ profile, error, chosen }),
     });
     await p.detect();
     await p.load("gguf/qwen/Dense-Q4_K_M.gguf");
@@ -176,11 +177,20 @@ describe("LlamaCppProvider (ADR-0014)", () => {
     expect(p.profileOf("gguf/qwen/Dense-Q4_K_M.gguf")).toEqual(PROFILE);
     await p.unload("gguf/qwen/Dense-Q4_K_M.gguf");
 
+    const answers = runner.onSpawn;
     runner.onSpawn = () => setTimeout(() => runner.exitLast(1, "ErrorOutOfDeviceMemory"), 20);
     await expect(p.load("gguf/qwen/Dense-Q4_K_M.gguf")).rejects.toThrow(/Sem memória/);
+    // A profile sent with the Ação was picked in the Assistente: the user's choice (ADR-0017).
+    runner.onSpawn = answers;
+    await p.load("gguf/qwen/Dense-Q4_K_M.gguf", undefined, { profile: PROFILE });
     expect(results).toEqual([
-      { profile: PROFILE, error: null },
-      { profile: PROFILE, error: "Sem memória para este perfil: tente um mais econômico." },
+      { profile: PROFILE, error: null, chosen: false },
+      {
+        profile: PROFILE,
+        error: "Sem memória para este perfil: tente um mais econômico.",
+        chosen: false,
+      },
+      { profile: PROFILE, error: null, chosen: true },
     ]);
   });
 

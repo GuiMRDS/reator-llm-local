@@ -65,9 +65,9 @@ export function RuntimeCard({
       {r.error && <div className="core-err">{r.error}</div>}
 
       <div className="core-foot">
-        {r.processPerModel && onConfigure && (
+        {onConfigure && (
           <button
-            className={`btn ${r.state === "not_installed" ? "primary" : ""}`}
+            className={`btn ${r.processPerModel && r.state === "not_installed" ? "primary" : ""}`}
             onClick={onConfigure}
             aria-label={`Configurar ${r.displayName}`}
           >

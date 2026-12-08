@@ -10,6 +10,7 @@ import {
   confirmText,
   contextChoices,
   estimateLine,
+  fitLine,
   initialChoice,
   machineLine,
   measuredLine,
@@ -17,7 +18,7 @@ import {
   modelLine,
   SPEED_LABEL,
 } from "../logic/assistant.ts";
-import { formatBytes } from "../logic/present.ts";
+import { fmtNum, formatBytes } from "../logic/present.ts";
 import { CopyField } from "./CopyField.tsx";
 import { Dialog } from "./Dialog.tsx";
 
@@ -50,7 +51,8 @@ export function MemoryAssistant({
   onTest,
   onClose,
 }: MemoryAssistantProps) {
-  const [contextSize, setContextSize] = useState(8192);
+  /** null: the model's own maximum (ADR-0017). */
+  const [contextSize, setContextSize] = useState<number | null>(null);
   const [kvCache, setKvCache] = useState<KvCacheType>("f16");
   const [view, setView] = useState<AssistantView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,15 +64,15 @@ export function MemoryAssistant({
 
   useEffect(() => {
     let live = true;
-    fetchView({ modelId, contextSize, kvCache }).then(
+    fetchView({ modelId, kvCache, ...(contextSize !== null && { contextSize }) }).then(
       (v) => {
         if (!live) return;
-        // The first time, open on what worked here before (its context and cache).
-        if (!adopted && v.lastWorking) {
+        // The first time, open on the user's own last choice (its context and cache).
+        if (!adopted && v.lastChosen) {
           setAdopted(true);
-          if (v.lastWorking.contextSize !== v.contextSize || v.lastWorking.kvCache !== v.kvCache) {
-            setContextSize(v.lastWorking.contextSize);
-            setKvCache(v.lastWorking.kvCache);
+          if (v.lastChosen.contextSize !== v.contextSize || v.lastChosen.kvCache !== v.kvCache) {
+            setContextSize(v.lastChosen.contextSize);
+            setKvCache(v.lastChosen.kvCache);
             return;
           }
         }
@@ -92,6 +94,8 @@ export function MemoryAssistant({
   const chosen = view?.profiles[choice] ?? null;
   const needsConfirm = chosen?.needsConfirm ?? false;
   const canLoad = chosen !== null && status === "idle" && !busy && (!needsConfirm || confirmed);
+  const fit = view ? fitLine(view) : null;
+  const largestFit = view?.largestFit ?? null;
 
   return (
     <Dialog title="Assistente de memória" label={modelId} onClose={onClose} className="wide">
@@ -107,8 +111,11 @@ export function MemoryAssistant({
         <div className="asst-opts">
           <label className="cfg-field">
             <span className="label">Contexto</span>
-            <select value={contextSize} onChange={(e) => setContextSize(Number(e.target.value))}>
-              {contextChoices(view?.model.contextLength ?? null).map((c) => (
+            <select
+              value={contextSize ?? view?.contextSize ?? ""}
+              onChange={(e) => setContextSize(Number(e.target.value))}
+            >
+              {contextChoices(view?.model.contextLength ?? null, largestFit).map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>
@@ -136,7 +143,16 @@ export function MemoryAssistant({
           </p>
         )}
         {!view && !error && <p className="asst-dim">Lendo o modelo e a memória livre…</p>}
-        {view?.verdict && (
+        {fit && largestFit !== null && (
+          <div className="asst-fit" role="status">
+            <p>{fit}</p>
+            <button type="button" className="btn sm" onClick={() => setContextSize(largestFit)}>
+              Usar {fmtNum(largestFit)} tokens
+            </button>
+          </div>
+        )}
+        {/* The largest context that fits already says what to do. */}
+        {view?.verdict && !fit && (
           <p className="asst-verdict" role="status">
             {view.verdict}
           </p>

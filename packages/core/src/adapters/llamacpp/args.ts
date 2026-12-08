@@ -8,15 +8,18 @@ export interface LaunchTarget {
   port: number;
 }
 
-/** Context used when no profile is given: the model's maximum would fill any machine. */
+/** Context used when the GGUF doesn't say its maximum. */
 export const DEFAULT_CONTEXT = 8192;
 
-/** The profile used without the Assistente de memória: everything on the GPU, 8k context. */
+/**
+ * The profile used without the Assistente de memória: everything on the GPU, the model's own
+ * maximum context (ADR-0017; the Reator never limits it unless the user picks a limit).
+ */
 export function defaultProfile(maxContext: number | null): ExecutionProfile {
   return {
     gpuLayers: "all",
     cpuMoeLayers: 0,
-    contextSize: Math.max(512, Math.min(DEFAULT_CONTEXT, maxContext ?? DEFAULT_CONTEXT)),
+    contextSize: Math.max(512, maxContext ?? DEFAULT_CONTEXT),
     kvCache: "f16",
   };
 }

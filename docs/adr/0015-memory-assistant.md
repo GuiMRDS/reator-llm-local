@@ -1,6 +1,6 @@
 # Assistente de memória: how it estimates, what it decides, its limits
 
-Status: **in effect**.
+Status: **in effect**; the default context and plain "Carregar" changed in ADR-0017 (the model's maximum, the user's own choice).
 
 ## Decided
 
@@ -20,7 +20,7 @@ For a llama.cpp model (ADR-0014), the **Assistente de memória** reads the model
   4. **Experts no disco** (MoE) — only when no profile keeps the experts in RAM: the same placement as Experts na RAM (or CPU only), with mmap on (llama.cpp's default) and never `--mlock`, so expert pages the RAM can't hold are read from the file as needed. Needs at least 1 GB of RAM beyond the fixed part. Always marked "Muito lento: pode levar segundos por palavra" and always confirmed.
 - **Speed.** Generating a token reads every weight it uses once: dense weights whole, experts at their active share (8 of 128 → 1/16). Time per token = 2.5 ms + bytes in VRAM / 250 GB/s + bytes in RAM / 40 GB/s + expert bytes left on disk / disk speed (NVMe 2, SSD 0.5, HD 0.1 GB/s). Classes: **alta** ≥ 15 tok/s, **média** 4–15, **baixa** < 4. Checked on the reference machine: Qwen3-0.6B estimated 282, measured 278 tok/s; Qwen3-8B estimated ~47, measured 47.4.
 - **Learning from measurements.** `profiles.json` (data folder) keeps, per model file (name + size + mtime) and per machine (GPU + VRAM + RAM), each profile's outcome (loaded / failed with its reason), the estimate shown and the latest Teste de modelo tokens/s. The Assistente shows "Medido aqui: …" or "Falhou aqui: …" beside the estimate, and multiplies later estimates on that machine by the median measured / estimated (clamped to ¼–4×), saying "ajustados pelos seus testes".
-- **Choices the user makes.** Context: 4k, 8k (default), 16k, 32k or the model's maximum (never above it). KV cache f16 or q8_0 (`-ctk q8_0 -ctv q8_0 -fa on`).
+- **Choices the user makes.** Context: 4k, 8k (default), 16k, 32k or the model's maximum (never above it; ADR-0017 made the maximum the default). KV cache f16 or q8_0 (`-ctk q8_0 -ctv q8_0 -fa on`).
 - **Confirmation.** A profile using more than half of the free RAM, and every disk profile, needs a checkbox stating the RAM it will take before "Carregar com este perfil" is enabled.
 - **Plain "Carregar".** Uses the newest profile that loaded this model on this machine; with none, it opens the Assistente instead of guessing. A load reaching the Daemon without a profile uses that remembered profile too, else ADR-0014's default (everything on the GPU).
 - **Where.** The estimate and the log are pure core code (`packages/core/src/assistant/`); the Daemon serves `GET /api/llamacpp/assistant?modelId&contextSize&kvCache`; the web shows it in a modal dialog (radio group of profiles, copyable command, confirmation, "Testar agora"). Agents don't get the Assistente: they may not load llama.cpp models (ADR-0014).

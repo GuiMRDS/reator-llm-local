@@ -18,6 +18,11 @@ const Entry = z.object({
   /** What the Assistente estimated, to correct later estimates by what was measured. */
   estimatedTps: z.number().nullable(),
   tokensPerSecond: z.number().nullable(),
+  /**
+   * Picked by the user in the Assistente (ADR-0017). Entries before it lack the flag: their
+   * 8k context came from the old default, not from the user, so they don't count as a choice.
+   */
+  chosen: z.boolean().default(false),
   at: z.string(),
 });
 type Entry = z.infer<typeof Entry>;
@@ -54,12 +59,16 @@ export interface ProfileLog {
     machine: string,
     profile: ExecutionProfile,
     outcome: { ok: true; estimatedTps: number | null } | { ok: false; error: string },
+    /** The user picked this profile in the Assistente. */
+    chosen?: boolean,
   ): Promise<void>;
   /** A Teste de modelo measured this profile. */
   recordSpeed(file: string, machine: string, profile: ExecutionProfile, tps: number): Promise<void>;
   measured(file: string, machine: string, profile: ExecutionProfile): MeasuredProfile | null;
   /** The newest profile that loaded this model on this machine. */
   lastWorking(file: string, machine: string): ExecutionProfile | null;
+  /** The newest profile the user picked in the Assistente that loaded (ADR-0017). */
+  lastChosen(file: string, machine: string): ExecutionProfile | null;
   /**
    * Measured / estimated tokens/s on this machine (median of its tests), so the speed model
    * learns the machine; null without measurements.
@@ -87,7 +96,7 @@ export function createProfileLog(store: {
       const parsed = z.array(Entry).safeParse(await store.load().catch(() => []));
       entries = parsed.success ? parsed.data : [];
     },
-    recordLoad(file, machine, profile, outcome) {
+    recordLoad(file, machine, profile, outcome, chosen = false) {
       const old = find(file, machine, profile);
       upsert({
         file,
@@ -97,6 +106,7 @@ export function createProfileLog(store: {
         error: outcome.ok ? null : outcome.error,
         estimatedTps: outcome.ok ? outcome.estimatedTps : (old?.estimatedTps ?? null),
         tokensPerSecond: outcome.ok ? (old?.tokensPerSecond ?? null) : null,
+        chosen: chosen || (old?.chosen ?? false),
         at: new Date().toISOString(),
       });
       return persist();
@@ -111,6 +121,7 @@ export function createProfileLog(store: {
         error: null,
         estimatedTps: old?.estimatedTps ?? null,
         tokensPerSecond: tps,
+        chosen: old?.chosen ?? false,
         at: new Date().toISOString(),
       });
       return persist();
@@ -125,6 +136,13 @@ export function createProfileLog(store: {
       return (
         entries.find((e) => e.file === file && e.machine === machine && e.outcome === "ok")
           ?.profile ?? null
+      );
+    },
+    lastChosen(file, machine) {
+      return (
+        entries.find(
+          (e) => e.file === file && e.machine === machine && e.outcome === "ok" && e.chosen,
+        )?.profile ?? null
       );
     },
     speedFactor(machine) {

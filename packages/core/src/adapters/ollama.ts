@@ -35,7 +35,18 @@ export interface OllamaProviderOptions {
   pollIntervalMs?: number;
   /** Teste de modelo: time limit and clock (tests shorten them). */
   testClock?: TestClock;
+  /**
+   * The user's context limit (ADR-0017), read when the Reator starts Ollama: null = each model
+   * its own maximum. Ollama started by someone else keeps its own setting.
+   */
+  contextLimit?: () => number | null;
 }
+
+/**
+ * OLLAMA_CONTEXT_LENGTH for "no limit": Ollama gives each model the smaller of this and the
+ * model's own maximum (checked with `ollama ps` on 0.32: nomic-embed-text got its 2048).
+ */
+export const OLLAMA_NO_LIMIT = 1_048_576;
 
 /** Image names killed when Ollama was started outside the Daemon (ADR-0003). */
 export const OLLAMA_TRAY_IMAGE = "ollama app.exe";
@@ -51,7 +62,13 @@ interface TagsResponse {
 }
 
 interface PsResponse {
-  models: { name: string; size: number; size_vram?: number; expires_at?: string }[];
+  models: {
+    name: string;
+    size: number;
+    size_vram?: number;
+    expires_at?: string;
+    context_length?: number;
+  }[];
 }
 
 interface Manifest {
@@ -158,6 +175,7 @@ export class OllamaProvider implements RuntimeProvider {
           vramBytes: vram,
           ramBytes: vram === null ? null : Math.max(0, m.size - vram),
           expiresAt: expires,
+          contextLength: m.context_length ?? null,
         };
       });
     } catch {
@@ -314,11 +332,21 @@ export class OllamaProvider implements RuntimeProvider {
     }
   }
 
+  /**
+   * OLLAMA_CONTEXT_LENGTH for the `ollama serve` the Reator starts: the user's limit, else no
+   * limit, unless the user set the variable themselves and left the limit at "máximo".
+   */
+  private contextEnv(): Record<string, string> {
+    const limit = this.opts.contextLimit?.() ?? null;
+    if (limit === null && process.env.OLLAMA_CONTEXT_LENGTH) return {};
+    return { OLLAMA_CONTEXT_LENGTH: String(limit ?? OLLAMA_NO_LIMIT) };
+  }
+
   async start(signal?: AbortSignal): Promise<void> {
     const exe = this.exePath ?? (await this.detect()).path;
     if (!exe) throw new Error("ollama.exe não encontrado.");
     this.crash = null;
-    const child = await this.opts.runner.spawn(exe, ["serve"]);
+    const child = await this.opts.runner.spawn(exe, ["serve"], { env: this.contextEnv() });
     const own = { pid: child.pid, killedByUs: false };
     this.own = own;
 

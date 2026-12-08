@@ -5,6 +5,8 @@ export interface RecordingCommandRunner extends CommandRunner {
   calls: string[];
   /** Result returned by the next `run` calls, matched by "file args" prefix. */
   onRun(prefix: string, result: Partial<RunResult> | (() => Partial<RunResult>)): void;
+  /** The environment each spawn added (one entry per spawn, `{}` when none). */
+  spawnEnvs: Record<string, string>[];
   /** Hook invoked on every spawn / kill, to let tests flip the fake Runtime's state. */
   onSpawn?: (file: string, args: string[]) => void;
   onKill?: (target: string) => void;
@@ -21,6 +23,7 @@ export function createRecordingCommandRunner(): RecordingCommandRunner {
 
   const runner: RecordingCommandRunner = {
     calls: [],
+    spawnEnvs: [],
     onRun(prefix, result) {
       responders.unshift([prefix, result]);
     },
@@ -31,8 +34,9 @@ export function createRecordingCommandRunner(): RecordingCommandRunner {
       const r = match ? (typeof match[1] === "function" ? match[1]() : match[1]) : {};
       return { exitCode: 0, stdout: "", stderr: "", ...r };
     },
-    async spawn(file, args, _opts): Promise<SpawnedProcess> {
+    async spawn(file, args, opts): Promise<SpawnedProcess> {
       runner.calls.push(`spawn ${[file, ...args].join(" ")}`);
+      runner.spawnEnvs.push({ ...opts?.env });
       runner.onSpawn?.(file, args);
       const exited = new Promise<{ code: number | null; stderrTail: string }>((resolve) => {
         lastExit = resolve;

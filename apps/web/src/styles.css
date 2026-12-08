@@ -3399,6 +3399,22 @@ p.intg-ro[data-level="control"] svg {
   color: var(--text);
   font-size: 13px;
 }
+.asst-fit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(252, 211, 77, 0.35);
+  border-radius: var(--r-sm);
+  background: rgba(252, 211, 77, 0.06);
+  color: var(--text);
+  font-size: 13px;
+}
+.asst-fit p {
+  flex: 1 1 280px;
+  margin: 0;
+}
 .asst-profiles {
   display: flex;
   flex-direction: column;

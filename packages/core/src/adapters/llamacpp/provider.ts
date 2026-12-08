@@ -67,8 +67,13 @@ export interface LlamaCppProviderOptions {
     model: LibraryModel;
     profile: ExecutionProfile;
     error: string | null;
+    /** The profile came with the Ação (picked in the Assistente), not from the default. */
+    chosen: boolean;
   }) => void;
-  /** The profile a plain load uses: the last one that worked here, else the default. */
+  /**
+   * The profile a plain load uses: the last one the user picked that worked here, else the
+   * default (the model's maximum context, ADR-0017).
+   */
   rememberedProfile?: (model: LibraryModel) => ExecutionProfile | null;
 }
 
@@ -297,6 +302,7 @@ export class LlamaCppProvider implements RuntimeProvider {
           vramBytes: null,
           ramBytes: null,
           expiresAt: null,
+          contextLength: r.profile.contextSize,
         });
         continue;
       }
@@ -442,7 +448,13 @@ export class LlamaCppProvider implements RuntimeProvider {
 
     const report = (error: string | null) => {
       try {
-        this.opts.onLoadResult?.({ modelId, model, profile, error });
+        this.opts.onLoadResult?.({
+          modelId,
+          model,
+          profile,
+          error,
+          chosen: options?.profile !== undefined,
+        });
       } catch {
         // the log is a convenience; a load never fails because of it
       }

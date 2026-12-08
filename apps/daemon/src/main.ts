@@ -165,8 +165,8 @@ const llamacpp = new LlamaCppProvider({
   candidates: llamaServerExes,
   runner,
   stateFile: path.join(dataDir, "llamacpp.json"),
-  rememberedProfile: (model) => profileLog.lastWorking(keyOf(model), machineKeyNow()),
-  onLoadResult: ({ modelId, model, profile, error }) => {
+  rememberedProfile: (model) => profileLog.lastChosen(keyOf(model), machineKeyNow()),
+  onLoadResult: ({ modelId, model, profile, error, chosen }) => {
     void profileLog.recordLoad(
       keyOf(model),
       machineKeyNow(),
@@ -174,6 +174,7 @@ const llamacpp = new LlamaCppProvider({
       error === null
         ? { ok: true, estimatedTps: shownEstimates.get(estimateKey(modelId, profile)) ?? null }
         : { ok: false, error },
+      chosen,
     );
   },
 });
@@ -203,11 +204,13 @@ const providers: RuntimeProvider[] = [
     exeCandidates: ollamaExes,
     modelsDir: process.env.OLLAMA_MODELS ?? path.join(home, ".ollama", "models"),
     runner,
+    contextLimit: () => settings.context.ollama,
   }),
   new LmStudioProvider({
     lmsCandidates: lmsExes,
     modelsDir: path.join(home, ".lmstudio", "models"),
     runner,
+    contextLimit: () => settings.context.lmstudio,
   }),
   llamacpp,
 ];

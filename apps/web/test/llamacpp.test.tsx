@@ -40,6 +40,7 @@ const settings = (dirs: string[] = ["D:\\Modelos\\gguf"]): SettingsView => ({
   mcp: { level: "off", url: "http://127.0.0.1:4317/mcp", sessions: [] },
   gateway: { enabled: false, allowLoad: false, url: "http://127.0.0.1:4317/gateway" },
   llamacpp: { serverPath: null, modelDirs: dirs },
+  context: { ollama: null, lmstudio: null },
 });
 
 function renderDashboard(over: Partial<DashboardViewProps> = {}) {

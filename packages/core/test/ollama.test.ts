@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OllamaProvider, manifestPathToModelId } from "../src/adapters/ollama.ts";
 import { createRecordingCommandRunner, type RecordingCommandRunner } from "../src/testing/index.ts";
 import { fixture, fixtureDir, startFakeHttp } from "./helpers/fake-http.ts";
@@ -98,6 +98,7 @@ describe("OllamaProvider", () => {
       vramBytes: 5578204118,
       ramBytes: 0,
       expiresAt: null,
+      contextLength: 4096,
     });
   });
 
@@ -117,6 +118,33 @@ describe("OllamaProvider", () => {
     await provider.start();
     expect(runner.calls).toEqual([`spawn ${EXE} serve`]);
     expect((await provider.status()).externallyStarted).toBe(false);
+    // No limit by default: each model gets its own maximum (ADR-0017).
+    expect(runner.spawnEnvs).toEqual([{ OLLAMA_CONTEXT_LENGTH: "1048576" }]);
+  });
+
+  it("start passes the user's context limit, and keeps the user's own variable for 'máximo'", async () => {
+    let limit: number | null = 8192;
+    const p = new OllamaProvider({
+      baseUrl: http.baseUrl,
+      exeCandidates: [EXE],
+      modelsDir: fixtureDir("ollama", "models"),
+      runner,
+      contextLimit: () => limit,
+    });
+    await p.detect();
+    await p.start();
+    expect(runner.spawnEnvs.at(-1)).toEqual({ OLLAMA_CONTEXT_LENGTH: "8192" });
+    limit = null;
+    vi.stubEnv("OLLAMA_CONTEXT_LENGTH", "65536");
+    try {
+      await p.start();
+      expect(runner.spawnEnvs.at(-1)).toEqual({});
+      limit = 4096;
+      await p.start();
+      expect(runner.spawnEnvs.at(-1)).toEqual({ OLLAMA_CONTEXT_LENGTH: "4096" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("start fails with stderr when the process exits early, and reports the crash", async () => {

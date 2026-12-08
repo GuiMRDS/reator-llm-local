@@ -203,7 +203,8 @@ describe("Assistente de memória route", () => {
     });
     const defaults = await get("/api/llamacpp/assistant?modelId=a");
     expect(defaults.statusCode).toBe(404);
-    expect(seen[1]).toEqual({ modelId: "a", contextSize: 8192, kvCache: "f16" });
+    // No context: the model's own maximum (ADR-0017).
+    expect(seen[1]).toEqual({ modelId: "a", kvCache: "f16" });
   });
 
   it("refuses a bad query, and is 404 when not offered", async () => {

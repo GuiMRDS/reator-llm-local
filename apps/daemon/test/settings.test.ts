@@ -15,6 +15,7 @@ const json = { ...HOST, "content-type": "application/json" };
 
 const GW_OFF = { enabled: false, allowLoad: false };
 const LC = { serverPath: null, modelDirs: [] };
+const CTX = { ollama: null, lmstudio: null };
 const EVIL = "C:/x/evil.exe";
 const DIR = "D:/Modelos";
 
@@ -43,6 +44,7 @@ describe("settings API (ADR-0011)", () => {
       mcp: { level: "off", url: "http://127.0.0.1:4317/mcp", sessions: [] },
       gateway: { enabled: false, allowLoad: false, url: "http://127.0.0.1:4317/gateway" },
       llamacpp: LC,
+      context: CTX,
     });
   });
 
@@ -59,6 +61,7 @@ describe("settings API (ADR-0011)", () => {
       mcp: { level: "control" },
       gateway: GW_OFF,
       llamacpp: LC,
+      context: CTX,
     });
   });
 
@@ -77,7 +80,12 @@ describe("settings API (ADR-0011)", () => {
       payload: JSON.stringify({ mcp: { level: "read" } }),
     });
     expect(plain.statusCode).toBe(415);
-    expect(await store.load()).toEqual({ mcp: { level: "off" }, gateway: GW_OFF, llamacpp: LC });
+    expect(await store.load()).toEqual({
+      mcp: { level: "off" },
+      gateway: GW_OFF,
+      llamacpp: LC,
+      context: CTX,
+    });
   });
 
   it("a patch changes only what it names (the Gateway, ADR-0013)", async () => {
@@ -101,7 +109,34 @@ describe("settings API (ADR-0011)", () => {
       mcp: { level: "read" },
       gateway: { enabled: true, allowLoad: false },
       llamacpp: LC,
+      context: CTX,
     });
+  });
+
+  it("keeps a context limit per Runtime, none by default (ADR-0017)", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/settings",
+      headers: json,
+      payload: { context: { ollama: 8192 } },
+    });
+    expect(res.json().context).toEqual({ ollama: 8192, lmstudio: null });
+    const back = await app.inject({
+      method: "POST",
+      url: "/api/settings",
+      headers: json,
+      payload: { context: { ollama: null } },
+    });
+    expect(back.json().context).toEqual(CTX);
+    for (const bad of [1000, 2_000_000, 8192.5, "8k"]) {
+      const r = await app.inject({
+        method: "POST",
+        url: "/api/settings",
+        headers: json,
+        payload: { context: { lmstudio: bad } },
+      });
+      expect(r.statusCode).toBe(400);
+    }
   });
 
   it("saves llama.cpp settings only once they pass the check (ADR-0014)", async () => {
