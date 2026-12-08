@@ -2,6 +2,8 @@
 
 Local panel (web + Electron desktop) to watch and control the AI **Runtimes** on this machine (Ollama, LM Studio). Windows 11 only for now; Linux/macOS and network access come at the end, with the installer (ADR-0007, ADR-0008).
 
+**One name, never renamed again:** the product is "Reator LLM Local"; everything machine-facing is `reator-llm-local` (repository `GuiMRDS/reator-llm-local`, npm scope `@reator-llm-local/*`, `APP_ID`, data folder `%LOCALAPPDATA%\reator-llm-local`, Windows app id `local.reator-llm-local`). Changing any of them needs a data migration and breaks the Desktop ↔ Daemon handshake.
+
 Read before changing things:
 
 - `docs/ARCHITECTURE.md` — modules, interfaces, Daemon API, testing layers.
