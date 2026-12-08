@@ -16,7 +16,7 @@ import {
   storageView,
   type SupervisorEvent,
 } from "../src/index.ts";
-import { FakeProvider, fakeModel } from "../src/testing/index.ts";
+import { FAKE_ROOT, FakeProvider, fakeModel } from "../src/testing/index.ts";
 
 const sys = () => ({ totalRamBytes: 1, freeRamBytes: 1 });
 
@@ -261,7 +261,7 @@ describe("Armazenamento (ADR-0016)", () => {
     ]);
     expect(view.drives).toEqual([
       {
-        root: "C:\\",
+        root: FAKE_ROOT,
         totalBytes: 250e9,
         freeBytes: 13e9,
         modelsBytes: 18e9 + 5e9 + 3e8,
@@ -329,19 +329,23 @@ describe("the way back (ADR-0016)", () => {
   });
 
   it("builds hf download for one file or every part, into the model's folder", () => {
+    // Folders of this machine's kind (D:\Modelos\gguf on Windows, /Modelos/gguf elsewhere).
+    const gguf = path.join(FAKE_ROOT, "Modelos", "gguf");
+    const spaced = path.join(FAKE_ROOT, "My Models");
+    const m = path.join(FAKE_ROOT, "m");
     expect(
-      hfDownloadCommand("unsloth/Qwen3-8B-GGUF", ["D:\\Modelos\\gguf\\Qwen3-8B-Q4_K_M.gguf"]),
-    ).toBe("hf download unsloth/Qwen3-8B-GGUF Qwen3-8B-Q4_K_M.gguf --local-dir D:\\Modelos\\gguf");
+      hfDownloadCommand("unsloth/Qwen3-8B-GGUF", [path.join(gguf, "Qwen3-8B-Q4_K_M.gguf")]),
+    ).toBe(`hf download unsloth/Qwen3-8B-GGUF Qwen3-8B-Q4_K_M.gguf --local-dir ${gguf}`);
     expect(
       hfDownloadCommand("o/r", [
-        "D:\\My Models\\Big-00001-of-00002.gguf",
-        "D:\\My Models\\Big-00002-of-00002.gguf",
+        path.join(spaced, "Big-00001-of-00002.gguf"),
+        path.join(spaced, "Big-00002-of-00002.gguf"),
       ]),
-    ).toBe('hf download o/r --include "Big-*-of-00002.gguf" --local-dir "D:\\My Models"');
+    ).toBe(`hf download o/r --include "Big-*-of-00002.gguf" --local-dir "${spaced}"`);
     expect(hfDownloadCommand(null, ["a.gguf"])).toBeNull();
     expect(hfDownloadCommand("not a repo", ["a.gguf"])).toBeNull();
-    expect(ggufReinstall(["D:\\m\\a.gguf"], null, "x/y")).toEqual({
-      command: "hf download x/y a.gguf --local-dir D:\\m",
+    expect(ggufReinstall([path.join(m, "a.gguf")], null, "x/y")).toEqual({
+      command: `hf download x/y a.gguf --local-dir ${m}`,
       repo: "x/y",
       guessed: false,
     });

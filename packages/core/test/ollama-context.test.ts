@@ -99,4 +99,41 @@ describe("OllamaProvider.contextEstimate", () => {
     );
     expect(await provider.contextEstimate("../escape:latest")).toBeNull();
   });
+
+  it("a restarted Daemon still knows it started Ollama, and stops only that process", async () => {
+    const stateFile = path.join(dir, "ollama.json");
+    const make = (alive: (pid: number) => boolean) =>
+      new OllamaProvider({
+        baseUrl: http.baseUrl,
+        exeCandidates: [EXE],
+        modelsDir: dir,
+        runner,
+        contextLimit: () => limit,
+        stateFile,
+        isAlive: alive,
+        timeouts: { stopMs: 300 },
+        pollIntervalMs: 10,
+      });
+    limit = 8192;
+    const first = make(() => true);
+    await first.detect();
+    await first.start();
+    const pid = 1000; // the recording runner's first pid
+
+    // The Daemon restarts: a new provider, the same Ollama still answering.
+    const again = make((p) => p === pid);
+    await again.detect();
+    expect((await again.status()).externallyStarted).toBe(false);
+    expect(await again.contextEstimate("big")).toMatchObject({ contextLength: 8192 });
+    runner.onKill = () => (http.state.up = false);
+    await again.stop();
+    expect(runner.calls.at(-1)).toBe(`killPid ${pid} ollama.exe`);
+    expect(runner.calls.some((c) => c.startsWith("killImage"))).toBe(false);
+
+    // Its process is gone (or the pid belongs to someone else now): not ours any more.
+    http.state.up = true;
+    const later = make(() => false);
+    await later.detect();
+    expect((await later.status()).externallyStarted).toBe(true);
+  });
 });

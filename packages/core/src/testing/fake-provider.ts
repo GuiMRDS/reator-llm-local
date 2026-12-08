@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { ModelTestEvent, ModelTestResult } from "@reator-llm-local/shared";
 import { ActionCancelledError } from "../errors.ts";
 import type { ChatTestOptions, EmbedTestOptions } from "../model-test.ts";
@@ -11,6 +12,9 @@ import type {
   PullProgress,
   RuntimeProvider,
 } from "../provider.ts";
+
+/** The root of this machine's paths ("C:\" on Windows, "/" elsewhere): fake folders live there. */
+export const FAKE_ROOT = path.parse(process.cwd()).root;
 
 export interface FakeProviderOptions {
   id?: string;
@@ -135,7 +139,10 @@ export class FakeProvider implements RuntimeProvider {
   }
 
   async detect(): Promise<Detection> {
-    return { installed: this.installed, path: this.installed ? `C:\\fake\\${this.id}.exe` : null };
+    return {
+      installed: this.installed,
+      path: this.installed ? path.join(FAKE_ROOT, "fake", `${this.id}.exe`) : null,
+    };
   }
 
   async status(): Promise<ProviderStatus> {
@@ -192,14 +199,14 @@ export class FakeProvider implements RuntimeProvider {
   }
 
   modelDirs(): string[] {
-    return [`C:\\fake\\${this.id}`];
+    return [path.join(FAKE_ROOT, "fake", this.id)];
   }
 
   async modelDisk(modelId: string, repo?: string): Promise<ModelDisk | null> {
     const m = this.models.find((x) => x.id === modelId);
     if (!m) return null;
     return {
-      dir: `C:\\fake\\${this.id}`,
+      dir: path.join(FAKE_ROOT, "fake", this.id),
       freedBytes: m.sizeBytes,
       reinstall: { command: `fake get ${repo ?? modelId}`, repo: repo ?? null, guessed: false },
     };

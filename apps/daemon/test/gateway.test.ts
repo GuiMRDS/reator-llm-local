@@ -123,7 +123,7 @@ describe("Gateway (ADR-0013)", () => {
     });
   /** The record of the request just finished (finish runs after the last byte is sent). */
   const lastRecord = async (): Promise<UsageRecord> => {
-    await vi.waitFor(() => expect(usage.records().length).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(usage.records().length).toBeGreaterThan(0), { timeout: 5000 });
     return usage.records()[0]!;
   };
 
@@ -359,7 +359,9 @@ describe("Gateway (ADR-0013)", () => {
     await reader.read();
     expect(usage.view().live).toHaveLength(1);
     await reader.cancel();
-    await vi.waitFor(() => expect(up.closed).toHaveBeenCalled());
+    // Two socket hops (agent → Daemon → Runtime), each an event-loop turn: under a busy test run
+    // on Windows this once took over vi.waitFor's 1 s default ("expected vi.fn() to be called").
+    await vi.waitFor(() => expect(up.closed).toHaveBeenCalled(), { timeout: 5000 });
     expect(await lastRecord()).toMatchObject({ outcome: "cancelled" });
     expect(usage.view().live).toEqual([]);
   });
