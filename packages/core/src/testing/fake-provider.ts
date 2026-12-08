@@ -22,9 +22,14 @@ export interface FakeProviderOptions {
   processPerModel?: boolean;
   /** Like Ollama: deleting and downloading need the Runtime on. */
   diskNeedsRunning?: boolean;
+  /**
+   * Like llama.cpp (ADR-0016): deleted models wait in a fake Recycle Bin and "recover" brings
+   * them back from it, or downloads them from a repository (holdable as "recover").
+   */
+  recovers?: boolean;
 }
 
-type FakeHoldable = "start" | "stop" | "load" | "unload" | "test" | "pull";
+type FakeHoldable = "start" | "stop" | "load" | "unload" | "test" | "pull" | "recover";
 
 export const fakeModel = (id: string, overrides: Partial<ModelInfo> = {}): ModelInfo => ({
   id,
@@ -55,7 +60,9 @@ export class FakeProvider implements RuntimeProvider {
   loaded = new Map<string, LoadedInstanceInfo>();
   crash: ProviderStatus["crash"] = null;
   calls: string[] = [];
-  failNext: Partial<Record<"start" | "stop" | "load" | "unload" | "delete" | "pull", string>> = {};
+  failNext: Partial<
+    Record<"start" | "stop" | "load" | "unload" | "delete" | "pull" | "recover", string>
+  > = {};
   readonly diskNeedsRunning: boolean;
   /** Models deleted, in order. */
   deleted: string[] = [];
@@ -78,6 +85,7 @@ export class FakeProvider implements RuntimeProvider {
     this.displayName = opts.displayName ?? "Fake";
     this.processPerModel = opts.processPerModel ?? false;
     this.diskNeedsRunning = opts.diskNeedsRunning ?? false;
+    if (opts.recovers) this.enableRecovery();
     this.installed = opts.installed ?? true;
     this.running = opts.running ?? false;
     this.models = opts.models ?? [fakeModel("chat-1"), fakeModel("embed-1", { kind: "embedding" })];
@@ -204,8 +212,40 @@ export class FakeProvider implements RuntimeProvider {
       delete this.failNext.delete;
       throw new Error(fail);
     }
+    const gone = this.models.find((m) => m.id === modelId);
     this.models = this.models.filter((m) => m.id !== modelId);
     this.deleted.push(modelId);
+    if (gone && this.recoverModel) this.recycleBin.set(modelId, gone);
+  }
+
+  /** The fake Recycle Bin of a `recovers` Provider. */
+  recycleBin = new Map<string, ModelInfo>();
+
+  recoveryOf?: (modelId: string, repo?: string) => Promise<"recycle" | "download" | null>;
+  recoverModel?: (
+    modelId: string,
+    o: { repo?: string; signal: AbortSignal; onProgress: (p: PullProgress) => void },
+  ) => Promise<"recycle" | "download">;
+
+  private enableRecovery() {
+    this.recoveryOf = async (modelId, repo) =>
+      this.recycleBin.has(modelId) ? "recycle" : repo ? "download" : null;
+    this.recoverModel = async (modelId, o) => {
+      const inBin = this.recycleBin.get(modelId);
+      if (inBin) {
+        await this.act("recover", `restore:${modelId}`, o.signal);
+        this.recycleBin.delete(modelId);
+        this.models.push(inBin);
+        return "recycle";
+      }
+      if (!o.repo) throw new Error("Os arquivos não estão na Lixeira.");
+      const [first, ...rest] = this.pullSteps;
+      if (first) o.onProgress(first);
+      await this.act("recover", `download:${o.repo}:${modelId}`, o.signal);
+      for (const step of rest) o.onProgress(step);
+      this.models.push(fakeModel(modelId));
+      return "download";
+    };
   }
 
   /** Reports `pullSteps`; `hold("pull")` waits after the first step until released or cancelled. */

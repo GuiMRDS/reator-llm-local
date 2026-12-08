@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import type { ActivityEvent, Snapshot, UsageView } from "@reator-llm-local/shared";
+import type {
+  Action,
+  ActivityEvent,
+  RemovedModel,
+  Snapshot,
+  UsageView,
+} from "@reator-llm-local/shared";
 import {
   activityColor,
   eventDetails,
@@ -8,7 +14,9 @@ import {
   modelUsage,
 } from "../logic/history.ts";
 import { formatBytes } from "../logic/present.ts";
+import { removedEntry } from "../logic/storage.ts";
 import { Icon } from "./Icon.tsx";
+import { RecoverButton } from "./RecoverButton.tsx";
 import { TokenUsage } from "./TokenUsage.tsx";
 
 export interface HistoryViewProps {
@@ -19,6 +27,9 @@ export interface HistoryViewProps {
   tokenUsage?: UsageView | null;
   /** Forgets the token counts (usage.json); never models nor the events. */
   onClearUsage?: () => void;
+  /** Removidos (ADR-0016): a deleted model's event offers "Recuperar" while it is there. */
+  removed?: RemovedModel[];
+  onAction?: (action: Action) => void;
 }
 
 type Mode = "events" | "tokens";
@@ -56,6 +67,8 @@ export function HistoryView({
   onClear,
   tokenUsage = null,
   onClearUsage = () => {},
+  removed,
+  onAction,
 }: HistoryViewProps) {
   const [mode, setMode] = useState<Mode>("events");
   const [filter, setFilter] = useState<Filter>("all");
@@ -77,6 +90,15 @@ export function HistoryView({
   const runtimes = snapshot?.runtimes ?? [];
   const usage = modelUsage(events, runtimes, now);
   const visible = events.filter((e) => matchesFilter(e, filter));
+  // "Recuperar" sits on the newest deletion of each model only.
+  const recoverOn = new Map<number, boolean>();
+  const seenDeleted = new Set<string>();
+  for (const e of events) {
+    if (e.kind !== "deleted") continue;
+    const key = `${e.runtimeId}/${e.modelId}`;
+    recoverOn.set(e.id, !seenDeleted.has(key));
+    seenDeleted.add(key);
+  }
   const days = groupByDay(visible, now);
   const nameOf = (id: string) => runtimes.find((r) => r.id === id)?.displayName ?? id;
   const plural = (n: number) => `${n} evento${n === 1 ? "" : "s"}`;
@@ -238,6 +260,10 @@ export function HistoryView({
                     <ol>
                       {d.events.map((e) => {
                         const details = eventDetails(e);
+                        const back =
+                          e.kind === "deleted" && recoverOn.get(e.id)
+                            ? removedEntry(removed, e.runtimeId, e.modelId)
+                            : null;
                         return (
                           <li key={e.id}>
                             <time dateTime={e.at}>{time(e.at)}</time>
@@ -258,6 +284,15 @@ export function HistoryView({
                                   {details.map((x) => (
                                     <span key={x}>{x}</span>
                                   ))}
+                                </div>
+                              )}
+                              {back && onAction && (
+                                <div className="hist-recover">
+                                  <RecoverButton
+                                    entry={back}
+                                    snapshot={snapshot}
+                                    onAction={onAction}
+                                  />
                                 </div>
                               )}
                             </div>

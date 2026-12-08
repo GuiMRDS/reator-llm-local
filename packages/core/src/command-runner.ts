@@ -2,6 +2,7 @@ import { spawn as nodeSpawn, execFile } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { listRecycled, restoreRecycled, type RecycledFile } from "./recycle-bin.ts";
 
 export interface RunResult {
   exitCode: number | null;
@@ -50,6 +51,13 @@ export interface CommandRunner {
    * files; throws when one can't be moved, or where there is no Recycle Bin yet.
    */
   recycle(files: string[]): Promise<void>;
+  /**
+   * The `.gguf` files in the Recycle Bin that came from inside `dirs`, newest deletion first
+   * (ADR-0016, recovering a model). Empty where there is no Recycle Bin.
+   */
+  recycled(dirs: string[]): Promise<RecycledFile[]>;
+  /** Puts recycled files back where they were; never over an existing file. */
+  unrecycle(files: RecycledFile[]): Promise<void>;
 }
 
 export class CommandNotAllowedError extends Error {
@@ -314,6 +322,19 @@ export function createNodeCommandRunner(
         parsed = { error: out || "a Lixeira não respondeu" };
       }
       if (!parsed.ok) throw new Error(`Não foi possível mover para a Lixeira: ${parsed.error}`);
+    },
+
+    async recycled(dirs) {
+      if (process.platform !== "win32" || dirs.length === 0) return [];
+      return listRecycled(dirs);
+    },
+
+    async unrecycle(files) {
+      if (files.length === 0) return;
+      if (process.platform !== "win32") {
+        throw new Error("A Lixeira só é usada no Windows por enquanto.");
+      }
+      await restoreRecycled(files);
     },
 
     killPid(pid, imageName) {

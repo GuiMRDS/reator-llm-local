@@ -144,16 +144,28 @@ export interface AgentActionRecord {
 
 /** A model deleted from the disk or downloaded again by the user (ADR-0016). */
 export interface DiskRecord {
-  kind: "deleted" | "pulled";
+  kind: "deleted" | "pulled" | "recovered";
+  /** "recovered": from the Recycle Bin, or downloaded (from Hugging Face or by the Runtime). */
+  how?: "recycle" | "download" | "pull";
   runtimeId: string;
   modelId: string;
   model?: Pick<Model, "family" | "parameterSize" | "quantization" | "kind"> | null;
   sizeBytes: number | null;
 }
 
-/** "qwen3:8b apagado do disco · 5,2 GB" / "qwen3:8b baixado de novo · 5,2 GB". */
+/**
+ * "qwen3:8b apagado do disco · 5,2 GB", "qwen3:8b baixado de novo · 5,2 GB",
+ * "x.gguf recuperado da Lixeira · 18,6 GB", "x.gguf baixado de novo do Hugging Face · 4,7 GB".
+ */
 export function diskChange(r: DiskRecord): Omit<ActivityEvent, "id" | "at"> {
-  const what = r.kind === "deleted" ? "apagado do disco" : "baixado de novo";
+  const what =
+    r.kind === "deleted"
+      ? "apagado do disco"
+      : r.kind === "recovered" && r.how === "recycle"
+        ? "recuperado da Lixeira"
+        : r.kind === "recovered" && r.how === "download"
+          ? "baixado de novo do Hugging Face"
+          : "baixado de novo";
   return {
     kind: r.kind,
     runtimeId: r.runtimeId,
