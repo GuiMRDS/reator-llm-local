@@ -1,6 +1,6 @@
 # Deleting and downloading models again; Armazenamento and Removidos
 
-Status: **in effect**.
+Status: **in effect**; amended on 2026-12-08 by "Recovering a removed model" below (the Reator now downloads GGUFs too).
 
 ## Decided
 
@@ -39,3 +39,19 @@ The user can **delete a model from the disk** and, for Ollama, **download it aga
 - AGENTS.md: "Cancelling and unloading only touch processes and memory, never model files" gains "`delete` is the only Ação that touches model files, after the user confirms; never through agents".
 - New `Action` kinds `delete` (with an optional `repo` for the llama.cpp command) and `pull`; `PendingAction` gains `progress`; new Histórico kinds `deleted` and `pulled`; `GET /api/storage`, `POST /api/removed/forget`.
 - `CommandRunner` gains `recycle(files)`; the fake runner records it.
+
+## Amendment: recovering a removed model (2026-12-08)
+
+The user asked to get deleted models back from the Histórico, not only to copy a command. Decided:
+
+- **A third Ação, `recover`** (`{ runtimeId, modelId, repo? }`), the only way back. It takes the Runtime's lock, shows its progress like `pull`, can be cancelled, and is refused for a model that is already on the disk. Like `delete`, only the user asks for it: MCP's control tools can't name it (their type is a closed list), and the Gateway never touches the disk.
+- **In this order:**
+  1. **The Recycle Bin** (GGUFs of llama.cpp and LM Studio): the files go back where they were. The Reator reads the bin's own files (`$Recycle.Bin\<SID>\$I…` says where each `$R…` came from) instead of the Shell's localized verbs, takes only `.gguf` files that came from the Runtime's model folders, and never writes over an existing file. Restoring is a rename on the same drive: instant, even for 18 GB.
+  2. **A download from Hugging Face** (llama.cpp only, when the files aren't in the bin and the entry has a repository): the Daemon lists the repository (`/api/models/<repo>/tree/main`) to find each file and its size, refuses when the drive lacks the size plus 1 GB, downloads to `<file>.part` and renames when complete. A failure or a cancel removes the `.part` and any part of a split model already written, so a half model never shows. Downloading happens before anything leaves the bin, so a failed download changes nothing. Only `huggingface.co`, only `.gguf` names, only into the folder the model left; no token, so gated repositories fail with a clear message.
+  3. **Ollama**: `pull`, as before (Ollama on).
+  4. Otherwise only the command to copy (LM Studio outside the bin: the file names aren't known).
+- **Where:** "Recuperar" sits on each Removidos entry (Armazenamento) and on the newest "apagado do disco" event of that model in the Histórico, while the model is in Removidos. Its label says the way: "Restaurar da Lixeira", "Baixar do Hugging Face (17 GB)", "Baixar de novo". `GET /api/storage` fills each entry's `recovery` (`recycle`, `download`, `pull`, `command`), read at that moment.
+- **Histórico:** a new kind `recovered`, "x recuperado da Lixeira" / "x baixado de novo do Hugging Face" / "x baixado de novo". The model leaves Removidos when its Runtime lists it again.
+- **Windows stays behind the seam:** `CommandRunner.recycled(dirs)` and `unrecycle(files)`; the fake runner keeps an in-memory bin.
+
+This replaces "Downloading GGUFs from Hugging Face in the Reator" under Considered Options: the repository is now read from the GGUF header or confirmed by the user before deleting, so it is known in most cases; the download manager is small (one file at a time, `.part` + rename), and gated models simply fail with the reason.

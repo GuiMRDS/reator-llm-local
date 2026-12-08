@@ -253,6 +253,48 @@ export class LmStudioProvider implements RuntimeProvider {
     await this.opts.runner.recycle(files);
   }
 
+  /**
+   * The removed model's files waiting in the Recycle Bin: its own file, or every weights file
+   * of "<publisher>/<repo>" (the newest deletion of each). LM Studio models come back only from
+   * the Recycle Bin: without the files, the names to download aren't known (`lms get` instead).
+   */
+  private async recycledOf(modelId: string) {
+    const root = path.resolve(this.opts.modelsDir);
+    const target = path.resolve(root, ...modelId.split("/"));
+    const rel = path.relative(root, target);
+    if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return [];
+    const bin = await this.opts.runner.recycled([root]);
+    const lower = target.toLowerCase();
+    const mine = target.toLowerCase().endsWith(".gguf")
+      ? bin.filter((b) => b.original.toLowerCase() === lower)
+      : bin.filter(
+          (b) =>
+            path.dirname(b.original).toLowerCase() === lower &&
+            !path.basename(b.original).toLowerCase().startsWith("mmproj"),
+        );
+    const seen = new Set<string>();
+    return mine.filter((b) => {
+      const k = b.original.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+
+  async recoveryOf(modelId: string): Promise<"recycle" | null> {
+    return (await this.recycledOf(modelId).catch(() => [])).length > 0 ? "recycle" : null;
+  }
+
+  /** Back from the Recycle Bin (ADR-0016); never over an existing file. */
+  async recoverModel(modelId: string): Promise<"recycle"> {
+    const files = await this.recycledOf(modelId);
+    if (files.length === 0) {
+      throw new Error("Os arquivos não estão na Lixeira. Use o comando para baixar de novo.");
+    }
+    await this.opts.runner.unrecycle(files);
+    return "recycle";
+  }
+
   /** ~/.lmstudio/models/<publisher>/<repo>/<file>.gguf → one Model per weights file. */
   private async listFromDisk(): Promise<ModelInfo[]> {
     let entries;

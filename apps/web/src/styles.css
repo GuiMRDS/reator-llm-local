@@ -1540,6 +1540,15 @@ body {
   color: var(--dim);
   padding-top: 1px;
 }
+.hist-recover {
+  margin-top: 8px;
+}
+.recover {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .hist-day li > i {
   width: 8px;
   height: 8px;

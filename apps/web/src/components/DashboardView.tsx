@@ -267,6 +267,8 @@ export function DashboardView({
             onClear={onClearHistory}
             tokenUsage={usage}
             {...(onClearUsage && { onClearUsage })}
+            removed={storage?.removed ?? []}
+            onAction={onAction}
           />
         ) : !snapshot ? (
           <p className="empty">Conectando ao daemon…</p>

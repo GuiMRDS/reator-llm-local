@@ -3,11 +3,11 @@
  * the download in progress. No React.
  */
 import type {
+  Action,
   RemovedModel,
   Snapshot,
   StorageDrive,
   StorageModel,
-  StorageView,
 } from "@reator-llm-local/shared";
 import { fmtNum, formatBytes } from "./present.ts";
 
@@ -83,33 +83,74 @@ export interface PullNow {
 export function pullsNow(snapshot: Snapshot | null): PullNow[] {
   return (snapshot?.runtimes ?? []).flatMap((r) => {
     const p = r.pendingAction;
-    if (p?.kind !== "pull" || !p.modelId) return [];
+    if ((p?.kind !== "pull" && p?.kind !== "recover") || !p.modelId) return [];
     const g = p.progress;
     const fraction = g && g.total > 0 ? Math.min(1, g.completed / g.total) : null;
     const text =
       fraction === null
-        ? "Preparando o download…"
+        ? p.kind === "recover"
+          ? "Recuperando…"
+          : "Preparando o download…"
         : `Baixando · ${fmtNum(fraction * 100, 0)}% (${formatBytes(g!.completed)} de ${formatBytes(g!.total)})`;
     return [{ runtimeId: r.id, modelId: p.modelId, fraction, text }];
   });
 }
 
-/** Whether "Baixar de novo" works for this entry now, and why not. */
-export function pullHint(
-  e: RemovedModel,
-  view: StorageView,
-  snapshot: Snapshot | null,
-): { ok: boolean; hint: string | null } {
-  if (!view.pullable.includes(e.runtimeId)) {
-    return { ok: false, hint: "Baixe pelo comando: o Reator só baixa modelos do Ollama." };
-  }
-  const r = snapshot?.runtimes.find((x) => x.id === e.runtimeId);
-  if (!r || r.state !== "running") {
-    return { ok: false, hint: `Ligue o ${r?.displayName ?? e.runtimeId} para baixar.` };
-  }
-  if (r.pendingAction) return { ok: false, hint: "Aguarde a operação em andamento." };
-  return { ok: true, hint: null };
+/** What "Recuperar" offers for one removed model now (ADR-0016). */
+export interface RecoverOption {
+  /** The button's text; null when only the command can bring it back. */
+  label: string | null;
+  ok: boolean;
+  /** Why the button is off, or what to do instead. */
+  hint: string | null;
+  /** What the button sends. */
+  action: Action | null;
 }
+
+export function recoverOption(e: RemovedModel, snapshot: Snapshot | null): RecoverOption {
+  const r = snapshot?.runtimes.find((x) => x.id === e.runtimeId);
+  const action: Action = {
+    kind: "recover",
+    runtimeId: e.runtimeId,
+    modelId: e.modelId,
+    ...(e.recovery === "download" && e.reinstall.repo ? { repo: e.reinstall.repo } : {}),
+  };
+  const busy = r?.pendingAction ? "Aguarde a operação em andamento." : null;
+  switch (e.recovery) {
+    case "recycle":
+      return { label: "Restaurar da Lixeira", ok: !busy, hint: busy, action };
+    case "download":
+      return {
+        label: `Baixar do Hugging Face${e.sizeBytes === null ? "" : ` (${formatBytes(e.sizeBytes)})`}`,
+        ok: !busy,
+        hint: busy,
+        action,
+      };
+    case "pull": {
+      const off = !r || r.state !== "running";
+      return {
+        label: "Baixar de novo",
+        ok: !off && !busy,
+        hint: off ? `Ligue o ${r?.displayName ?? e.runtimeId} para baixar.` : busy,
+        action,
+      };
+    }
+    default:
+      return {
+        label: null,
+        ok: false,
+        hint: "Fora da Lixeira e sem repositório: copie o comando para baixar de novo.",
+        action: null,
+      };
+  }
+}
+
+/** The Removidos entry of a model deleted in the Histórico, while it can still come back. */
+export const removedEntry = (
+  removed: RemovedModel[] | undefined,
+  runtimeId: string | null,
+  modelId: string | undefined,
+) => removed?.find((e) => e.runtimeId === runtimeId && e.modelId === modelId) ?? null;
 
 /** Total the models take, and how many there are. */
 export function modelsTotal(models: StorageModel[]): { count: number; bytes: number } {

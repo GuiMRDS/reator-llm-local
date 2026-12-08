@@ -1,12 +1,18 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { RuntimeView, Snapshot, StorageView as Storage } from "@reator-llm-local/shared";
+import type {
+  ActivityEvent,
+  RuntimeView,
+  Snapshot,
+  StorageView as Storage,
+} from "@reator-llm-local/shared";
+import { HistoryView } from "../src/components/HistoryView.tsx";
 import { StorageView } from "../src/components/StorageView.tsx";
 import {
   commandWithRepo,
   driveShares,
   driveWarning,
-  pullHint,
+  recoverOption,
   pullsNow,
 } from "../src/logic/storage.ts";
 
@@ -68,9 +74,25 @@ const storage: Storage = {
       removedAt: "2026-12-07T18:43:00",
       how: "reator",
       reinstall: { command: "ollama pull nomic-embed-text:latest", repo: null, guessed: false },
+      recovery: "pull",
+    },
+    {
+      id: 8,
+      runtimeId: "llamacpp",
+      modelId: "gguf/Qwen3-30B-A3B-Q4_K_M.gguf",
+      sizeBytes: 18.5e9,
+      removedAt: "2026-12-07T19:47:00",
+      how: "reator",
+      reinstall: {
+        command: "hf download unsloth/Qwen3-30B-A3B-GGUF Qwen3-30B-A3B-Q4_K_M.gguf",
+        repo: "unsloth/Qwen3-30B-A3B-GGUF",
+        guessed: false,
+      },
+      recovery: "recycle",
     },
   ],
   pullable: ["ollama"],
+  recoverable: ["ollama", "llamacpp"],
 };
 
 describe("Armazenamento (logic)", () => {
@@ -91,12 +113,28 @@ describe("Armazenamento (logic)", () => {
 
   it("downloading again needs Ollama on and free; progress reads as a share", () => {
     const e = storage.removed[0]!;
-    expect(pullHint(e, storage, snap(runtime({ state: "stopped" })))).toEqual({
+    expect(recoverOption(e, snap(runtime({ state: "stopped" })))).toMatchObject({
+      label: "Baixar de novo",
       ok: false,
       hint: "Ligue o Ollama para baixar.",
     });
-    expect(pullHint(e, storage, snap(runtime({})))).toEqual({ ok: true, hint: null });
-    expect(pullHint({ ...e, runtimeId: "llamacpp" }, storage, null).ok).toBe(false);
+    expect(recoverOption(e, snap(runtime({})))).toMatchObject({ ok: true, hint: null });
+    // A GGUF in the Recycle Bin comes back with the Runtime off; a download names its size.
+    const gguf = storage.removed[1]!;
+    expect(recoverOption(gguf, null)).toEqual({
+      label: "Restaurar da Lixeira",
+      ok: true,
+      hint: null,
+      action: { kind: "recover", runtimeId: "llamacpp", modelId: gguf.modelId },
+    });
+    expect(recoverOption({ ...gguf, recovery: "download" }, null)).toMatchObject({
+      label: "Baixar do Hugging Face (17 GB)",
+      action: { repo: "unsloth/Qwen3-30B-A3B-GGUF" },
+    });
+    expect(recoverOption({ ...gguf, recovery: "command" }, null)).toMatchObject({
+      label: null,
+      action: null,
+    });
     const pulling = runtime({
       pendingAction: {
         kind: "pull",
@@ -170,11 +208,19 @@ describe("Armazenamento (screen)", () => {
     expect(
       within(list).getByRole("button", { name: /Copiar Comando: ollama pull nomic-embed-text/ }),
     ).toBeTruthy();
-    fireEvent.click(within(list).getByRole("button", { name: "Baixar de novo" }));
+    fireEvent.click(
+      within(list).getByRole("button", { name: "Baixar de novo: nomic-embed-text:latest" }),
+    );
     expect(onAction).toHaveBeenCalledWith({
-      kind: "pull",
+      kind: "recover",
       runtimeId: "ollama",
       modelId: "nomic-embed-text:latest",
+    });
+    fireEvent.click(within(list).getByRole("button", { name: /^Restaurar da Lixeira/ }));
+    expect(onAction).toHaveBeenLastCalledWith({
+      kind: "recover",
+      runtimeId: "llamacpp",
+      modelId: "gguf/Qwen3-30B-A3B-Q4_K_M.gguf",
     });
     fireEvent.click(within(list).getByRole("button", { name: "Esquecer nomic-embed-text:latest" }));
     expect(onForget).toHaveBeenCalledWith(7);
@@ -200,10 +246,48 @@ describe("Armazenamento (screen)", () => {
       />,
     );
     expect(screen.getByText(/Baixando · 25%/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Baixar de novo" }).hasAttribute("disabled")).toBe(
-      true,
-    );
+    expect(
+      screen
+        .getByRole("button", { name: "Baixar de novo: nomic-embed-text:latest" })
+        .hasAttribute("disabled"),
+    ).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(onAction).toHaveBeenCalledWith({ kind: "cancel", runtimeId: "ollama" });
+  });
+});
+
+describe("Histórico: Recuperar (ADR-0016)", () => {
+  it("the newest deletion of a model in Removidos offers its way back", () => {
+    const onAction = vi.fn();
+    const ev = (id: number, kind: ActivityEvent["kind"], modelId: string) => ({
+      id,
+      at: `2026-12-07T19:4${id}:00.000Z`,
+      kind,
+      runtimeId: "llamacpp",
+      modelId,
+      text: `${modelId} ${kind === "deleted" ? "apagado do disco" : "carregado"}`,
+    });
+    render(
+      <HistoryView
+        events={[
+          ev(3, "deleted", "gguf/Qwen3-30B-A3B-Q4_K_M.gguf"),
+          ev(2, "loaded", "gguf/Qwen3-30B-A3B-Q4_K_M.gguf"),
+          ev(1, "deleted", "gguf/Qwen3-30B-A3B-Q4_K_M.gguf"),
+          ev(0, "deleted", "gguf/other.gguf"),
+        ]}
+        snapshot={snap(runtime({ id: "llamacpp", displayName: "llama.cpp" }))}
+        onClear={vi.fn()}
+        removed={storage.removed}
+        onAction={onAction}
+      />,
+    );
+    const buttons = screen.getAllByRole("button", { name: /^Restaurar da Lixeira/ });
+    expect(buttons).toHaveLength(1); // once per model; "other" is no longer in Removidos
+    fireEvent.click(buttons[0]!);
+    expect(onAction).toHaveBeenCalledWith({
+      kind: "recover",
+      runtimeId: "llamacpp",
+      modelId: "gguf/Qwen3-30B-A3B-Q4_K_M.gguf",
+    });
   });
 });

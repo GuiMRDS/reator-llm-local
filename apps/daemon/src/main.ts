@@ -328,6 +328,17 @@ async function main() {
         sizeBytes: e.model?.sizeBytes ?? null,
       });
     }
+    // Recovered (ADR-0016): the Histórico says how; Removidos drops it when it is listed again.
+    if (e.type === "recovered") {
+      activity.recordDisk({
+        kind: "recovered",
+        how: e.how,
+        runtimeId: e.runtimeId,
+        modelId: e.modelId,
+        model: e.model,
+        sizeBytes: e.model?.sizeBytes ?? null,
+      });
+    }
     // A Teste de modelo measured a llama.cpp profile: the Assistente shows it next time.
     if (e.type === "test" && e.runtimeId === llamacpp.id && e.result.tokensPerSecond) {
       const profile = llamacpp.profileOf(e.modelId);

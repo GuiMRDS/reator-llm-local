@@ -114,4 +114,18 @@ export interface RuntimeProvider {
     signal: AbortSignal,
     onProgress: (p: PullProgress) => void,
   ): Promise<void>;
+  /**
+   * How "Recuperar" would bring a removed model back now (ADR-0016): its files are in the
+   * Recycle Bin, or they can be downloaded from `repo`; null when neither. Never changes anything.
+   */
+  recoveryOf?(modelId: string, repo?: string): Promise<"recycle" | "download" | null>;
+  /**
+   * Brings a removed model back to where it was: from the Recycle Bin first, else downloaded
+   * from `repo` on Hugging Face. Never over an existing file. Aborting `opts.signal` stops a
+   * download (nothing half-written stays) and throws ActionCancelledError.
+   */
+  recoverModel?(
+    modelId: string,
+    opts: { repo?: string; signal: AbortSignal; onProgress: (p: PullProgress) => void },
+  ): Promise<"recycle" | "download">;
 }

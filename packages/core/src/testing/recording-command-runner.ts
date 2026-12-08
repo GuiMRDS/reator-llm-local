@@ -1,4 +1,6 @@
+import path from "node:path";
 import type { CommandRunner, RunResult, SpawnedProcess } from "../command-runner.ts";
+import type { RecycledFile } from "../recycle-bin.ts";
 
 export interface RecordingCommandRunner extends CommandRunner {
   /** Every call, formatted as "run <file> <args...>", "spawn ...", "killTree <pid>", "killImage <name>". */
@@ -12,6 +14,10 @@ export interface RecordingCommandRunner extends CommandRunner {
   onKill?: (target: string) => void;
   /** Hook invoked on every recycle (the fake Recycle Bin). */
   onRecycle?: (files: string[]) => void;
+  /** The fake Recycle Bin: what `recycle` put there (tests may add or empty it). */
+  bin: RecycledFile[];
+  /** Hook invoked on every restore (to make the files exist again). */
+  onUnrecycle?: (files: string[]) => void;
   /** Makes the most recent spawned process exit. */
   exitLast(code: number, stderrTail?: string): void;
 }
@@ -58,7 +64,26 @@ export function createRecordingCommandRunner(): RecordingCommandRunner {
     },
     async recycle(files) {
       runner.calls.push(`recycle ${files.join(" | ")}`);
+      for (const f of files) {
+        runner.bin.unshift({
+          original: f,
+          binPath: `X:\\$Recycle.Bin\\S-1\\$R${runner.bin.length}.gguf`,
+          sizeBytes: 0,
+          deletedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, runner.bin.length)).toISOString(),
+        });
+      }
       runner.onRecycle?.(files);
+    },
+    bin: [],
+    async recycled(dirs) {
+      const inside = (f: string) =>
+        dirs.some((d) => f.toLowerCase().startsWith(path.join(d, path.sep).toLowerCase()));
+      return runner.bin.filter((b) => inside(b.original));
+    },
+    async unrecycle(files) {
+      runner.calls.push(`unrecycle ${files.map((f) => f.original).join(" | ")}`);
+      runner.bin = runner.bin.filter((b) => !files.includes(b));
+      runner.onUnrecycle?.(files.map((f) => f.original));
     },
     exitLast(code, stderrTail = "") {
       lastExit?.({ code, stderrTail });

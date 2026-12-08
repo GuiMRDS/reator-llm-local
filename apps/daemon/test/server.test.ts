@@ -243,7 +243,13 @@ describe("storage endpoints (ADR-0016)", () => {
     const app = await buildServer({
       supervisor,
       removed,
-      storage: async () => ({ drives: [], models: [], removed: removed.list(), pullable: [] }),
+      storage: async () => ({
+        drives: [],
+        models: [],
+        removed: removed.list(),
+        pullable: [],
+        recoverable: [],
+      }),
       port: PORT,
     });
     const view = (await app.inject({ url: "/api/storage", headers: HOST })).json();

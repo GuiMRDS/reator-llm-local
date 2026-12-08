@@ -27,8 +27,16 @@ import type {
 } from "../../provider.ts";
 import { buildLlamaServerArgs, defaultProfile, formatCommand } from "./args.ts";
 import { splitParts, type GgufSummary } from "../../gguf/summary.ts";
+import { downloadFromHf } from "../../hf-download.ts";
+import type { RecycledFile } from "../../recycle-bin.ts";
 import { ggufReinstall } from "../../reinstall.ts";
-import { createSummaryCache, parameterLabel, scanLibrary, type LibraryModel } from "./library.ts";
+import {
+  createSummaryCache,
+  fileForId,
+  parameterLabel,
+  scanLibrary,
+  type LibraryModel,
+} from "./library.ts";
 
 export interface LlamaCppConfig {
   /** The llama-server the user chose; null = the first of `candidates` that exists. */
@@ -380,6 +388,67 @@ export class LlamaCppProvider implements RuntimeProvider {
     }
     await this.opts.runner.recycle(splitParts(model.file) ?? [model.file]);
     this.library = this.library.filter((m) => m.id !== modelId);
+  }
+
+  /** The files a removed model had, and which of them wait in the Recycle Bin. */
+  private async recoverPlan(modelId: string) {
+    const dirs = this.opts.config().modelDirs;
+    const first = fileForId(dirs, modelId);
+    if (!first) throw new Error(`Não é um modelo das pastas do llama.cpp: ${modelId}`);
+    const files = splitParts(first) ?? [first];
+    const bin = await this.opts.runner.recycled(dirs);
+    const inBin = new Map<string, RecycledFile>();
+    for (const f of files) {
+      // Newest deletion first: the copy deleted last is the one to bring back.
+      const hit = bin.find((b) => b.original.toLowerCase() === f.toLowerCase());
+      if (hit) inBin.set(f, hit);
+    }
+    return { files, inBin };
+  }
+
+  async recoveryOf(modelId: string, repo?: string): Promise<"recycle" | "download" | null> {
+    const plan = await this.recoverPlan(modelId).catch(() => null);
+    if (!plan) return null;
+    if (plan.inBin.size === plan.files.length) return "recycle";
+    return repo ? "download" : null;
+  }
+
+  /**
+   * Brings a removed model back (ADR-0016): every part from the Recycle Bin, else the missing
+   * parts downloaded from `repo`. Never over an existing file.
+   */
+  async recoverModel(
+    modelId: string,
+    o: {
+      repo?: string;
+      signal: AbortSignal;
+      onProgress: (p: { completed: number; total: number; status: string }) => void;
+    },
+  ): Promise<"recycle" | "download"> {
+    const { files, inBin } = await this.recoverPlan(modelId);
+    for (const f of files) {
+      if (await stat(f).catch(() => null)) {
+        throw new Error(`Já existe ${path.basename(f)} na pasta: o modelo já está no disco.`);
+      }
+    }
+    const missing = files.filter((f) => !inBin.has(f));
+    if (missing.length > 0 && !o.repo) {
+      throw new Error(
+        "Os arquivos não estão na Lixeira e não há repositório do Hugging Face para baixar.",
+      );
+    }
+    // Download first: if it fails or is cancelled, nothing came out of the Recycle Bin.
+    if (missing.length > 0) {
+      await downloadFromHf({
+        repo: o.repo!,
+        targets: missing,
+        signal: o.signal,
+        onProgress: o.onProgress,
+      });
+    }
+    if (inBin.size > 0) await this.opts.runner.unrecycle([...inBin.values()]);
+    this.library = await scanLibrary(this.opts.config().modelDirs);
+    return missing.length > 0 ? "download" : "recycle";
   }
 
   /** A model and its GGUF summary (null when the header can't be read). */

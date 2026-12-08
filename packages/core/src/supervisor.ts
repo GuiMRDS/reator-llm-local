@@ -2,6 +2,7 @@ import os from "node:os";
 import {
   MODEL_TEST_EMBED_TEXT,
   MODEL_TEST_MAX_TOKENS,
+  OllamaModelName,
   type Action,
   type ModelTestEvent,
   type ModelTestResult,
@@ -41,7 +42,15 @@ export type SupervisorEvent =
       reinstall: ReinstallHint;
     }
   /** An Ollama model was downloaded again (ADR-0016). */
-  | { type: "pulled"; runtimeId: string; modelId: string; model: ModelInfo | null };
+  | { type: "pulled"; runtimeId: string; modelId: string; model: ModelInfo | null }
+  /** A removed model came back (ADR-0016): from the Recycle Bin, or downloaded. */
+  | {
+      type: "recovered";
+      runtimeId: string;
+      modelId: string;
+      model: ModelInfo | null;
+      how: "recycle" | "download" | "pull";
+    };
 
 export interface TestRequest {
   runtimeId: string;
@@ -343,6 +352,7 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
     test: "testar",
     delete: "apagar",
     pull: "baixar",
+    recover: "recuperar",
   };
 
   /** Download progress is published at most this often. */
@@ -351,7 +361,8 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
   /** "Cancelar": only what is being started, loaded or tested can be cancelled. */
   const cancel = async (e: Entry) => {
     const kind = e.pending?.kind;
-    if (!e.abort || (kind !== "start" && kind !== "load" && kind !== "test" && kind !== "pull")) {
+    const cancellable = ["start", "load", "test", "pull", "recover"];
+    if (!e.abort || !kind || !cancellable.includes(kind)) {
       throw notAllowed(
         `Nada sendo ligado, carregado, baixado ou testado em ${e.provider.displayName}.`,
       );
@@ -502,6 +513,20 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
         if (p.diskNeedsRunning && e.state !== "running") {
           throw notAllowed(`Ligue o ${name} para baixar modelos.`);
         }
+      } else if (action.kind === "recover") {
+        if (e.models.some((m) => m.id === action.modelId)) {
+          throw notAllowed(`${action.modelId} já está no disco.`);
+        }
+        if (!p.recoverModel) {
+          // Ollama: recovering is downloading again, through its API.
+          if (!p.pullModel) throw notAllowed(`${name} não recupera modelos pelo Reator.`);
+          if (!OllamaModelName.safeParse(action.modelId).success) {
+            throw notAllowed(`Nome de modelo inválido: ${action.modelId}`);
+          }
+          if (p.diskNeedsRunning && e.state !== "running") {
+            throw notAllowed(`Ligue o ${name} para baixar modelos.`);
+          }
+        }
       } else if (
         action.kind === "load" &&
         perModel &&
@@ -529,7 +554,10 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       if (action.kind === "stop") e.state = "stopping";
       const controller = new AbortController();
       e.abort =
-        action.kind === "start" || action.kind === "load" || action.kind === "pull"
+        action.kind === "start" ||
+        action.kind === "load" ||
+        action.kind === "pull" ||
+        action.kind === "recover"
           ? controller
           : null;
       publish();
@@ -543,6 +571,16 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
             }
           : null;
       let lastProgress = 0;
+      // Downloads (pull, recover) publish their progress on the Snapshot, at most every 500 ms.
+      const onProgress = (progress: { completed: number; total: number; status: string }) => {
+        if (!e.pending || (e.pending.kind !== "pull" && e.pending.kind !== "recover")) return;
+        e.pending = { ...e.pending, progress };
+        const t = Date.now();
+        if (t - lastProgress < PROGRESS_MS) return;
+        lastProgress = t;
+        publish();
+      };
+      let recoveredHow: "recycle" | "download" | "pull" | null = null;
 
       let failure: string | null = null;
       const run = (async () => {
@@ -562,14 +600,19 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
           case "delete":
             return p.deleteModel!(action.modelId);
           case "pull":
-            return p.pullModel!(action.modelId, controller.signal, (progress) => {
-              if (!e.pending || e.pending.kind !== "pull") return;
-              e.pending = { ...e.pending, progress };
-              const t = Date.now();
-              if (t - lastProgress < PROGRESS_MS) return;
-              lastProgress = t;
-              publish();
-            });
+            return p.pullModel!(action.modelId, controller.signal, onProgress);
+          case "recover":
+            if (p.recoverModel) {
+              recoveredHow = await p.recoverModel(action.modelId, {
+                ...(action.repo ? { repo: action.repo } : {}),
+                signal: controller.signal,
+                onProgress,
+              });
+            } else {
+              await p.pullModel!(action.modelId, controller.signal, onProgress);
+              recoveredHow = "pull";
+            }
+            return;
         }
       })();
       e.inflight = run;
@@ -611,6 +654,15 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
           model: deleting.model,
           freedBytes: deleting.disk?.freedBytes ?? null,
           reinstall: deleting.disk?.reinstall ?? { command: null, repo: null, guessed: false },
+        });
+      }
+      if (action.kind === "recover" && recoveredHow) {
+        emit({
+          type: "recovered",
+          runtimeId: e.provider.id,
+          modelId: action.modelId,
+          model: e.models.find((m) => m.id === action.modelId) ?? null,
+          how: recoveredHow,
         });
       }
       if (action.kind === "pull") {

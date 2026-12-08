@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   ReinstallHint,
   RemovedModel,
+  type Recovery,
   type RuntimeView,
   type StorageDrive,
   type StorageModel,
@@ -368,10 +369,29 @@ export async function storageView(o: StorageOptions): Promise<StorageView> {
       low: s.freeBytes < s.totalBytes * LOW_FREE_SHARE || s.freeBytes < LOW_FREE_BYTES,
     });
   }
+  // How "Recuperar" would bring each removed model back, read now (the Recycle Bin changes).
+  const removed = await Promise.all(
+    o.removed().map(async (e): Promise<RemovedModel> => {
+      const p = byId.get(e.runtimeId);
+      let recovery: Recovery = "command";
+      if (p?.recoverModel) {
+        const how = await p
+          .recoveryOf?.(e.modelId, e.reinstall.repo ?? undefined)
+          .catch(() => null);
+        recovery = how ?? "command";
+      } else if (p?.pullModel) {
+        recovery = "pull";
+      }
+      return { ...e, recovery };
+    }),
+  );
   return {
     drives,
     models,
-    removed: o.removed(),
+    removed,
     pullable: o.providers.filter((p) => typeof p.pullModel === "function").map((p) => p.id),
+    recoverable: o.providers
+      .filter((p) => typeof p.recoverModel === "function" || typeof p.pullModel === "function")
+      .map((p) => p.id),
   };
 }
