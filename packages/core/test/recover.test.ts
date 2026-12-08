@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 // Recovering removed models (ADR-0016): the Recycle Bin's own files, the Hugging Face download,
 // the llama.cpp Provider and the Supervisor's "recover" Ação.
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -252,6 +253,28 @@ describe("downloading from Hugging Face", () => {
       }),
     ).rejects.toBeInstanceOf(ActionCancelledError);
     expect(await readdir(dir)).toEqual([]);
+  });
+
+  it("never writes over a file that appeared while it was downloading (ADR-0016)", async () => {
+    const dir = await tempDir("reator-hf-");
+    const target = path.join(dir, "a.gguf");
+    let placed = false;
+    await expect(
+      downloadFromHf({
+        repo: "u/r",
+        targets: [target],
+        signal: new AbortController().signal,
+        // Someone else (LM Studio, the user) puts a file with the same name there meanwhile.
+        onProgress: () => {
+          if (!placed) writeFileSync(target, "theirs");
+          placed = true;
+        },
+        fetch: fakeHf({ "a.gguf": Buffer.from("AAAA") }).fetch,
+        free: async () => null,
+      }),
+    ).rejects.toThrow("Já existe a.gguf na pasta: o arquivo não foi substituído.");
+    expect(await readdir(dir)).toEqual(["a.gguf"]);
+    expect(await readFile(target, "utf8")).toBe("theirs");
   });
 });
 

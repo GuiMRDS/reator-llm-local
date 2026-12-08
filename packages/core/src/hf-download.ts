@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
  * `huggingface.co`, only `.gguf` names, only into the folder the model left: the file is written
  * as `<name>.part` and renamed when complete, so a half-downloaded GGUF never looks like a model.
  */
-import { open, rename, statfs, unlink } from "node:fs/promises";
+import { link, open, rename, stat, statfs, unlink } from "node:fs/promises";
 import path from "node:path";
 import { ActionCancelledError } from "./errors.ts";
 import type { PullProgress } from "./provider.ts";
@@ -16,6 +16,28 @@ const GGUF_NAME = /^[\w.-]+\.gguf$/i;
 const SPARE_BYTES = 1e9;
 
 type Fetch = typeof fetch;
+
+const exists = async (file: string) => (await stat(file).catch(() => null)) !== null;
+
+/**
+ * Moves the finished `.part` to its name, never over an existing file (ADR-0016): on Windows
+ * `rename` replaces the target silently, and a download takes minutes, so a file may appear
+ * there meanwhile. A hard link fails if the name is taken; drives without hard links (FAT,
+ * exFAT) fall back to checking right before the rename.
+ */
+async function placeNew(part: string, target: string): Promise<void> {
+  const taken = () =>
+    new Error(`Já existe ${path.basename(target)} na pasta: o arquivo não foi substituído.`);
+  try {
+    await link(part, target);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "EEXIST") throw taken();
+    if (await exists(target)) throw taken();
+    await rename(part, target);
+    return;
+  }
+  await unlink(part);
+}
 
 export interface HfFile {
   /** Path inside the repository ("Q4_K_M/model-00001-of-00002.gguf"). */
@@ -151,7 +173,7 @@ export async function downloadFromHf(o: HfDownloadOptions): Promise<void> {
           `O arquivo ${path.posix.basename(f.path)} baixado não confere com o do Hugging Face (SHA-256).`,
         );
       }
-      await rename(part, target);
+      await placeNew(part, target);
       written.push(target);
       done += fileDone;
     } catch (err) {
