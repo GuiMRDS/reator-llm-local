@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 // Recovering removed models (ADR-0016): the Recycle Bin's own files, the Hugging Face download,
 // the llama.cpp Provider and the Supervisor's "recover" Ação.
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -99,7 +100,10 @@ describe("the Recycle Bin's files", () => {
 });
 
 /** A Hugging Face that serves a tree listing and files (byte chunks). */
-function fakeHf(files: Record<string, Buffer>, opts: { failOn?: string } = {}) {
+function fakeHf(
+  files: Record<string, Buffer>,
+  opts: { failOn?: string; served?: Record<string, Buffer> } = {},
+) {
   const asked: string[] = [];
   const fn = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -111,12 +115,12 @@ function fakeHf(files: Record<string, Buffer>, opts: { failOn?: string } = {}) {
           type: "file",
           path: p,
           size: 1,
-          lfs: { size: b.length },
+          lfs: { size: b.length, oid: createHash("sha256").update(b).digest("hex") },
         })),
       );
     }
     const p = decodeURIComponent(url.split("/resolve/main/")[1] ?? "");
-    const body = files[p];
+    const body = opts.served?.[p] ?? files[p];
     if (!body || p === opts.failOn) return new Response("no", { status: 500 });
     const signal = init?.signal;
     const stream = new ReadableStream<Uint8Array>({
@@ -184,13 +188,36 @@ describe("downloading from Hugging Face", () => {
     expect(
       locate(
         [
-          { path: "x/a.gguf", sizeBytes: 1 },
-          { path: "a.gguf", sizeBytes: 1 },
+          { path: "x/a.gguf", sizeBytes: 1, sha256: null },
+          { path: "a.gguf", sizeBytes: 1, sha256: null },
         ],
         ["A.gguf"],
         "u/r",
       )[0]!.path,
     ).toBe("a.gguf");
+  });
+
+  it("refuses a file whose SHA-256 isn't the one Hugging Face lists, and leaves nothing", async () => {
+    const dir = await tempDir("reator-hf-");
+    const files = {
+      "m-00001-of-00002.gguf": Buffer.from("AAAA"),
+      "m-00002-of-00002.gguf": Buffer.from("BBBB"),
+    };
+    // Same size, other bytes: only the hash can tell.
+    const hf = fakeHf(files, { served: { "m-00002-of-00002.gguf": Buffer.from("BBBX") } });
+    await expect(
+      downloadFromHf({
+        repo: "u/r",
+        targets: Object.keys(files).map((f) => path.join(dir, f)),
+        signal: new AbortController().signal,
+        onProgress: () => {},
+        fetch: hf.fetch,
+        free: async () => null,
+      }),
+    ).rejects.toThrow(
+      "O arquivo m-00002-of-00002.gguf baixado não confere com o do Hugging Face (SHA-256).",
+    );
+    expect(await readdir(dir)).toEqual([]);
   });
 
   it("a failure or a cancel leaves nothing behind, not even the parts already done", async () => {

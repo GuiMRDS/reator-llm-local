@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type {
   LlamaCppSettings as LlamaCppSettingsValue,
+  OllamaLoadCheck,
   AssistantQuery,
   AssistantView,
   ExecutionProfile,
@@ -30,6 +31,7 @@ import { AgentsView } from "./AgentsView.tsx";
 import { StorageView } from "./StorageView.tsx";
 import { LlamaCppSettings } from "./LlamaCppSettings.tsx";
 import { ContextSettings } from "./ContextSettings.tsx";
+import { LoadRiskDialog } from "./LoadRiskDialog.tsx";
 import { MemoryAssistant } from "./MemoryAssistant.tsx";
 import { assistantStatus, loadsWithoutAssistant } from "../logic/assistant.ts";
 import { agentsOn } from "../logic/agents.ts";
@@ -64,6 +66,10 @@ export interface DashboardViewProps {
     runtimeId: "ollama" | "lmstudio",
     limit: number | null,
   ) => Promise<string | null>;
+  /** Before an Ollama load (ADR-0017): whether it fits; null when unknown. */
+  ollamaLoadCheck?: (modelId: string) => Promise<OllamaLoadCheck | null>;
+  /** Saves Ollama's limit, restarts it and loads the model; the problem, or null. */
+  onLimitAndReload?: (limit: number, modelId: string) => Promise<string | null>;
   /** Assistente de memória (ADR-0015): the view of one llama.cpp model. */
   assistant?: (q: AssistantQuery) => Promise<AssistantView>;
   onLoadProfile?: (
@@ -134,6 +140,8 @@ export function DashboardView({
   onGateway = () => Promise.resolve(null),
   onLlamaCpp = () => Promise.resolve(null),
   onContextLimit = () => Promise.resolve(null),
+  ollamaLoadCheck,
+  onLimitAndReload = () => Promise.resolve(null),
   assistant,
   onLoadProfile = () => Promise.resolve(null),
   storage = null,
@@ -143,6 +151,8 @@ export function DashboardView({
   const [filter, setFilter] = useState<Filter>("all");
   /** The Runtime whose "Configurar" is open. */
   const [configuring, setConfiguring] = useState<string | null>(null);
+  /** An Ollama load that won't fit at full context, waiting for the user (ADR-0017). */
+  const [risk, setRisk] = useState<{ modelId: string; check: OllamaLoadCheck } | null>(null);
   /** The model whose Assistente de memória is open (llama.cpp). */
   const [assisting, setAssisting] = useState<{ runtimeId: string; modelId: string } | null>(null);
   const [tab, setTab] = useState<Tab>("control");
@@ -346,6 +356,18 @@ export function DashboardView({
                         index={i}
                         onAction={onAction}
                         agentTraffic={trafficOn(r.id, m.id)}
+                        {...(r.id === "ollama" &&
+                          ollamaLoadCheck && {
+                            onLoad: () => {
+                              const load = () =>
+                                onAction({ kind: "load", runtimeId: r.id, modelId: m.id });
+                              void ollamaLoadCheck(m.id)
+                                .catch(() => null)
+                                .then((check) =>
+                                  check && !check.fits ? setRisk({ modelId: m.id, check }) : load(),
+                                );
+                            },
+                          })}
                         {...(r.processPerModel &&
                           assistant && {
                             onAssistant: () => setAssisting({ runtimeId: r.id, modelId: m.id }),
@@ -410,6 +432,17 @@ export function DashboardView({
             onClose={() => setConfiguring(null)}
           />
         )}
+      {risk && (
+        <LoadRiskDialog
+          modelId={risk.modelId}
+          check={risk.check}
+          onLoadAnyway={() =>
+            onAction({ kind: "load", runtimeId: "ollama", modelId: risk.modelId })
+          }
+          onLimit={(limit) => onLimitAndReload(limit, risk.modelId)}
+          onClose={() => setRisk(null)}
+        />
+      )}
       {assisting && assistant && snapshot && (
         <MemoryAssistant
           modelId={assisting.modelId}

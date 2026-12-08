@@ -8,6 +8,7 @@ import type {
   RuntimeView,
   Snapshot,
   StorageView,
+  SettingsPatch,
 } from "@reator-llm-local/shared";
 import { DaemonError, type DaemonClient, type DaemonHandlers } from "../src/api/daemon-client.ts";
 import { useDashboard } from "../src/hooks/useDashboard.ts";
@@ -27,6 +28,7 @@ import { endpointsOf, isLocalAddress, sortServers, sourceLabel } from "../src/lo
 function fakeClient() {
   let handlers: DaemonHandlers | null = null;
   const performed: Action[] = [];
+  const saved: SettingsPatch[] = [];
   let failWith: DaemonError | null = null;
   let cleared = 0;
   const forgotten: number[] = [];
@@ -71,7 +73,9 @@ function fakeClient() {
       }
     },
     async removeServer() {},
-    async saveSettings() {},
+    async saveSettings(patch) {
+      saved.push(patch);
+    },
     // Teste de modelo has its own tests (model-test.test.tsx).
     async *testModel() {},
     async *testServer() {},
@@ -79,6 +83,7 @@ function fakeClient() {
   return {
     client,
     performed,
+    saved,
     failNext: (e: DaemonError) => (failWith = e),
     get cleared() {
       return cleared;
@@ -492,6 +497,20 @@ describe("Histórico", () => {
 });
 
 describe("Servidores (hook and rules)", () => {
+  it("limitAndReload: saves Ollama's limit, restarts it, then loads (ADR-0017)", async () => {
+    const f = fakeClient();
+    const { result } = renderHook(() => useDashboard(f.client));
+    expect(await result.current.limitAndReload(32768, "qwen3:30b")).toBeNull();
+    expect(f.saved).toEqual([{ context: { ollama: 32768 } }]);
+    expect(f.performed).toEqual([
+      { kind: "stop", runtimeId: "ollama" },
+      { kind: "start", runtimeId: "ollama" },
+      { kind: "load", runtimeId: "ollama", modelId: "qwen3:30b" },
+    ]);
+    f.failNext(new DaemonError("conflict", "Ollama está ocupado."));
+    expect(await result.current.limitAndReload(8192, "qwen3:30b")).toBe("Ollama está ocupado.");
+  });
+
   it("addServer returns the Daemon's message for an invalid address, null when added", async () => {
     const f = fakeClient();
     const { result } = renderHook(() => useDashboard(f.client));

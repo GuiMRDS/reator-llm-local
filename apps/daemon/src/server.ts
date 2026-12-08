@@ -25,6 +25,8 @@ import {
   ModelTestRequest,
   ServerTestRequest,
   ForgetRemovedRequest,
+  OllamaLoadCheckQuery,
+  type OllamaLoadCheck,
   type StorageView,
   SettingsPatch,
   SSE_EVENTS,
@@ -75,6 +77,11 @@ export interface ServerOptions {
    * in the user's words (unknown model, unreadable file). Default: not offered (404).
    */
   assistant?: (q: AssistantQuery) => Promise<AssistantView | { problem: string }>;
+  /**
+   * Before an Ollama load (ADR-0017): whether it fits the free memory at the context Ollama will
+   * use; null when unknown (Ollama started elsewhere, model not on disk).
+   */
+  ollamaLoadCheck?: (modelId: string) => Promise<OllamaLoadCheck | null>;
   /** Called with the settings once loaded and after every change (the Daemon wires Providers). */
   onSettings?: (s: Settings) => void;
   /** Built web UI (apps/web/dist). Skipped if missing. */
@@ -247,6 +254,16 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       return reply.code(404).send({ error: "not_found", message: "Não está em Removidos." });
     }
     return { ok: true };
+  });
+
+  app.get("/api/ollama/load-check", async (req, reply) => {
+    const q = OllamaLoadCheckQuery.safeParse(req.query);
+    if (!q.success) {
+      return reply
+        .code(400)
+        .send({ error: "bad_request", message: firstIssue(q.error, "Pedido inválido.") });
+    }
+    return { check: (await opts.ollamaLoadCheck?.(q.data.modelId)) ?? null };
   });
 
   app.get("/api/llamacpp/assistant", async (req, reply) => {

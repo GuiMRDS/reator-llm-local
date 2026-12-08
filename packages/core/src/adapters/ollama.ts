@@ -1,8 +1,15 @@
 import { ActionCancelledError } from "../errors.ts";
 import { access, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import type { ModelKind, ModelTestEvent, ModelTestResult } from "@reator-llm-local/shared";
+import {
+  OllamaModelName,
+  type ModelKind,
+  type ModelTestEvent,
+  type ModelTestResult,
+} from "@reator-llm-local/shared";
 import type { CommandRunner } from "../command-runner.ts";
+import { kvBytes } from "../assistant/plan.ts";
+import { readGgufSummary } from "../gguf/summary.ts";
 import { answers, deleteJson, getJson, postJson, postNdjson, waitFor } from "../http.ts";
 import {
   failedResult,
@@ -73,7 +80,18 @@ interface PsResponse {
 
 interface Manifest {
   config?: { digest: string; size: number };
-  layers?: { digest?: string; size: number }[];
+  layers?: { mediaType?: string; digest?: string; size: number }[];
+}
+
+/** What loading a model costs at the context Ollama will give it (ADR-0017). */
+export interface OllamaContextEstimate {
+  /** The context Ollama will use: the smaller of its setting and the model's maximum. */
+  contextLength: number;
+  maxContext: number;
+  /** The model's weights (its GGUF blob). */
+  weightsBytes: number;
+  /** Its KV cache at that context (f16, Ollama's default). */
+  kvBytes: number;
 }
 
 interface PullLine {
@@ -124,6 +142,8 @@ export class OllamaProvider implements RuntimeProvider {
   private exePath: string | null = null;
   /** The `ollama serve` this Daemon started, if any. */
   private own: { pid: number | undefined; killedByUs: boolean } | null = null;
+  /** OLLAMA_CONTEXT_LENGTH of the `ollama serve` the Reator started; null = unknown. */
+  private startedContext: number | null = null;
   private crash: ProviderStatus["crash"] = null;
 
   constructor(private readonly opts: OllamaProviderOptions) {
@@ -274,6 +294,47 @@ export class OllamaProvider implements RuntimeProvider {
     return out;
   }
 
+  /**
+   * Weights and KV cache of a load at the context this Ollama will use (ADR-0017), from the
+   * model's own GGUF blob; null when unknown: an Ollama started elsewhere (its setting isn't
+   * known), a model not on disk, or a header that doesn't say its maximum.
+   */
+  async contextEstimate(modelId: string): Promise<OllamaContextEstimate | null> {
+    if (!this.own || this.startedContext === null) return null;
+    if (!OllamaModelName.safeParse(modelId).success) return null;
+    const root = path.join(this.opts.modelsDir, "manifests");
+    const parts = fullName(modelId).replace(/:/, "/").split("/");
+    const candidates = [
+      path.join(root, ...parts),
+      path.join(root, "registry.ollama.ai", ...parts),
+      path.join(root, "registry.ollama.ai", "library", ...parts),
+    ];
+    for (const file of candidates) {
+      if (path.relative(root, file).split(path.sep).includes("..")) continue;
+      let manifest: Manifest;
+      try {
+        manifest = JSON.parse(await readFile(file, "utf8")) as Manifest;
+      } catch {
+        continue;
+      }
+      const layer = manifest.layers?.find(
+        (l) => l.mediaType === "application/vnd.ollama.image.model",
+      );
+      if (!layer?.digest) return null;
+      const blob = path.join(this.opts.modelsDir, "blobs", layer.digest.replace(":", "-"));
+      const s = await readGgufSummary(blob).catch(() => null);
+      if (!s?.contextLength) return null;
+      const contextLength = Math.min(this.startedContext, s.contextLength);
+      return {
+        contextLength,
+        maxContext: s.contextLength,
+        weightsBytes: layer.size,
+        kvBytes: kvBytes(s, contextLength, "f16"),
+      };
+    }
+    return null;
+  }
+
   modelDirs(): string[] {
     return [this.opts.modelsDir];
   }
@@ -346,7 +407,10 @@ export class OllamaProvider implements RuntimeProvider {
     const exe = this.exePath ?? (await this.detect()).path;
     if (!exe) throw new Error("ollama.exe não encontrado.");
     this.crash = null;
-    const child = await this.opts.runner.spawn(exe, ["serve"], { env: this.contextEnv() });
+    const env = this.contextEnv();
+    const ctx = Number(env.OLLAMA_CONTEXT_LENGTH ?? process.env.OLLAMA_CONTEXT_LENGTH);
+    this.startedContext = Number.isInteger(ctx) && ctx > 0 ? ctx : null;
+    const child = await this.opts.runner.spawn(exe, ["serve"], { env });
     const own = { pid: child.pid, killedByUs: false };
     this.own = own;
 

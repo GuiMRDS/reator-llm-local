@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 /**
  * Downloading GGUF files from Hugging Face to bring a removed model back (ADR-0016). Only
  * `huggingface.co`, only `.gguf` names, only into the folder the model left: the file is written
@@ -20,13 +21,15 @@ export interface HfFile {
   /** Path inside the repository ("Q4_K_M/model-00001-of-00002.gguf"). */
   path: string;
   sizeBytes: number;
+  /** SHA-256 of the content (hex), as the listing gives it for LFS files; null when it doesn't. */
+  sha256: string | null;
 }
 
 interface TreeEntry {
   type?: string;
   path?: string;
   size?: number;
-  lfs?: { size?: number };
+  lfs?: { size?: number; oid?: string };
 }
 
 /** The repository's files, from its public listing (every folder, every page). */
@@ -43,7 +46,12 @@ export async function listHfFiles(repo: string, fetchFn: Fetch = fetch): Promise
     const body = (await res.json()) as TreeEntry[];
     for (const e of Array.isArray(body) ? body : []) {
       if (e.type !== "file" || typeof e.path !== "string") continue;
-      files.push({ path: e.path, sizeBytes: e.lfs?.size ?? e.size ?? 0 });
+      const oid = e.lfs?.oid;
+      files.push({
+        path: e.path,
+        sizeBytes: e.lfs?.size ?? e.size ?? 0,
+        sha256: typeof oid === "string" && /^[0-9a-f]{64}$/i.test(oid) ? oid.toLowerCase() : null,
+      });
     }
     const next = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get("link") ?? "");
     url = next?.[1]?.startsWith(`${HOST}/`) ? next[1] : null;
@@ -119,11 +127,13 @@ export async function downloadFromHf(o: HfDownloadOptions): Promise<void> {
       }
       handle = await open(part, "w");
       const reader = res.body.getReader();
+      const hash = createHash("sha256");
       let fileDone = 0;
       for (;;) {
         const { done: end, value } = await reader.read();
         if (end) break;
         await handle.write(value);
+        hash.update(value);
         fileDone += value.byteLength;
         o.onProgress({
           completed: done + fileDone,
@@ -135,6 +145,11 @@ export async function downloadFromHf(o: HfDownloadOptions): Promise<void> {
       handle = null;
       if (f.sizeBytes > 0 && fileDone !== f.sizeBytes) {
         throw new Error(`O download de ${f.path} veio incompleto.`);
+      }
+      if (f.sha256 !== null && hash.digest("hex") !== f.sha256) {
+        throw new Error(
+          `O arquivo ${path.posix.basename(f.path)} baixado não confere com o do Hugging Face (SHA-256).`,
+        );
       }
       await rename(part, target);
       written.push(target);
