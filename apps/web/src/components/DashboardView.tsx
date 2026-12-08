@@ -29,8 +29,9 @@ import { ServersView } from "./ServersView.tsx";
 import { AgentsView } from "./AgentsView.tsx";
 import { StorageView } from "./StorageView.tsx";
 import { LlamaCppSettings } from "./LlamaCppSettings.tsx";
+import { ContextSettings } from "./ContextSettings.tsx";
 import { MemoryAssistant } from "./MemoryAssistant.tsx";
-import { assistantStatus } from "../logic/assistant.ts";
+import { assistantStatus, loadsWithoutAssistant } from "../logic/assistant.ts";
 import { agentsOn } from "../logic/agents.ts";
 
 export interface DashboardViewProps {
@@ -58,6 +59,11 @@ export interface DashboardViewProps {
   onGateway?: (patch: { enabled?: boolean; allowLoad?: boolean }) => Promise<string | null>;
   /** llama.cpp settings (ADR-0014): resolves with the problem, or null when saved. */
   onLlamaCpp?: (next: LlamaCppSettingsValue) => Promise<string | null>;
+  /** Context limit of Ollama or LM Studio (ADR-0017): the problem, or null when saved. */
+  onContextLimit?: (
+    runtimeId: "ollama" | "lmstudio",
+    limit: number | null,
+  ) => Promise<string | null>;
   /** Assistente de memória (ADR-0015): the view of one llama.cpp model. */
   assistant?: (q: AssistantQuery) => Promise<AssistantView>;
   onLoadProfile?: (
@@ -127,6 +133,7 @@ export function DashboardView({
   usage = null,
   onGateway = () => Promise.resolve(null),
   onLlamaCpp = () => Promise.resolve(null),
+  onContextLimit = () => Promise.resolve(null),
   assistant,
   onLoadProfile = () => Promise.resolve(null),
   storage = null,
@@ -134,7 +141,8 @@ export function DashboardView({
   onForgetRemoved = () => {},
 }: DashboardViewProps) {
   const [filter, setFilter] = useState<Filter>("all");
-  const [configuring, setConfiguring] = useState(false);
+  /** The Runtime whose "Configurar" is open. */
+  const [configuring, setConfiguring] = useState<string | null>(null);
   /** The model whose Assistente de memória is open (llama.cpp). */
   const [assisting, setAssisting] = useState<{ runtimeId: string; modelId: string } | null>(null);
   const [tab, setTab] = useState<Tab>("control");
@@ -295,8 +303,7 @@ export function DashboardView({
                   totalRamBytes={total}
                   index={i}
                   onAction={onAction}
-                  {...(r.processPerModel &&
-                    settings && { onConfigure: () => setConfiguring(true) })}
+                  {...(settings && { onConfigure: () => setConfiguring(r.id) })}
                 />
               ))}
             </section>
@@ -342,10 +349,11 @@ export function DashboardView({
                         {...(r.processPerModel &&
                           assistant && {
                             onAssistant: () => setAssisting({ runtimeId: r.id, modelId: m.id }),
-                            // The last profile that worked here; never one: the Assistente.
+                            // The user's last choice, or the model's maximum context when it
+                            // fits on the GPU; otherwise the Assistente explains (ADR-0017).
                             onLoad: () => {
-                              void assistant({ modelId: m.id, contextSize: 8192, kvCache: "f16" })
-                                .then((v) => v.lastWorking !== null)
+                              void assistant({ modelId: m.id, kvCache: "f16" })
+                                .then(loadsWithoutAssistant)
                                 .catch(() => false)
                                 .then((known) =>
                                   known
@@ -385,13 +393,23 @@ export function DashboardView({
           </>
         )}
       </main>
-      {configuring && settings && (
+      {configuring === "llamacpp" && settings && (
         <LlamaCppSettings
           settings={settings.llamacpp}
           onSave={onLlamaCpp}
-          onClose={() => setConfiguring(false)}
+          onClose={() => setConfiguring(null)}
         />
       )}
+      {(configuring === "ollama" || configuring === "lmstudio") &&
+        settings &&
+        snapshot?.runtimes.some((r) => r.id === configuring) && (
+          <ContextSettings
+            runtime={snapshot.runtimes.find((r) => r.id === configuring)!}
+            limit={settings.context[configuring]}
+            onSave={(limit) => onContextLimit(configuring, limit)}
+            onClose={() => setConfiguring(null)}
+          />
+        )}
       {assisting && assistant && snapshot && (
         <MemoryAssistant
           modelId={assisting.modelId}

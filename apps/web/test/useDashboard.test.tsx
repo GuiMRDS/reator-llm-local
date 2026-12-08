@@ -193,6 +193,15 @@ describe("presentation rules", () => {
     };
     expect(modelControls(r, loaded)).toMatchObject({ loaded: true, canUnload: true });
     expect(memoryLabel(loaded)).toBe("4,7 GB VRAM · 0 B RAM");
+    expect(memoryLabel({ ...m, loaded: { ...loaded.loaded, contextLength: 40960 } })).toBe(
+      "4,7 GB VRAM · 0 B RAM · contexto 40.960",
+    );
+    expect(
+      memoryLabel({
+        ...m,
+        loaded: { ...loaded.loaded, vramBytes: null, totalBytes: null, contextLength: 2048 },
+      }),
+    ).toBe("memória não informada · contexto 2.048");
   });
 
   it("formats bytes", () => {

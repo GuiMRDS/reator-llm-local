@@ -117,8 +117,8 @@ describe("buildLlamaServerArgs", () => {
 });
 
 describe("defaultProfile", () => {
-  it("is everything on the GPU with 8k context, capped by the model", () => {
-    expect(defaultProfile(40960)).toEqual(p({}));
+  it("is everything on the GPU at the model's own maximum context (ADR-0017)", () => {
+    expect(defaultProfile(40960)).toEqual(p({ contextSize: 40960 }));
     expect(defaultProfile(2048).contextSize).toBe(2048);
     expect(defaultProfile(null).contextSize).toBe(8192);
   });

@@ -15,6 +15,8 @@ export interface RunResult {
 export interface SpawnOptions {
   /** Name of its log files in %TEMP%\reator-llm-local (default: the executable's name). */
   logName?: string;
+  /** Variables added to the Runtime's environment (e.g. OLLAMA_CONTEXT_LENGTH, ADR-0017). */
+  env?: Record<string, string>;
 }
 
 export interface SpawnedProcess {
@@ -163,8 +165,9 @@ export function createNodeCommandRunner(
     });
 
   /** Unix: a detached child gets its own session, which is enough to outlive the Daemon. */
-  function spawnDirect(file: string, args: string[]): SpawnedProcess {
+  function spawnDirect(file: string, args: string[], env?: Record<string, string>): SpawnedProcess {
     const child = nodeSpawn(file, args, {
+      env: { ...process.env, ...env },
       detached: true,
       windowsHide: true,
       stdio: ["ignore", "ignore", "pipe"],
@@ -186,6 +189,7 @@ export function createNodeCommandRunner(
     file: string,
     args: string[],
     logName?: string,
+    extraEnv?: Record<string, string>,
   ): Promise<SpawnedProcess> {
     const log = runtimeLogFile(file, logName);
     const out = await new Promise<string>((resolve) => {
@@ -202,8 +206,10 @@ export function createNodeCommandRunner(
         {
           windowsHide: true,
           timeout: 15_000,
+          // Start-Process hands this environment down to the Runtime.
           env: {
             ...process.env,
+            ...extraEnv,
             REATOR_LAUNCH_FILE: file,
             REATOR_LAUNCH_ARGS: JSON.stringify(args),
             REATOR_LAUNCH_LOG: log,
@@ -271,8 +277,8 @@ export function createNodeCommandRunner(
     async spawn(file, args, opts) {
       check(file);
       return process.platform === "win32"
-        ? spawnOutsideTree(file, args, opts?.logName)
-        : spawnDirect(file, args);
+        ? spawnOutsideTree(file, args, opts?.logName, opts?.env)
+        : spawnDirect(file, args, opts?.env);
     },
 
     killTree(pid) {

@@ -111,7 +111,13 @@ describe("RuntimeSupervisor", () => {
     await sup.start();
     await sup.perform({ kind: "load", runtimeId: "fake", modelId: "chat-1" });
     const loaded = rt(sup).models.find((m) => m.id === "chat-1")!.loaded;
-    expect(loaded).toEqual({ totalBytes: 2000, vramBytes: 1500, ramBytes: 500, expiresAt: null });
+    expect(loaded).toEqual({
+      totalBytes: 2000,
+      vramBytes: 1500,
+      ramBytes: 500,
+      expiresAt: null,
+      contextLength: null,
+    });
     await sup.perform({ kind: "unload", runtimeId: "fake", modelId: "chat-1" });
     expect(rt(sup).models.find((m) => m.id === "chat-1")!.loaded).toBeNull();
   });

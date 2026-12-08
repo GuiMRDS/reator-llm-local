@@ -185,6 +185,7 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
               vramBytes: inst.vramBytes,
               ramBytes: inst.ramBytes,
               expiresAt: inst.expiresAt,
+              contextLength: inst.contextLength ?? null,
             }
           : null,
       };

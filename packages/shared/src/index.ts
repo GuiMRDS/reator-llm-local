@@ -21,6 +21,8 @@ export const LoadedInstance = z.object({
   ramBytes: z.number().nullable(),
   /** ISO timestamp; null means "stays until unloaded". */
   expiresAt: z.string().nullable(),
+  /** Context (tokens) it was loaded with, when the Runtime says (ADR-0017). */
+  contextLength: z.number().nullable().optional(),
 });
 export type LoadedInstance = z.infer<typeof LoadedInstance>;
 
@@ -456,11 +458,33 @@ export const LlamaCppSettings = z.object({
 });
 export type LlamaCppSettings = z.infer<typeof LlamaCppSettings>;
 
+/**
+ * A Runtime's context limit (ADR-0017): null = no limit, each model gets its own maximum
+ * (the default); a number caps every model it loads at that many tokens.
+ */
+export const ContextLimit = z
+  .number()
+  .int()
+  .min(2048, "Contexto mínimo: 2.048 tokens.")
+  .max(1_048_576, "Contexto máximo: 1.048.576 tokens.")
+  .nullable();
+export type ContextLimit = z.infer<typeof ContextLimit>;
+
+/** The limits the user may pick in "Configurar" (null = máximo do modelo). */
+export const CONTEXT_LIMITS = [32768, 16384, 8192, 4096] as const;
+
+export const ContextSettings = z.object({
+  ollama: ContextLimit,
+  lmstudio: ContextLimit,
+});
+export type ContextSettings = z.infer<typeof ContextSettings>;
+
 /** What the user chose, kept in settings.json. Missing parts load with their defaults. */
 export const Settings = z.object({
   mcp: McpSettings,
   gateway: GatewaySettings.default({ enabled: false, allowLoad: false }),
   llamacpp: LlamaCppSettings.default({ serverPath: null, modelDirs: [] }),
+  context: ContextSettings.default({ ollama: null, lmstudio: null }),
 });
 export type Settings = z.infer<typeof Settings>;
 /** What a settings file may hold: missing parts take their defaults. */
@@ -470,6 +494,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mcp: { level: "off" },
   gateway: { enabled: false, allowLoad: false },
   llamacpp: { serverPath: null, modelDirs: [] },
+  context: { ollama: null, lmstudio: null },
 };
 
 /** POST /api/settings: any part of the settings; what is left out stays as it is. */
@@ -477,6 +502,7 @@ export const SettingsPatch = z.object({
   mcp: McpSettings.optional(),
   gateway: GatewaySettings.partial().optional(),
   llamacpp: LlamaCppSettings.partial().optional(),
+  context: ContextSettings.partial().optional(),
 });
 export type SettingsPatch = z.infer<typeof SettingsPatch>;
 
@@ -501,6 +527,7 @@ export const SettingsView = z.object({
     url: z.string(),
   }),
   llamacpp: LlamaCppSettings,
+  context: ContextSettings.default({ ollama: null, lmstudio: null }),
 });
 export type SettingsView = z.infer<typeof SettingsView>;
 
@@ -654,8 +681,15 @@ export const AssistantView = z.object({
   profiles: z.array(AssistantProfile),
   /** Set when nothing fits: why, in the user's words. */
   verdict: z.string().nullable(),
-  /** The newest profile that loaded on this machine (what plain "Carregar" uses). */
+  /** The newest profile that loaded on this machine. */
   lastWorking: ExecutionProfile.nullable(),
+  /**
+   * The newest profile the user picked in the Assistente that loaded (ADR-0017): their own
+   * limit, what plain "Carregar" uses. Null = plain "Carregar" uses the model's maximum.
+   */
+  lastChosen: ExecutionProfile.nullable().default(null),
+  /** When nothing fits at this context: the largest context that does (null: none does). */
+  largestFit: z.number().nullable().default(null),
 });
 export type AssistantView = z.infer<typeof AssistantView>;
 
@@ -665,7 +699,8 @@ export const ASSISTANT_CONTEXTS = [4096, 8192, 16384, 32768] as const;
 /** Query of GET /api/llamacpp/assistant. */
 export const AssistantQuery = z.object({
   modelId: z.string().min(1, "Informe o modelo."),
-  contextSize: z.coerce.number().int().min(512).max(1_048_576).default(8192),
+  /** Left out: the model's own maximum (ADR-0017). */
+  contextSize: z.coerce.number().int().min(512).max(1_048_576).optional(),
   kvCache: KvCacheType.default("f16"),
 });
 export type AssistantQuery = z.infer<typeof AssistantQuery>;

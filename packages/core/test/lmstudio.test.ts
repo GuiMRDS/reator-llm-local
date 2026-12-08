@@ -18,6 +18,7 @@ const v1Models = {
       architecture: "qwen3",
       params_string: "4B",
       size_bytes: 2_500_000_000,
+      max_context_length: 32768,
       quantization: { name: "Q4_K_M", bits_per_weight: 4 },
       loaded_instances: [{ id: "qwen/qwen3-4b" }],
     },
@@ -162,6 +163,34 @@ describe("LmStudioProvider", () => {
       `run ${LMS} unload qwen/qwen3-4b`,
       `run ${LMS} server start --port ${port}`,
       `run ${LMS} server stop`,
+    ]);
+  });
+
+  it("loads at each model's maximum context, or the user's limit below it (ADR-0017)", async () => {
+    let limit: number | null = null;
+    const p = new LmStudioProvider({
+      baseUrl: http.baseUrl,
+      lmsCandidates: [LMS],
+      modelsDir,
+      runner,
+      contextLimit: () => limit,
+    });
+    await p.detect();
+    // Before any listing the maximum is unknown: LM Studio's own default.
+    expect(p.contextArgs("qwen/qwen3-4b")).toEqual([]);
+    await p.listModels();
+    await p.load("qwen/qwen3-4b");
+    expect(runner.calls.at(-1)).toBe(
+      `run ${LMS} load qwen/qwen3-4b --identifier qwen/qwen3-4b --context-length 32768 --yes`,
+    );
+    limit = 8192;
+    expect(p.contextArgs("qwen/qwen3-4b")).toEqual(["--context-length", "8192"]);
+    limit = 131072;
+    expect(p.contextArgs("qwen/qwen3-4b")).toEqual(["--context-length", "32768"]);
+    // No maximum in the listing: only the user's limit.
+    expect(p.contextArgs("text-embedding-nomic-embed-text-v1.5")).toEqual([
+      "--context-length",
+      "131072",
     ]);
   });
 

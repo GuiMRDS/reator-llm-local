@@ -25,6 +25,7 @@ export function App() {
       usage={d.usage}
       onGateway={d.setGateway}
       onLlamaCpp={d.setLlamaCpp}
+      onContextLimit={d.setContextLimit}
       assistant={d.assistant}
       onLoadProfile={d.loadWithProfile}
       storage={d.storage}

@@ -24,17 +24,45 @@ export interface ContextChoice {
 }
 
 /**
- * "Padrão do modelo" first (no limit of the Reator: the context the model was trained with,
- * read from the GGUF, so the memory estimate still holds), then 4k, 8k, 16k, 32k below it.
+ * "Máximo do modelo" first (no limit of the Reator, ADR-0017: the context the model was trained
+ * with, read from the GGUF), then, largest first, 32k, 16k, 8k, 4k below it and the largest
+ * context that fits on the GPU when the maximum doesn't.
  */
-export function contextChoices(max: number | null): ContextChoice[] {
-  const fixed = ASSISTANT_CONTEXTS.filter((c) => max === null || c < max).map((c) => ({
-    value: c,
-    label: `${fmtNum(c)} tokens`,
-  }));
-  return max === null
-    ? fixed
-    : [{ value: max, label: `Padrão do modelo (${fmtNum(max)} tokens)` }, ...fixed];
+export function contextChoices(
+  max: number | null,
+  largestFit: number | null = null,
+): ContextChoice[] {
+  const fixed = [...ASSISTANT_CONTEXTS]
+    .reverse()
+    .filter((c) => (max === null || c < max) && c !== largestFit)
+    .map((c) => ({ value: c, label: `${fmtNum(c)} tokens` }));
+  const fit =
+    largestFit !== null && (max === null || largestFit < max)
+      ? [{ value: largestFit, label: `Maior que cabe na GPU (${fmtNum(largestFit)} tokens)` }]
+      : [];
+  return [
+    ...(max === null ? [] : [{ value: max, label: `Máximo do modelo (${fmtNum(max)} tokens)` }]),
+    ...[...fit, ...fixed].sort((a, b) => b.value - a.value),
+  ];
+}
+
+/**
+ * Plain "Carregar" loads right away with the user's own last choice, or at the model's maximum
+ * context when the whole model fits on the GPU there; otherwise the Assistente opens (ADR-0017).
+ */
+export function loadsWithoutAssistant(view: AssistantView): boolean {
+  return view.lastChosen !== null || view.profiles.some((p) => p.kind === "gpu");
+}
+
+/** Why the Assistente opened on a context that doesn't fit, and what does; null when it fits. */
+export function fitLine(view: AssistantView): string | null {
+  if (view.largestFit === null) return null;
+  const at = fmtNum(view.contextSize);
+  return `Com ${at} tokens de contexto o modelo não cabe inteiro na GPU: o cache do contexto ocupa ${formatBytes(
+    view.model.kvBytes,
+  )}. O maior contexto que cabe é ${fmtNum(view.largestFit)} tokens${
+    view.profiles.length > 0 ? "; ou escolha abaixo um perfil que usa a RAM" : ""
+  }.`;
 }
 
 /** "VRAM 4,6 GB · RAM 1,0 GB · 13 GB no disco". */
@@ -104,9 +132,9 @@ export function modelLine(view: AssistantView): string {
   return parts.join(" · ");
 }
 
-/** The profile chosen at first: the one that worked here, else the fastest. */
+/** The profile chosen at first: the user's last choice, else the one that worked here, else the fastest. */
 export function initialChoice(view: AssistantView): number {
-  const last = view.lastWorking;
+  const last = view.lastChosen ?? view.lastWorking;
   if (last) {
     const i = view.profiles.findIndex(
       (p) =>

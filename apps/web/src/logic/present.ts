@@ -145,10 +145,12 @@ export function formatBytes(bytes: number | null): string {
 export function memoryLabel(m: Model): string | null {
   const l = m.loaded;
   if (!l) return null;
+  // The context it runs with, when the Runtime says (ADR-0017).
+  const ctx = l.contextLength ? ` · contexto ${fmtNum(l.contextLength)}` : "";
   if (l.vramBytes !== null && l.ramBytes !== null) {
-    return `${formatBytes(l.vramBytes)} VRAM · ${formatBytes(l.ramBytes)} RAM`;
+    return `${formatBytes(l.vramBytes)} VRAM · ${formatBytes(l.ramBytes)} RAM${ctx}`;
   }
-  return l.totalBytes !== null ? formatBytes(l.totalBytes) : "memória não informada";
+  return (l.totalBytes !== null ? formatBytes(l.totalBytes) : "memória não informada") + ctx;
 }
 
 /** Bytes held by a Runtime's loaded instances. */

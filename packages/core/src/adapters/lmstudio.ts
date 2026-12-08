@@ -32,6 +32,8 @@ export interface LmStudioProviderOptions {
   pollIntervalMs?: number;
   /** Teste de modelo: time limit and clock (tests shorten them). */
   testClock?: TestClock;
+  /** The user's context limit (ADR-0017): null = each model its own maximum. */
+  contextLimit?: () => number | null;
 }
 
 /** REST v1 (LM Studio ≥ 0.4). Parsed defensively: fields may be missing. */
@@ -44,6 +46,7 @@ interface V1Models {
     size_bytes?: number;
     quantization?: { name?: string } | string;
     loaded_instances?: { id: string }[];
+    max_context_length?: number;
   }[];
 }
 
@@ -55,6 +58,7 @@ interface V0Models {
     arch?: string;
     quantization?: string;
     state?: string;
+    max_context_length?: number;
   }[];
 }
 
@@ -88,6 +92,8 @@ export class LmStudioProvider implements RuntimeProvider {
   private readonly t: { probeMs: number; startMs: number; stopMs: number; loadMs: number };
   private readonly pollMs: number;
   private lmsPath: string | null = null;
+  /** Each model's own maximum context, from LM Studio's listing. */
+  private readonly maxContext = new Map<string, number>();
 
   constructor(private readonly opts: LmStudioProviderOptions) {
     this.base = (opts.baseUrl ?? "http://127.0.0.1:1234").replace(/\/$/, "");
@@ -113,6 +119,21 @@ export class LmStudioProvider implements RuntimeProvider {
     return { installed: false, path: null };
   }
 
+  private rememberMax(id: string, max: number | undefined) {
+    if (typeof max === "number" && max > 0) this.maxContext.set(id, max);
+  }
+
+  /**
+   * `--context-length` (ADR-0017): the user's limit (never above the model's maximum), else the
+   * model's maximum; nothing when neither is known (LM Studio's own default).
+   */
+  contextArgs(modelId: string): string[] {
+    const max = this.maxContext.get(modelId) ?? null;
+    const limit = this.opts.contextLimit?.() ?? null;
+    const ctx = limit === null ? max : max === null ? limit : Math.min(limit, max);
+    return ctx === null ? [] : ["--context-length", String(ctx)];
+  }
+
   private isUp = () => answers(`${this.base}/v1/models`, this.t.probeMs);
 
   /** Models + which are loaded, from the REST API (v1, falling back to v0). Null if down. */
@@ -120,6 +141,7 @@ export class LmStudioProvider implements RuntimeProvider {
     try {
       const v1 = await getJson<V1Models>(`${this.base}/api/v1/models`, 5000);
       if (Array.isArray(v1?.models)) {
+        for (const m of v1.models) this.rememberMax(m.key, m.max_context_length);
         return {
           models: v1.models.map((m) => ({
             id: m.key,
@@ -139,6 +161,7 @@ export class LmStudioProvider implements RuntimeProvider {
     try {
       const v0 = await getJson<V0Models>(`${this.base}/api/v0/models`, 5000);
       if (Array.isArray(v0?.data)) {
+        for (const m of v0.data) this.rememberMax(m.id, m.max_context_length);
         return {
           models: v0.data.map((m) => ({
             id: m.id,
@@ -339,7 +362,11 @@ export class LmStudioProvider implements RuntimeProvider {
   async load(modelId: string, signal?: AbortSignal): Promise<void> {
     try {
       // One instance per Model: the identifier is the model key itself.
-      await this.lms(["load", modelId, "--identifier", modelId, "--yes"], this.t.loadMs, signal);
+      await this.lms(
+        ["load", modelId, "--identifier", modelId, ...this.contextArgs(modelId), "--yes"],
+        this.t.loadMs,
+        signal,
+      );
     } catch (err) {
       if (!signal?.aborted) throw err;
       // "Cancelar": free whatever got into memory. Model files are never touched.

@@ -108,6 +108,8 @@ const view = (over: Partial<AssistantView> = {}): AssistantView => ({
   ],
   verdict: null,
   lastWorking: null,
+  lastChosen: null,
+  largestFit: null,
   ...over,
 });
 
@@ -147,11 +149,8 @@ describe("Assistente de memória: screen", () => {
   it("lists the profiles fastest first, with memory, speed, warnings and the command", async () => {
     const props = renderDashboard();
     const dialog = await openAssistant();
-    expect(props.assistant).toHaveBeenCalledWith({
-      modelId: MODEL,
-      contextSize: 8192,
-      kvCache: "f16",
-    });
+    // No context asked: the model's own maximum (ADR-0017).
+    expect(props.assistant).toHaveBeenCalledWith({ modelId: MODEL, kvCache: "f16" });
     const radios = within(dialog).getAllByRole("radio");
     expect(radios).toHaveLength(2);
     expect((radios[0] as HTMLInputElement).checked).toBe(true);
@@ -259,22 +258,78 @@ describe("Assistente de memória: screen", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("plain Carregar: uses the last profile that worked, else opens the Assistente", async () => {
-    const props = renderDashboard({
+  it("plain Carregar: the user's last choice, or the full context when it fits on the GPU; else the Assistente", async () => {
+    const loadsDirectly = async (v: AssistantView) => {
+      const props = renderDashboard({ assistant: vi.fn(async () => v) });
+      fireEvent.click(screen.getByRole("button", { name: "Carregar" }));
+      await waitFor(() =>
+        expect(props.onAction).toHaveBeenCalledWith({
+          kind: "load",
+          runtimeId: "llamacpp",
+          modelId: MODEL,
+        }),
+      );
+      cleanup();
+    };
+    await loadsDirectly(view({ lastChosen: view().profiles[0]!.profile }));
+    await loadsDirectly(view({ profiles: [profile({ kind: "gpu", title: "Tudo na GPU" })] }));
+    // Only an old default (8k) that worked: not the user's choice, the Assistente opens.
+    renderDashboard({
       assistant: vi.fn(async () => view({ lastWorking: view().profiles[0]!.profile })),
     });
     fireEvent.click(screen.getByRole("button", { name: "Carregar" }));
+    expect(await screen.findByRole("dialog", { name: "Assistente de memória" })).toBeTruthy();
+  });
+
+  it("the maximum doesn't fit: says why and offers the largest context that does", async () => {
+    const props = renderDashboard({
+      assistant: vi.fn(async (q: { contextSize?: number }) =>
+        q.contextSize === undefined
+          ? view({
+              contextSize: 40960,
+              largestFit: 22528,
+              profiles: [],
+              verdict: "Não cabe nesta máquina.",
+            })
+          : view({ contextSize: q.contextSize }),
+      ),
+    });
+    fireEvent.click(screen.getByRole("button", { name: `Assistente de memória: ${MODEL}` }));
+    const dialog = await screen.findByRole("dialog", { name: "Assistente de memória" });
+    await within(dialog).findByRole("status");
+    // Nothing fits at the maximum: one explanation, not the generic "não cabe" too.
+    expect(within(dialog).getAllByRole("status")).toHaveLength(1);
+    expect(within(dialog).getByRole("status").textContent).toMatch(
+      /Com 40\.960 tokens de contexto o modelo não cabe inteiro na GPU.*O maior contexto que cabe é 22\.528 tokens/,
+    );
+    const ctx = within(dialog).getByRole<HTMLSelectElement>("combobox", { name: "Contexto" });
+    expect(ctx.value).toBe("40960");
+    expect([...ctx.options].map((o) => o.textContent)).toContain(
+      "Maior que cabe na GPU (22.528 tokens)",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Usar 22.528 tokens" }));
     await waitFor(() =>
-      expect(props.onAction).toHaveBeenCalledWith({
-        kind: "load",
-        runtimeId: "llamacpp",
+      expect(props.assistant).toHaveBeenLastCalledWith({
         modelId: MODEL,
+        contextSize: 22528,
+        kvCache: "f16",
       }),
     );
-    cleanup();
-    renderDashboard();
-    fireEvent.click(screen.getByRole("button", { name: "Carregar" }));
-    expect(await screen.findByRole("dialog", { name: "Assistente de memória" })).toBeTruthy();
+  });
+
+  it("opens on the user's own last choice", async () => {
+    const chosen = { ...view().profiles[0]!.profile, contextSize: 16384, kvCache: "q8_0" as const };
+    const props = renderDashboard({
+      assistant: vi.fn(async () => view({ lastChosen: chosen })),
+    });
+    await openAssistant();
+    await waitFor(() =>
+      expect(props.assistant).toHaveBeenLastCalledWith({
+        modelId: MODEL,
+        contextSize: 16384,
+        kvCache: "q8_0",
+      }),
+    );
   });
 });
 
@@ -301,11 +356,17 @@ describe("Assistente de memória: words", () => {
     ).toBe("Falhou aqui: Sem memória");
   });
 
-  it("offers the model's own context first, then the smaller fixed ones", () => {
+  it("offers the model's maximum first, the largest that fits, then the smaller fixed ones", () => {
     expect(contextChoices(16384).map((c) => c.label)).toEqual([
-      "Padrão do modelo (16.384 tokens)",
-      "4.096 tokens",
+      "Máximo do modelo (16.384 tokens)",
       "8.192 tokens",
+      "4.096 tokens",
+    ]);
+    expect(contextChoices(40960, 22528).map((c) => c.value)).toEqual([
+      40960, 32768, 22528, 16384, 8192, 4096,
+    ]);
+    expect(contextChoices(40960, 8192).map((c) => c.value)).toEqual([
+      40960, 32768, 16384, 8192, 4096,
     ]);
     expect(contextChoices(null)).toHaveLength(4);
   });

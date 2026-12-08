@@ -255,6 +255,37 @@ describe("Assistente de memória: profile log", () => {
     expect(again.speedFactor("other|8|32")).toBeNull();
   });
 
+  it("only a profile picked in the Assistente is the user's choice (ADR-0017)", async () => {
+    // Written before ADR-0017: no flag, an 8k context that came from the old default.
+    const legacy = [
+      {
+        file: "f",
+        machine: "m",
+        profile: p,
+        outcome: "ok",
+        error: null,
+        estimatedTps: null,
+        tokensPerSecond: 20,
+        at: "2026-12-01T10:00:00.000Z",
+      },
+    ];
+    const store = createMemoryProfileStore(legacy);
+    const log = createProfileLog(store);
+    await log.start();
+    expect(log.lastWorking("f", "m")).toEqual(p);
+    expect(log.lastChosen("f", "m")).toBeNull();
+
+    const picked = { ...p, contextSize: 16384 };
+    await log.recordLoad("f", "m", picked, { ok: true, estimatedTps: 30 }, true);
+    await log.recordSpeed("f", "m", picked, 25);
+    // A plain load of the default afterwards is newer, but not a choice.
+    await log.recordLoad("f", "m", { ...p, contextSize: 40960 }, { ok: true, estimatedTps: 30 });
+    const again = createProfileLog(store);
+    await again.start();
+    expect(again.lastWorking("f", "m")?.contextSize).toBe(40960);
+    expect(again.lastChosen("f", "m")).toEqual(picked);
+  });
+
   it("an unreadable file starts empty", async () => {
     const log = createProfileLog(createMemoryProfileStore({ nope: true }));
     await log.start();
@@ -301,6 +332,50 @@ describe("Assistente de memória: view", () => {
     expect(again.profiles[0]!.measured).toMatchObject({ outcome: "ok", tokensPerSecond: 30 });
     expect(again.profiles[0]!.calibrated).toBe(true);
     expect(again.lastWorking).toEqual(first.profiles[0]!.profile);
+  });
+});
+
+describe("Assistente de memória: full context by default (ADR-0017)", () => {
+  const input = async (vramFreeGb: number, contextSize?: number) => {
+    const log = createProfileLog(createMemoryProfileStore());
+    await log.start();
+    return {
+      modelId: "gguf/m.gguf",
+      summary: dense8b,
+      machine: machine(vramFreeGb, 10, Math.max(8, vramFreeGb)),
+      contextSize,
+      kvCache: "f16" as const,
+      fileKey: "f",
+      machineKey: "m",
+      log,
+      command: () => Promise.resolve("x"),
+    };
+  };
+
+  it("opens at the model's own maximum; nothing more to say when it fits", async () => {
+    const v = await buildAssistantView(await input(23));
+    expect(v.contextSize).toBe(dense8b.contextLength);
+    expect(v.profiles[0]!.kind).toBe("gpu");
+    expect(v.largestFit).toBeNull();
+    expect(v.lastChosen).toBeNull();
+  });
+
+  it("when the maximum doesn't fit on the GPU, finds the largest context that does", async () => {
+    const v = await buildAssistantView(await input(7.5));
+    expect(v.contextSize).toBe(40960);
+    expect(v.profiles.some((x) => x.kind === "gpu")).toBe(false);
+    const fit = v.largestFit!;
+    expect(fit % 1024).toBe(0);
+    expect(fit).toBeGreaterThanOrEqual(2048);
+    expect(fit).toBeLessThan(40960);
+    const at = async (c: number) => (await buildAssistantView(await input(7.5, c))).profiles;
+    expect((await at(fit)).some((x) => x.kind === "gpu")).toBe(true);
+    expect((await at(fit + 1024)).some((x) => x.kind === "gpu")).toBe(false);
+  });
+
+  it("no largest fit when not even 2048 tokens fit", async () => {
+    const v = await buildAssistantView(await input(1));
+    expect(v.largestFit).toBeNull();
   });
 });
 

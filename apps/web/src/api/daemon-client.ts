@@ -179,11 +179,9 @@ async function getStorage(baseUrl: string): Promise<StorageView> {
 }
 
 async function getAssistant(baseUrl: string, q: AssistantQuery): Promise<AssistantView> {
-  const qs = new URLSearchParams({
-    modelId: q.modelId,
-    contextSize: String(q.contextSize),
-    kvCache: q.kvCache,
-  });
+  const qs = new URLSearchParams({ modelId: q.modelId, kvCache: q.kvCache });
+  // Left out: the model's own maximum (ADR-0017).
+  if (q.contextSize !== undefined) qs.set("contextSize", String(q.contextSize));
   let res: Response;
   try {
     res = await fetch(`${baseUrl}/api/llamacpp/assistant?${qs.toString()}`);
