@@ -51,6 +51,20 @@ describe.runIf(process.platform === "win32")(
       expect(JSON.parse(stderrTail.trim())).toEqual(args);
     }, 30_000);
 
+    it("hands the Runtime the variables asked for, never the launcher's own (ADR-0017)", async () => {
+      const runner = createNodeCommandRunner([node]);
+      const child = await runner.spawn(
+        node,
+        [
+          "-e",
+          "console.error(JSON.stringify({ ctx: process.env.OLLAMA_CONTEXT_LENGTH, launch: Object.keys(process.env).filter((k) => k.toUpperCase().startsWith('REATOR_LAUNCH')) }))",
+        ],
+        { env: { OLLAMA_CONTEXT_LENGTH: "8192" } },
+      );
+      const { stderrTail } = await child.exited;
+      expect(JSON.parse(stderrTail.trim())).toEqual({ ctx: "8192", launch: [] });
+    }, 30_000);
+
     it("reports a Runtime that dies on its own, with what it printed to stderr", async () => {
       const runner = createNodeCommandRunner([node]);
       const child = await runner.spawn(node, [

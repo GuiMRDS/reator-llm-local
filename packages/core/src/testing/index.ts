@@ -1,4 +1,4 @@
-export { FakeProvider, fakeModel, type FakeProviderOptions } from "./fake-provider.ts";
+export { FAKE_ROOT, FakeProvider, fakeModel, type FakeProviderOptions } from "./fake-provider.ts";
 export {
   createRecordingCommandRunner,
   type RecordingCommandRunner,

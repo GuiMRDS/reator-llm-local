@@ -94,6 +94,8 @@ try {
   $opts = @{ FilePath = $env:REATOR_LAUNCH_FILE; WindowStyle = 'Hidden'; PassThru = $true
              RedirectStandardError = $env:REATOR_LAUNCH_LOG; RedirectStandardOutput = $env:REATOR_LAUNCH_OUT }
   if ($quoted.Count -gt 0) { $opts.ArgumentList = $quoted -join ' ' }
+  # The Runtime inherits this environment: the launcher's own variables are not its business.
+  'FILE','ARGS','LOG','OUT' | ForEach-Object { Remove-Item "Env:REATOR_LAUNCH_$_" -ErrorAction SilentlyContinue }
   $p = Start-Process @opts
   @{ pid = $p.Id } | ConvertTo-Json -Compress
 } catch {

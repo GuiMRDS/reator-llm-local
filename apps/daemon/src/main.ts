@@ -205,6 +205,7 @@ const ollama = new OllamaProvider({
   modelsDir: process.env.OLLAMA_MODELS ?? path.join(home, ".ollama", "models"),
   runner,
   contextLimit: () => settings.context.ollama,
+  stateFile: path.join(dataDir, "ollama.json"),
 });
 
 /** Before an Ollama load at full context: does it fit the free memory? (ADR-0017) */

@@ -1,5 +1,5 @@
 import { ActionCancelledError } from "../errors.ts";
-import { access, readdir, readFile } from "node:fs/promises";
+import { access, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   OllamaModelName,
@@ -47,7 +47,23 @@ export interface OllamaProviderOptions {
    * its own maximum. Ollama started by someone else keeps its own setting.
    */
   contextLimit?: () => number | null;
+  /**
+   * Where the `ollama serve` the Reator started is remembered (pid and context), so a Daemon
+   * restarted while Ollama runs still knows it is its own and stops only that process.
+   */
+  stateFile?: string;
+  /** Whether a pid still runs (tests replace it). */
+  isAlive?: (pid: number) => boolean;
 }
+
+const pidAlive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+};
 
 /**
  * OLLAMA_CONTEXT_LENGTH for "no limit": Ollama gives each model the smaller of this and the
@@ -141,7 +157,10 @@ export class OllamaProvider implements RuntimeProvider {
   private readonly pollMs: number;
   private exePath: string | null = null;
   /** The `ollama serve` this Daemon started, if any. */
-  private own: { pid: number | undefined; killedByUs: boolean } | null = null;
+  /** The `ollama serve` the Reator started; `adopted` when a previous Daemon started it. */
+  private own: { pid: number | undefined; killedByUs: boolean; adopted?: boolean } | null = null;
+  /** The state file was read already (once per Daemon). */
+  private stateRead = false;
   /** OLLAMA_CONTEXT_LENGTH of the `ollama serve` the Reator started; null = unknown. */
   private startedContext: number | null = null;
   private crash: ProviderStatus["crash"] = null;
@@ -175,10 +194,44 @@ export class OllamaProvider implements RuntimeProvider {
 
   private isUp = () => answers(`${this.base}/api/version`, this.t.probeMs);
 
+  /** Writes (or, with null, removes) the pid and context of the Ollama the Reator started. */
+  private async saveState(pid: number | null) {
+    const file = this.opts.stateFile;
+    if (!file) return;
+    try {
+      if (pid === null) await unlink(file);
+      else await writeFile(file, JSON.stringify({ pid, context: this.startedContext }));
+    } catch {
+      // a convenience: without it a restarted Daemon only treats Ollama as started elsewhere
+    }
+  }
+
+  /** A previous Daemon started this Ollama and its process still runs: it is ours. */
+  private async adopt() {
+    if (this.own || this.stateRead || !this.opts.stateFile) return;
+    this.stateRead = true;
+    try {
+      const s = JSON.parse(await readFile(this.opts.stateFile, "utf8")) as {
+        pid?: unknown;
+        context?: unknown;
+      };
+      const alive = this.opts.isAlive ?? pidAlive;
+      if (typeof s.pid === "number" && Number.isInteger(s.pid) && s.pid > 0 && alive(s.pid)) {
+        this.own = { pid: s.pid, killedByUs: false, adopted: true };
+        this.startedContext = typeof s.context === "number" ? s.context : null;
+        return;
+      }
+    } catch {
+      return; // no file
+    }
+    await this.saveState(null);
+  }
+
   async status(): Promise<ProviderStatus> {
     if (!(await this.isUp())) {
       return { running: false, externallyStarted: false, instances: [], crash: this.crash };
     }
+    await this.adopt();
     this.crash = null;
     let instances: LoadedInstanceInfo[] = [];
     try {
@@ -300,6 +353,7 @@ export class OllamaProvider implements RuntimeProvider {
    * known), a model not on disk, or a header that doesn't say its maximum.
    */
   async contextEstimate(modelId: string): Promise<OllamaContextEstimate | null> {
+    await this.adopt();
     if (!this.own || this.startedContext === null) return null;
     if (!OllamaModelName.safeParse(modelId).success) return null;
     const root = path.join(this.opts.modelsDir, "manifests");
@@ -413,10 +467,15 @@ export class OllamaProvider implements RuntimeProvider {
     const child = await this.opts.runner.spawn(exe, ["serve"], { env });
     const own = { pid: child.pid, killedByUs: false };
     this.own = own;
+    this.stateRead = true;
+    await this.saveState(child.pid ?? null);
 
     let exitedEarly: string | null = null;
     void child.exited.then(({ code, stderrTail }) => {
-      if (this.own === own) this.own = null;
+      if (this.own === own) {
+        this.own = null;
+        void this.saveState(null);
+      }
       if (own.killedByUs) return;
       const tail = stderrTail.trim().split(/\r?\n/).slice(-5).join("\n");
       const how = code === null ? "fechou" : `saiu com código ${code}`;
@@ -452,10 +511,15 @@ export class OllamaProvider implements RuntimeProvider {
         intervalMs: this.pollMs,
       });
 
+    await this.adopt();
     if (this.own?.pid) {
-      this.own.killedByUs = true;
-      await this.opts.runner.killTree(this.own.pid);
+      const own = this.own;
+      own.killedByUs = true;
+      // Adopted: not our child any more, so end that pid only if it still is ollama.exe.
+      if (own.adopted) await this.opts.runner.killPid(own.pid!, OLLAMA_SERVER_IMAGE);
+      else await this.opts.runner.killTree(own.pid!);
       this.own = null;
+      await this.saveState(null);
       if (await down()) return;
     }
     // Started externally (or something respawned it): the tray app restarts the server, so kill both.
