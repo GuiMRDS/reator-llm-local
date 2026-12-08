@@ -1,0 +1,25 @@
+# Novidades
+
+Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Cada função aponta para a decisão (ADR) que a explica.
+
+## [1.0.0] - a definir
+
+A primeira versão para baixar: um painel local para ver e controlar o Ollama, o LM Studio e o llama.cpp sem usar o terminal. Tudo roda em `127.0.0.1` e nenhum dado sai da máquina.
+
+### Adicionado
+
+- **Instalador e versão portátil para Windows** (x64): o instalador é por usuário, sem pedir administrador; os dois usam a mesma pasta de dados. A desinstalação mantém o histórico, a não ser que você marque "apagar também meu histórico", e nunca toca em modelos nem runtimes. O executável ainda não é assinado: veja "Baixar" no README ([ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md), [ADR-0009](docs/adr/0009-daemon-in-a-utility-process.md)).
+- **Controle**: ligar e desligar runtimes, carregar e descarregar modelos e cancelar o que está ligando ou carregando, desfazendo o que começou sem tocar nos arquivos do modelo. Os runtimes rodam sem janelas de terminal e fora da árvore de processos do Reator, então fechar o app nunca desliga um runtime ([ADR-0002](docs/adr/0002-standalone-daemon-on-fixed-localhost-port.md), [ADR-0003](docs/adr/0003-runtime-on-off-semantics.md), [ADR-0006](docs/adr/0006-runtimes-start-outside-the-daemon-tree.md)).
+- **Desktop na bandeja**: fechar a janela só a esconde, e o Reator segue medindo métricas e histórico até você clicar em **Sair** ([ADR-0001](docs/adr/0001-electron-as-thin-desktop-shell.md), [ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md)).
+- **Desempenho**: CPU, memória, disco, rede e GPU no formato do Gerenciador de Tarefas, ao lado de quanto da máquina cada runtime usa, com gráficos dos últimos 60 s que também viram tabela ([ADR-0005](docs/adr/0005-windows-metrics-from-one-cim-loop.md)).
+- **Teste de modelo**: uma pergunta curta a um modelo que já está na memória, com a resposta, o tempo até o primeiro token e os tokens por segundo; em modelos de embedding, as dimensões. Nunca carrega um modelo e o Histórico guarda só os números ([ADR-0010](docs/adr/0010-model-test-one-question.md)).
+- **llama.cpp gerenciado pelo Reator**: um `llama-server` por modelo carregado, a partir de um Perfil de execução fechado; o Reator nunca baixa programas ([ADR-0014](docs/adr/0014-llamacpp-managed-runtime.md)).
+- **Assistente de memória**: lê o arquivo GGUF e a memória livre e propõe perfis (Tudo na GPU, Experts na RAM, Parcial, Experts no disco), com a memória estimada, a velocidade esperada e o comando exato; nunca passa da memória livre menos uma margem e lembra o que cada perfil mediu ([ADR-0015](docs/adr/0015-memory-assistant.md)).
+- **Contexto completo por padrão**: cada modelo usa o contexto máximo dele; limitar é uma escolha sua em Configurar ([ADR-0017](docs/adr/0017-full-context-by-default.md)).
+- **Armazenamento**: o espaço de cada disco e quanto os modelos ocupam, **Apagar** com confirmação (Ollama pela própria API, GGUF para a Lixeira) e a lista **Removidos**, com o comando para baixar de novo e **Recuperar** da Lixeira, do Hugging Face ou pelo Ollama, sem nunca escrever por cima de um arquivo ([ADR-0016](docs/adr/0016-delete-and-download-models.md)).
+- **Servidores**: todo servidor de IA que responde nesta máquina e os endereços que você adicionar, só para consultar, com **Testar conexão** ([ADR-0008](docs/adr/0008-any-machine-server-optional.md), [ADR-0010](docs/adr/0010-model-test-one-question.md)).
+- **Histórico**: a linha do tempo do que aconteceu, o uso de cada modelo e os tokens gastos, guardados pelo Daemon entre reinícios ([ADR-0004](docs/adr/0004-activity-history-kept-by-the-daemon.md)).
+- **Servidor MCP** para agentes (Claude Code, Claude Desktop, OpenCode, Cursor, VS Code), desligado por padrão, em três níveis: desligado, só leitura e controle. No nível controle, cada pedido de um agente aparece na tela e no Histórico ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md), [ADR-0012](docs/adr/0012-mcp-permission-levels-and-control.md)).
+- **Gateway** para agentes de código usarem os modelos locais pelo Reator, com tokens e velocidade medidos por agente e por modelo. Vem desligado, nunca liga um runtime e nunca guarda o texto ([ADR-0013](docs/adr/0013-gateway-for-agents.md)).
+
+[1.0.0]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v1.0.0
