@@ -39,7 +39,16 @@ export const ActionKind = z.enum(["start", "stop", "load", "unload"]);
 export type ActionKind = z.infer<typeof ActionKind>;
 
 /** What holds a Runtime's lock: an Ação, or a Teste de modelo (ADR-0010). */
-export const PendingKind = z.enum(["start", "stop", "load", "unload", "test", "delete", "pull"]);
+export const PendingKind = z.enum([
+  "start",
+  "stop",
+  "load",
+  "unload",
+  "test",
+  "delete",
+  "pull",
+  "recover",
+]);
 export type PendingKind = z.infer<typeof PendingKind>;
 
 export const PendingAction = z.object({
@@ -139,6 +148,16 @@ export const Action = z.discriminatedUnion("kind", [
   }),
   /** Downloads an Ollama model again (ADR-0016); "cancel" stops it. */
   z.object({ kind: z.literal("pull"), runtimeId: z.string(), modelId: OllamaModelName }),
+  /**
+   * Brings a removed model back (ADR-0016): GGUFs from the Recycle Bin, else downloaded from
+   * `repo` on Hugging Face; Ollama models downloaded again. Only the user asks; "cancel" stops it.
+   */
+  z.object({
+    kind: z.literal("recover"),
+    runtimeId: z.string(),
+    modelId: z.string().min(1).max(500),
+    repo: HfRepo.optional(),
+  }),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -204,6 +223,8 @@ export const ActivityKind = z.enum([
   "deleted",
   /** An Ollama model was downloaded again (ADR-0016). */
   "pulled",
+  /** A removed model came back: from the Recycle Bin or downloaded (ADR-0016). */
+  "recovered",
 ]);
 export type ActivityKind = z.infer<typeof ActivityKind>;
 
@@ -689,6 +710,13 @@ export const StorageModel = z.object({
 });
 export type StorageModel = z.infer<typeof StorageModel>;
 
+/**
+ * How "Recuperar" would bring a removed model back now: from the Recycle Bin, a download from
+ * Hugging Face, the Runtime's own download (Ollama), or only the command to copy.
+ */
+export const Recovery = z.enum(["recycle", "download", "pull", "command"]);
+export type Recovery = z.infer<typeof Recovery>;
+
 /** One entry of Removidos: a model that left the disk. Never the model itself. */
 export const RemovedModel = z.object({
   id: z.number(),
@@ -699,6 +727,8 @@ export const RemovedModel = z.object({
   /** "reator": deleted by the button; "outside": it vanished from the Runtime's listing. */
   how: z.enum(["reator", "outside"]),
   reinstall: ReinstallHint,
+  /** Filled by GET /api/storage (read at that moment); never stored. */
+  recovery: Recovery.optional(),
 });
 export type RemovedModel = z.infer<typeof RemovedModel>;
 
@@ -711,6 +741,8 @@ export const StorageView = z.object({
   removed: z.array(RemovedModel),
   /** Runtimes that can download a removed model again (Ollama). */
   pullable: z.array(z.string()),
+  /** Runtimes whose removed models "Recuperar" can bring back. */
+  recoverable: z.array(z.string()).default([]),
 });
 export type StorageView = z.infer<typeof StorageView>;
 

@@ -270,6 +270,39 @@ describe("Armazenamento (ADR-0016)", () => {
     ]);
     expect(view.pullable).toEqual(["ollama", "llamacpp"]);
   });
+
+  it("says how Recuperar would bring each removed model back, read now", async () => {
+    const ollama = new FakeProvider({ id: "ollama", diskNeedsRunning: true });
+    const llama = new FakeProvider({ id: "llamacpp", recovers: true, models: [fakeModel("a")] });
+    await llama.deleteModel("a"); // in the fake Recycle Bin
+    const entry = (modelId: string, runtimeId: string, repo: string | null, id: number) => ({
+      id,
+      runtimeId,
+      modelId,
+      sizeBytes: 1,
+      removedAt: "2026-12-07T00:00:00.000Z",
+      how: "reator" as const,
+      reinstall: { command: null, repo, guessed: false },
+    });
+    const view = await storageView({
+      providers: [ollama, llama],
+      snapshot: () => ({ runtimes: [] }),
+      removed: () => [
+        entry("a", "llamacpp", null, 1),
+        entry("b", "llamacpp", "u/B-GGUF", 2),
+        entry("c", "llamacpp", null, 3),
+        entry("q:8b", "ollama", null, 4),
+      ],
+      space: async () => null,
+    });
+    expect(view.removed.map((e) => [e.modelId, e.recovery])).toEqual([
+      ["a", "recycle"],
+      ["b", "download"],
+      ["c", "command"],
+      ["q:8b", "pull"],
+    ]);
+    expect(view.recoverable).toEqual(["ollama", "llamacpp"]);
+  });
 });
 
 describe("the way back (ADR-0016)", () => {

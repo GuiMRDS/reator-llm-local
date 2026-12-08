@@ -27,6 +27,24 @@ export function folderLabels(dirs: string[]): string[] {
 }
 
 /**
+ * Where a model id ("<folder label>/<relative path>") points, even when the file is gone:
+ * recovering a removed model puts it back there (ADR-0016). Null for an id outside the folders
+ * or one that climbs out of its folder.
+ */
+export function fileForId(dirs: string[], modelId: string): string | null {
+  const labels = folderLabels(dirs);
+  for (const [i, label] of labels.entries()) {
+    if (!modelId.startsWith(`${label}/`)) continue;
+    const rel = modelId.slice(label.length + 1);
+    if (!rel.toLowerCase().endsWith(".gguf")) return null;
+    const dir = path.resolve(dirs[i]!);
+    const file = path.resolve(dir, ...rel.split("/"));
+    return file.startsWith(dir + path.sep) ? file : null;
+  }
+  return null;
+}
+
+/**
  * The .gguf models in the user's folders (recursive). Vision projectors (`mmproj*`) are not
  * models; a split model shows once, as its first part, with the size of all parts.
  */

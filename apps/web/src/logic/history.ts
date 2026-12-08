@@ -208,4 +208,6 @@ export const activityColor: Record<ActivityEvent["kind"], string> = {
   deleted: "var(--err)",
   /** Downloaded again: the machine's disk, the machine's color. */
   pulled: "var(--coolant)",
+  /** Back on the disk (ADR-0016): the machine's color, like a download. */
+  recovered: "var(--coolant)",
 };

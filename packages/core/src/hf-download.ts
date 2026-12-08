@@ -1,0 +1,150 @@
+/**
+ * Downloading GGUF files from Hugging Face to bring a removed model back (ADR-0016). Only
+ * `huggingface.co`, only `.gguf` names, only into the folder the model left: the file is written
+ * as `<name>.part` and renamed when complete, so a half-downloaded GGUF never looks like a model.
+ */
+import { open, rename, statfs, unlink } from "node:fs/promises";
+import path from "node:path";
+import { ActionCancelledError } from "./errors.ts";
+import type { PullProgress } from "./provider.ts";
+
+const HOST = "https://huggingface.co";
+const REPO = /^[\w.-]+\/[\w.-]+$/;
+const GGUF_NAME = /^[\w.-]+\.gguf$/i;
+/** Room left on the drive after the download. */
+const SPARE_BYTES = 1e9;
+
+type Fetch = typeof fetch;
+
+export interface HfFile {
+  /** Path inside the repository ("Q4_K_M/model-00001-of-00002.gguf"). */
+  path: string;
+  sizeBytes: number;
+}
+
+interface TreeEntry {
+  type?: string;
+  path?: string;
+  size?: number;
+  lfs?: { size?: number };
+}
+
+/** The repository's files, from its public listing (every folder, every page). */
+export async function listHfFiles(repo: string, fetchFn: Fetch = fetch): Promise<HfFile[]> {
+  if (!REPO.test(repo)) throw new Error(`Repositório inválido: ${repo}`);
+  const files: HfFile[] = [];
+  let url: string | null = `${HOST}/api/models/${repo}/tree/main?recursive=true`;
+  for (let page = 0; url && page < 20; page++) {
+    const res: Response = await fetchFn(url, { signal: AbortSignal.timeout(20_000) });
+    if (res.status === 404 || res.status === 401) {
+      throw new Error(`O repositório ${repo} não existe no Hugging Face (ou é privado).`);
+    }
+    if (!res.ok) throw new Error(`O Hugging Face respondeu ${res.status} ao listar ${repo}.`);
+    const body = (await res.json()) as TreeEntry[];
+    for (const e of Array.isArray(body) ? body : []) {
+      if (e.type !== "file" || typeof e.path !== "string") continue;
+      files.push({ path: e.path, sizeBytes: e.lfs?.size ?? e.size ?? 0 });
+    }
+    const next = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get("link") ?? "");
+    url = next?.[1]?.startsWith(`${HOST}/`) ? next[1] : null;
+  }
+  return files;
+}
+
+/** Where each wanted file name lives in the repository; throws naming the ones missing. */
+export function locate(files: HfFile[], names: string[], repo: string): HfFile[] {
+  return names.map((name) => {
+    const found = files.filter(
+      (f) => path.posix.basename(f.path).toLowerCase() === name.toLowerCase(),
+    );
+    // The shortest path wins (the file at the root over a copy in a subfolder).
+    const best = found.sort((a, b) => a.path.length - b.path.length)[0];
+    if (!best) throw new Error(`${name} não está no repositório ${repo}. Confira o repositório.`);
+    return best;
+  });
+}
+
+const freeBytes = async (dir: string): Promise<number | null> => {
+  try {
+    const s = await statfs(dir);
+    return Number(s.bavail) * Number(s.bsize);
+  } catch {
+    return null;
+  }
+};
+
+export interface HfDownloadOptions {
+  repo: string;
+  /** Absolute destinations; their names are looked up in the repository. */
+  targets: string[];
+  signal: AbortSignal;
+  onProgress: (p: PullProgress) => void;
+  fetch?: Fetch;
+  /** Free bytes on the destination's drive (tests); statfs by default. */
+  free?: (dir: string) => Promise<number | null>;
+}
+
+/**
+ * Downloads every target, one after the other. Refuses before writing anything when a name
+ * isn't a GGUF, a file is missing from the repository or the drive lacks room. Throws
+ * ActionCancelledError when `signal` aborts, leaving no `.part` behind.
+ */
+export async function downloadFromHf(o: HfDownloadOptions): Promise<void> {
+  const fetchFn = o.fetch ?? fetch;
+  const names = o.targets.map((t) => path.basename(t));
+  for (const n of names) {
+    if (!GGUF_NAME.test(n)) throw new Error(`Só arquivos .gguf são baixados: ${n}`);
+  }
+  const files = locate(await listHfFiles(o.repo, fetchFn), names, o.repo);
+  const total = files.reduce((s, f) => s + f.sizeBytes, 0);
+  const dir = path.dirname(o.targets[0]!);
+  const free = await (o.free ?? freeBytes)(dir);
+  if (free !== null && free < total + SPARE_BYTES) {
+    const gb = (b: number) => `${(b / 1e9).toFixed(1).replace(".", ",")} GB`;
+    throw new Error(`Falta espaço: o modelo tem ${gb(total)} e há ${gb(free)} livres.`);
+  }
+
+  let done = 0;
+  // Parts this call completed: a failure later takes them away too (no partial split model).
+  const written: string[] = [];
+  for (const [i, f] of files.entries()) {
+    const target = o.targets[i]!;
+    const part = `${target}.part`;
+    const url = `${HOST}/${o.repo}/resolve/main/${f.path.split("/").map(encodeURIComponent).join("/")}`;
+    let handle: Awaited<ReturnType<typeof open>> | null = null;
+    try {
+      const res = await fetchFn(url, { signal: o.signal });
+      if (!res.ok || !res.body) {
+        throw new Error(`O Hugging Face respondeu ${res.status} ao baixar ${f.path}.`);
+      }
+      handle = await open(part, "w");
+      const reader = res.body.getReader();
+      let fileDone = 0;
+      for (;;) {
+        const { done: end, value } = await reader.read();
+        if (end) break;
+        await handle.write(value);
+        fileDone += value.byteLength;
+        o.onProgress({
+          completed: done + fileDone,
+          total,
+          status: files.length > 1 ? `parte ${i + 1} de ${files.length}` : "baixando",
+        });
+      }
+      await handle.close();
+      handle = null;
+      if (f.sizeBytes > 0 && fileDone !== f.sizeBytes) {
+        throw new Error(`O download de ${f.path} veio incompleto.`);
+      }
+      await rename(part, target);
+      written.push(target);
+      done += fileDone;
+    } catch (err) {
+      await handle?.close().catch(() => {});
+      await unlink(part).catch(() => {});
+      for (const w of written) await unlink(w).catch(() => {});
+      if (o.signal.aborted) throw new ActionCancelledError();
+      throw err;
+    }
+  }
+}

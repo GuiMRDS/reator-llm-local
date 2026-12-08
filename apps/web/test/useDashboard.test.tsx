@@ -30,7 +30,13 @@ function fakeClient() {
   let failWith: DaemonError | null = null;
   let cleared = 0;
   const forgotten: number[] = [];
-  const storageView: StorageView = { drives: [], models: [], removed: [], pullable: ["ollama"] };
+  const storageView: StorageView = {
+    drives: [],
+    models: [],
+    removed: [],
+    pullable: ["ollama"],
+    recoverable: ["ollama"],
+  };
   let usageCleared = 0;
   const client: DaemonClient = {
     connect(h) {
@@ -430,7 +436,13 @@ describe("Histórico", () => {
       first = result.current.refreshStorage();
       second = result.current.refreshStorage();
     });
-    const view = (pullable: string[]) => ({ drives: [], models: [], removed: [], pullable });
+    const view = (pullable: string[]) => ({
+      drives: [],
+      models: [],
+      removed: [],
+      pullable,
+      recoverable: [],
+    });
     await act(async () => {
       answers.at(-1)!(view(["new"]));
       await second;

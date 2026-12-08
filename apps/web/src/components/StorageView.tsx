@@ -15,7 +15,6 @@ import {
   driveWarning,
   goesToRecycleBin,
   modelsTotal,
-  pullHint,
   pullsNow,
   removedHow,
   runtimeName,
@@ -25,6 +24,7 @@ import { formatBytes } from "../logic/present.ts";
 import { CopyField } from "./CopyField.tsx";
 import { Dialog } from "./Dialog.tsx";
 import { Icon } from "./Icon.tsx";
+import { RecoverButton } from "./RecoverButton.tsx";
 
 export interface StorageViewProps {
   storage: Storage | null;
@@ -234,7 +234,10 @@ export function StorageView({
             <div className="table sto-removed">
               <div className="hist-bar">
                 <span className="label">Removidos</span>
-                <p>Modelos que saíram do disco, com o comando para baixar de novo.</p>
+                <p>
+                  Modelos que saíram do disco: recupere da Lixeira, baixe de novo ou copie o
+                  comando.
+                </p>
               </div>
               <div className="tbody">
                 {storage.removed.length === 0 ? (
@@ -245,8 +248,6 @@ export function StorageView({
                 ) : (
                   <ul className="sto-list sto-gone" aria-label="Removidos">
                     {storage.removed.map((e) => {
-                      const pull = pullHint(e, storage, snapshot);
-                      const canPull = storage.pullable.includes(e.runtimeId);
                       return (
                         <li key={e.id}>
                           <div className="sto-name">
@@ -263,22 +264,7 @@ export function StorageView({
                             <p className="sto-dim">Sem comando conhecido para baixar de novo.</p>
                           )}
                           <div className="sto-gone-actions">
-                            {canPull && (
-                              <button
-                                className="btn sm primary"
-                                disabled={!pull.ok}
-                                title={pull.hint ?? undefined}
-                                onClick={() =>
-                                  onAction({
-                                    kind: "pull",
-                                    runtimeId: e.runtimeId,
-                                    modelId: e.modelId,
-                                  })
-                                }
-                              >
-                                Baixar de novo
-                              </button>
-                            )}
+                            <RecoverButton entry={e} snapshot={snapshot} onAction={onAction} />
                             <button
                               className="btn sm"
                               aria-label={`Esquecer ${e.modelId}`}
@@ -286,7 +272,6 @@ export function StorageView({
                             >
                               Esquecer
                             </button>
-                            {canPull && pull.hint && <span className="sto-dim">{pull.hint}</span>}
                           </div>
                         </li>
                       );
