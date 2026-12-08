@@ -218,6 +218,7 @@ buildAssistantView({ modelId, summary, machine, contextSize, kvCache, fileKey, m
 - `GET /api/usage` → `UsageView`.
 - `GET /api/storage` → `StorageView` (ADR-0016): each drive holding models (`fs.statfs`; `low` below 10% or 20 GB free), every model with its size, the bytes a delete frees, the download-again command and why "Apagar" is blocked, the Removidos list and the Runtimes that can `pull`. `POST /api/removed/forget` `{ id }` takes an entry out of Removidos (400 bad id, 404 unknown). `RemovedLog` (`packages/core/src/storage.ts`) keeps `removed.json`: deletes the Supervisor reports, and models that vanish from a Runtime between two listings in the same online/offline state ("sumiu fora do Reator").
 - `POST /api/usage/clear` → forgets the Gateway's token counts (`usage.json`); never touches models or the history.
+- `GET /api/ollama/load-check?modelId` → `{ check: OllamaLoadCheck | null }` (ADR-0017): whether an Ollama load at the context Ollama will use fits the free memory, and the largest limit that would; null when unknown.
 - `GET /api/llamacpp/assistant?modelId&contextSize?&kvCache=f16` → `AssistantView` (ADR-0015; without `contextSize`, the model's maximum, and `largestFit` when that doesn't fit on the GPU, ADR-0017); 400 for a bad query, 404 with the reason for an unknown model or an unreadable header.
 - `GET|POST /gateway/<runtimeId>/<route>` → the Gateway (ADR-0013), below.
 - `/mcp` → the MCP endpoint (ADR-0011, ADR-0012), below.

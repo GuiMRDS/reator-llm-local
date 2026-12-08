@@ -4,6 +4,7 @@ import type {
   ActivityEvent,
   AssistantQuery,
   AssistantView,
+  OllamaLoadCheck,
   ExecutionProfile,
   LocalServer,
   Metrics,
@@ -68,6 +69,13 @@ export interface Dashboard {
   ) => Promise<string | null>;
   /** The Assistente de memória for a llama.cpp model; throws with the reason in pt-BR. */
   assistant: (q: AssistantQuery) => Promise<AssistantView>;
+  /** Before an Ollama load (ADR-0017): whether it fits; null when unknown. */
+  ollamaLoadCheck: (modelId: string) => Promise<OllamaLoadCheck | null>;
+  /**
+   * Saves Ollama's context limit, restarts Ollama (the variable is read when it starts) and
+   * loads the model; resolves with the problem in pt-BR, or null.
+   */
+  limitAndReload: (limit: number, modelId: string) => Promise<string | null>;
   /** Loads a llama.cpp model with a profile; resolves with the problem, or null. */
   loadWithProfile: (
     runtimeId: string,
@@ -259,6 +267,24 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     }
   }, []);
 
+  const ollamaLoadCheck = useCallback(
+    (modelId: string) => clientRef.current.ollamaLoadCheck?.(modelId) ?? Promise.resolve(null),
+    [],
+  );
+
+  const limitAndReload = useCallback(async (limit: number, modelId: string) => {
+    const c = clientRef.current;
+    try {
+      await c.saveSettings({ context: { ollama: limit } });
+      await c.perform({ kind: "stop", runtimeId: "ollama" });
+      await c.perform({ kind: "start", runtimeId: "ollama" });
+      await c.perform({ kind: "load", runtimeId: "ollama", modelId });
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+  }, []);
+
   const setContextLimit = useCallback(
     async (runtimeId: "ollama" | "lmstudio", limit: number | null) => {
       try {
@@ -294,6 +320,8 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     settings,
     setLlamaCpp,
     setContextLimit,
+    ollamaLoadCheck,
+    limitAndReload,
     assistant,
     loadWithProfile,
     setMcpLevel,

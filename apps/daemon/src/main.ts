@@ -22,6 +22,7 @@ import {
   createNodeCommandRunner,
   createSupervisor,
   buildAssistantView,
+  loadCheck,
   checkLlamaCppSettings,
   createFileProfileStore,
   createProfileLog,
@@ -199,13 +200,21 @@ async function assistant(q: AssistantQuery) {
   return view;
 }
 
+const ollama = new OllamaProvider({
+  exeCandidates: ollamaExes,
+  modelsDir: process.env.OLLAMA_MODELS ?? path.join(home, ".ollama", "models"),
+  runner,
+  contextLimit: () => settings.context.ollama,
+});
+
+/** Before an Ollama load at full context: does it fit the free memory? (ADR-0017) */
+async function ollamaLoadCheck(modelId: string) {
+  const estimate = await ollama.contextEstimate(modelId);
+  return estimate ? loadCheck(estimate, await machineNow(null)) : null;
+}
+
 const providers: RuntimeProvider[] = [
-  new OllamaProvider({
-    exeCandidates: ollamaExes,
-    modelsDir: process.env.OLLAMA_MODELS ?? path.join(home, ".ollama", "models"),
-    runner,
-    contextLimit: () => settings.context.ollama,
-  }),
+  ollama,
   new LmStudioProvider({
     lmsCandidates: lmsExes,
     modelsDir: path.join(home, ".lmstudio", "models"),
@@ -264,6 +273,7 @@ async function main() {
       runtimeId === llamacpp.id ? llamacpp.baseUrlFor(modelId) : null,
     checkLlamaCpp: (s) => checkLlamaCppSettings(s),
     assistant,
+    ollamaLoadCheck,
     onSettings: (next) => {
       const changed = JSON.stringify(next.llamacpp) !== JSON.stringify(settings.llamacpp);
       settings = next;

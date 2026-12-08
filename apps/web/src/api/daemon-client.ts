@@ -2,6 +2,7 @@ import {
   Action,
   ActivityEvent,
   AssistantView,
+  OllamaLoadCheck,
   type AssistantQuery,
   ApiError,
   LocalServer,
@@ -65,6 +66,8 @@ export interface DaemonClient {
   saveSettings(patch: SettingsPatch): Promise<void>;
   /** The Assistente de memória for a llama.cpp model (ADR-0015); throws DaemonError. */
   assistant?(q: AssistantQuery): Promise<AssistantView>;
+  /** Before an Ollama load (ADR-0017): whether it fits; null when unknown. */
+  ollamaLoadCheck?(modelId: string): Promise<OllamaLoadCheck | null>;
   /**
    * Teste de modelo on a Runtime's loaded model: the answer's tokens, then one result.
    * Throws DaemonError before streaming when the Daemon refuses (not loaded, busy…).
@@ -198,9 +201,24 @@ async function getAssistant(baseUrl: string, q: AssistantQuery): Promise<Assista
   return AssistantView.parse(body);
 }
 
+/** Null on any failure: the check only decides whether to ask before loading. */
+async function getOllamaLoadCheck(baseUrl: string, modelId: string) {
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/ollama/load-check?${new URLSearchParams({ modelId }).toString()}`,
+    );
+    if (!res.ok) return null;
+    const body = (await res.json()) as { check?: unknown };
+    return OllamaLoadCheck.nullable().parse(body.check ?? null);
+  } catch {
+    return null;
+  }
+}
+
 export function createDaemonClient(baseUrl = ""): DaemonClient {
   return {
     assistant: (q) => getAssistant(baseUrl, q),
+    ollamaLoadCheck: (modelId) => getOllamaLoadCheck(baseUrl, modelId),
     connect(h) {
       const es = new EventSource(`${baseUrl}/api/events`);
       es.onopen = () => h.onConnectionChange(true);

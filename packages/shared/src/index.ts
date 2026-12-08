@@ -122,7 +122,9 @@ export const HfRepo = z
 /** "qwen3:8b", "user/model:tag", "host/ns/model:tag": what `ollama pull` accepts. */
 export const OllamaModelName = z
   .string()
-  .regex(/^[\w.-]+(\/[\w.-]+){0,2}(:[\w.-]+)?$/, "Nome de modelo inválido.");
+  .regex(/^[\w.-]+(\/[\w.-]+){0,2}(:[\w.-]+)?$/, "Nome de modelo inválido.")
+  // "." and ".." are folder names, never parts of a model's name.
+  .refine((n) => !n.split(/[/:]/).some((p) => /^\.+$/.test(p)), "Nome de modelo inválido.");
 
 export const Action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("start"), runtimeId: z.string() }),
@@ -472,6 +474,22 @@ export type ContextLimit = z.infer<typeof ContextLimit>;
 
 /** The limits the user may pick in "Configurar" (null = máximo do modelo). */
 export const CONTEXT_LIMITS = [32768, 16384, 8192, 4096] as const;
+
+/**
+ * GET /api/ollama/load-check (ADR-0017): whether loading a model at the context Ollama will give
+ * it fits the free memory; when not, the largest limit of "Configurar" that would.
+ */
+export const OllamaLoadCheck = z.object({
+  contextLength: z.number(),
+  needBytes: z.number(),
+  freeBytes: z.number(),
+  fits: z.boolean(),
+  suggestedLimit: z.number().nullable(),
+});
+export type OllamaLoadCheck = z.infer<typeof OllamaLoadCheck>;
+
+/** Query of GET /api/ollama/load-check. */
+export const OllamaLoadCheckQuery = z.object({ modelId: OllamaModelName });
 
 export const ContextSettings = z.object({
   ollama: ContextLimit,
