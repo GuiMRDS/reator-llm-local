@@ -205,8 +205,11 @@ if ($WithOllama) {
     $url = "$Api/api/models/ollama/$([uri]::EscapeDataString($Model))/test"
     $test = Invoke-WebRequest $url -Method Post -ContentType "application/json" `
       -Body '{"prompt":"Responda apenas: OK"}' -UseBasicParsing -TimeoutSec 120
-    if ($test.Content -notmatch '"outcome":"ok"') { throw "test did not end ok: $($test.Content.Substring(0, [Math]::Min(300, $test.Content.Length)))" }
-    $tps = if ($test.Content -match '"tokensPerSecond":([0-9.]+)') { $Matches[1] } else { "?" }
+    # A streamed answer (NDJSON) comes back as bytes, not text.
+    $text = if ($test.Content -is [byte[]]) { [System.Text.Encoding]::UTF8.GetString($test.Content) } else { [string]$test.Content }
+    $text | Out-File -Encoding utf8 (Join-Path $OutDir "model-test.ndjson")
+    if ($text -notmatch '"outcome":"ok"') { throw "test did not end ok: $($text.Substring(0, [Math]::Min(300, $text.Length)))" }
+    $tps = if ($text -match '"tokensPerSecond":([0-9.]+)') { $Matches[1] } else { "?" }
     $shot = Save-Screen "02-loaded"
     "loaded and tested: $tps tokens/s; $shot"
   }
@@ -238,7 +241,14 @@ Invoke-Step "Uninstall keeping the history" {
   "program, shortcuts and Electron profile removed; data kept ($before files)"
 }
 
-# 7. Reinstall, open once, uninstall deleting the history.
+# 7. Reinstall, open once, uninstall deleting the history. A Runtime that is still running keeps
+#    its log in %TEMP%\reator-llm-local open, and Windows can't delete an open file: switch Ollama
+#    off first, as a user would (uninstalling never switches a Runtime off).
+if ($ollamaRunning) {
+  Get-Process "ollama app", ollama -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  $ollamaRunning = $false
+  Start-Sleep 2
+}
 Invoke-Step "Uninstall deleting the history" {
   Install-App
   Start-InstalledApp | Out-Null
@@ -262,10 +272,6 @@ Invoke-Step "Portable" {
   Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $Portable } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
   "Daemon $($h.version) answered; $shot"
-}
-
-if ($ollamaRunning) {
-  & (Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe") stop $Model 2>$null | Out-Null
 }
 
 $table = "| Step | Result | Detail |`n| --- | --- | --- |`n"
