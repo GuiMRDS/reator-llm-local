@@ -4,7 +4,7 @@ O que ficou de fora da 1.0 e por quê. A 1.0 fechou sem funções novas: ideias 
 
 ## Logo depois da 1.0
 
-- **Executável assinado.** A 1.0 sai sem assinatura: o SmartScreen avisa e o Controle Inteligente de Aplicativos bloqueia o app (e também o Electron de `npm run desktop`). O caminho escolhido é a [SignPath Foundation](https://signpath.org) (gratuita para código aberto, pedido feito depois da licença Apache-2.0); se não houver resposta em cerca de 4 semanas, um certificado OV. A assinatura precisa cobrir também as DLLs do Electron que vêm sem assinatura (`ffmpeg.dll` e outras). Sai numa 1.0.x, com um ADR novo.
+- **Executável assinado.** A 1.0 sai sem assinatura: o SmartScreen pode avisar, e o Controle Inteligente de Aplicativos, que decide pela reputação de cada arquivo, pode bloquear o app (na máquina de referência ele abriu; o Electron de `npm run desktop` é bloqueado). O caminho escolhido é a [SignPath Foundation](https://signpath.org) (gratuita para código aberto, pedido feito depois da licença Apache-2.0); se não houver resposta em cerca de 4 semanas, um certificado OV. A assinatura precisa cobrir também as DLLs do Electron que vêm sem assinatura (`ffmpeg.dll` e outras). Sai numa 1.0.x, com um ADR novo.
 
 ## 2.0
 
