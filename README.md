@@ -28,6 +28,8 @@ Painel local (web + desktop) para ver e controlar os runtimes de IA instalados n
 - **Instalador** (`Reator-LLM-Local-Setup-<versão>.exe`): instala só para o seu usuário, sem pedir administrador, com atalhos no menu Iniciar e na área de trabalho.
 - **Portátil** (`Reator-LLM-Local-<versão>-portatil.exe`): roda sem instalar. Usa a mesma pasta de dados do instalado, então os dois veem o mesmo histórico.
 
+**Desinstalar:** em Configurações → Aplicativos → Aplicativos instalados → Reator LLM Local. Seu histórico e suas configurações ficam guardados para uma próxima instalação, a não ser que você marque **Apagar também meu histórico**. Modelos e runtimes nunca são apagados.
+
 Cada release traz o `SHA256SUMS.txt`. Para conferir o arquivo baixado: `Get-FileHash .\Reator-LLM-Local-Setup-<versão>.exe` no PowerShell deve dar o mesmo hash.
 
 **Requisitos**
@@ -214,6 +216,7 @@ npm run typecheck
 npm run lint
 npm run format            # Prettier (format:check só confere)
 npm run build             # web + daemon (o desktop compila no npm run desktop)
+npm run dist              # instalador e versão portátil em release/ (electron-builder)
 ```
 
 **Testes:** regras de apresentação e o hook da web; Supervisor, Providers (contra HTTP falso com respostas reais gravadas), métricas e histórico no core; API do daemon e o MCP (com o cliente oficial do SDK); **testes de tela** que renderizam os componentes e os usam como um usuário; e, só no Windows, testes com **processos reais** (runtime fora da árvore do daemon) e o **laço real de métricas**.

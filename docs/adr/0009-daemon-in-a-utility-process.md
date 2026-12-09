@@ -1,6 +1,6 @@
 # The desktop starts the Daemon in a utility process; the RunAsNode fuse goes off
 
-Status: **in effect** for how the Daemon starts; the fuses are set when the installer is built (ADR-0007). Supersedes ADR-0007's line "the Daemon runs on Electron itself with `ELECTRON_RUN_AS_NODE=1`".
+Status: **in effect**. The fuses are set by the installer build since 1.0.0 (ADR-0007, "As built"), and the clean-machine test checks that `RunAsNode` is off. Supersedes ADR-0007's line "the Daemon runs on Electron itself with `ELECTRON_RUN_AS_NODE=1`".
 
 ## Decided
 
@@ -37,4 +37,4 @@ Electron's security guidance is to turn `RunAsNode` off: while it is on, any pro
 - In Task Manager the Daemon shows under the app as "Reator Daemon" (an `electron.exe --type=utility`), not as a separate Node.
 - `daemon.mjs` stays outside the asar (ADR-0007), so asar integrity doesn't cover it. Accepted: the per-user install folder is writable by the user, and anyone who can write there already runs code as that user.
 - In development (`npm run desktop`) the fuses stay as Electron ships them; only the installer's executable is fused.
-- With the stock executable, `ELECTRON_RUN_AS_NODE=1 electron.exe -e "…"` runs the script as Node: the risk is real today. A fused copy could not be run on the reference machine: writing fuses (like any change electron-builder makes to the exe) breaks Electron's signature, and **Smart App Control blocks unsigned executables outright** ("Uma política de Controle de Aplicativo bloqueou este arquivo"), not only with the SmartScreen warning ADR-0007 expects. Whoever builds the installer must test the fused exe on a machine without Smart App Control and revisit ADR-0007's "no code signing" for machines that have it on.
+- With the stock executable, `ELECTRON_RUN_AS_NODE=1 electron.exe -e "…"` runs the script as Node: the risk is real today. A fused copy could not be run on the reference machine: writing fuses (like any change electron-builder makes to the exe) breaks Electron's signature, and **Smart App Control blocks unsigned executables outright** ("Uma política de Controle de Aplicativo bloqueou este arquivo"), not only with the SmartScreen warning ADR-0007 expects. Whoever builds the installer must test the fused exe on a machine without Smart App Control and revisit ADR-0007's "no code signing" for machines that have it on. _Update (1.0)_: the exe electron-builder produces (fuses written, then the asar integrity resource) ran on the reference machine with Smart App Control on, even marked as downloaded; the fused exe is tested on a fresh CI runner every release. What Smart App Control does with an unsigned file depends on its cloud reputation, so ADR-0007 keeps the README warning.
