@@ -160,9 +160,13 @@ Invoke-Step "Open (Daemon + UI)" {
   if (-not $daemon) { throw "no utility process (the Daemon runs in one, ADR-0009)" }
   $nodeDaemon = Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -match "daemon.mjs" }
   if ($nodeDaemon) { throw "a node.exe runs daemon.mjs: the app should not need Node" }
+  # Save a setting as the Agentes tab does (same value), so the app has written its data folder
+  # even when no Runtime runs: the uninstall steps check that it is kept, then deleted.
+  Invoke-RestMethod "$Api/api/settings" -Method Post -ContentType "application/json" -Body '{"gateway":{"allowLoad":false}}' -TimeoutSec 5 | Out-Null
+  if (-not (Test-Path (Join-Path $DataDir "settings.json"))) { throw "saving a setting wrote no settings.json" }
   Start-Sleep 5
   $shot = Save-Screen "01-window"
-  "Daemon $($h.version) in a utility process; UI served; $shot"
+  "Daemon $($h.version) in a utility process; UI served; settings saved; $shot"
 }
 
 # 4. Optional: Ollama round trip through the Daemon.
