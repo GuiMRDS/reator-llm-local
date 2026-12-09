@@ -87,9 +87,17 @@ function Get-UninstallEntry {
     Where-Object { $_.DisplayName -like "$AppName*" }
 }
 
+# Waits for that process only: Start-Process -Wait in PowerShell 7 also waits for every child,
+# and an installer that opens its app at the end (Ollama's does) would never return.
+function Invoke-Exe([string]$file, [string]$argLine, [int]$seconds) {
+  $p = Start-Process -FilePath $file -ArgumentList $argLine -PassThru
+  if (-not $p.WaitForExit($seconds * 1000)) { throw "$(Split-Path $file -Leaf) still running after $seconds s" }
+  return $p.ExitCode
+}
+
 function Install-App {
-  $p = Start-Process -FilePath $Setup -ArgumentList "/S" -PassThru -Wait
-  if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+  $code = Invoke-Exe $Setup "/S" 180
+  if ($code -ne 0) { throw "installer exit code $code" }
   Wait-Until { Test-Path $Exe } 60 "the installed exe" | Out-Null
 }
 
@@ -163,8 +171,10 @@ $ollamaBy = ""
 if ($WithOllama) {
   Invoke-Step "Ollama: install and start" {
     $setupOllama = Join-Path $env:TEMP "OllamaSetup.exe"
-    Invoke-WebRequest "https://ollama.com/download/OllamaSetup.exe" -OutFile $setupOllama -UseBasicParsing
-    Start-Process $setupOllama -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
+    & curl.exe -fsSL --max-time 600 -o $setupOllama "https://ollama.com/download/OllamaSetup.exe"
+    if ($LASTEXITCODE -ne 0) { throw "Ollama download failed (curl exit $LASTEXITCODE)" }
+    $code = Invoke-Exe $setupOllama "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" 600
+    if ($code -ne 0) { throw "Ollama installer exit code $code" }
     $snap = Wait-Until {
       $s = Invoke-RestMethod "$Api/api/snapshot" -TimeoutSec 5
       $o = $s.runtimes | Where-Object id -eq "ollama"
@@ -184,7 +194,8 @@ if ($WithOllama) {
   }
   Invoke-Step "Ollama: load and test $Model" {
     $ollama = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
-    & $ollama pull $Model | Out-Null
+    $code = Invoke-Exe $ollama "pull $Model" 900
+    if ($code -ne 0) { throw "ollama pull exit code $code" }
     Wait-Until {
       $o = (Invoke-RestMethod "$Api/api/snapshot" -TimeoutSec 5).runtimes | Where-Object id -eq "ollama"
       $o.models | Where-Object id -eq $Model
