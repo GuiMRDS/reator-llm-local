@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import {
+  createServer,
+  request,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -354,11 +360,21 @@ describe("Gateway (ADR-0013)", () => {
   it("an agent hanging up cancels the request to the Runtime", async () => {
     await start(ON);
     up.answers.set("/api/chat", { type: NDJSON, body: fixture("ollama-chat-stream"), hold: true });
-    const res = await post("ollama/api/chat", { model: "fast:1b" }, {});
-    const reader = res.body!.getReader();
-    await reader.read();
+    // A real hang-up: the agent's connection closes. (Cancelling a fetch body is not one: the
+    // fetch of Node 22, which Electron 45 ships, keeps the socket open after reader.cancel(), so
+    // the request never ended and the teardown waited for it until the hook timed out.)
+    const agent = request(`${base}/gateway/ollama/api/chat`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+    });
+    const firstBytes = new Promise<void>((resolve, reject) => {
+      agent.on("response", (res) => res.once("data", () => resolve()));
+      agent.on("error", reject);
+    });
+    agent.end(JSON.stringify({ model: "fast:1b" }));
+    await firstBytes;
     expect(usage.view().live).toHaveLength(1);
-    await reader.cancel();
+    agent.destroy();
     // Two socket hops (agent → Daemon → Runtime), each an event-loop turn: under a busy test run
     // on Windows this once took over vi.waitFor's 1 s default ("expected vi.fn() to be called").
     await vi.waitFor(() => expect(up.closed).toHaveBeenCalled(), { timeout: 5000 });
