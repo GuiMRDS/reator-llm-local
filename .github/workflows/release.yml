@@ -1,0 +1,89 @@
+# On a v* tag: the five checks, the installer and the portable exe, the clean-machine test
+# (without Ollama, so a download outside this repository can't hold a release back), SHA-256 of
+# each file, then a published GitHub Release with the files, SHA256SUMS.txt and the notes from
+# CHANGELOG.md (ADR-0007). Nothing is published if any step fails. No code signing yet.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Tag matches the version
+        shell: bash
+        run: |
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match apps/desktop version $version"; exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run dist
+      - name: Clean-machine test
+        shell: pwsh
+        run: |
+          ./scripts/installer-smoke.ps1 `
+            -Setup "release/Reator-LLM-Local-Setup-$env:VERSION.exe" `
+            -Portable "release/Reator-LLM-Local-$env:VERSION-portatil.exe" `
+            -OutDir smoke-out
+      - name: Hashes and notes
+        shell: bash
+        run: |
+          cd release
+          sha256sum "Reator-LLM-Local-Setup-$VERSION.exe" "Reator-LLM-Local-$VERSION-portatil.exe" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cd ..
+          node -e '
+            const fs = require("fs");
+            const v = process.env.VERSION;
+            const log = fs.readFileSync("CHANGELOG.md", "utf8");
+            const start = log.indexOf(`## [${v}]`);
+            if (start < 0) { console.error(`CHANGELOG.md has no section for ${v}`); process.exit(1); }
+            const rest = log.slice(start).split("\n").slice(1).join("\n");
+            const end = rest.search(/^## \[|^\[[^\]]+\]: /m);
+            const body = (end < 0 ? rest : rest.slice(0, end)).trim();
+            const sums = fs.readFileSync("release/SHA256SUMS.txt", "utf8").trim().split("\n")
+              .map((l) => { const [h, f] = l.split(/\s+\*?/); return `| \`${f}\` | \`${h}\` |`; });
+            fs.writeFileSync("release-notes.md", [
+              body, "",
+              "### SHA-256", "",
+              "| Arquivo | SHA-256 |", "| --- | --- |", ...sums, "",
+              "Confira com `Get-FileHash <arquivo>` no PowerShell. O executável ainda não é assinado: veja \"Baixar\" no README.",
+            ].join("\n"));
+          '
+          cat release-notes.md
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "release/Reator-LLM-Local-Setup-$VERSION.exe" \
+            "release/Reator-LLM-Local-$VERSION-portatil.exe" \
+            release/SHA256SUMS.txt \
+            --title "Reator LLM Local $VERSION" \
+            --notes-file release-notes.md \
+            --verify-tag
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: installer-smoke
+          path: smoke-out/
+          retention-days: 30
