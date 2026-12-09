@@ -1,0 +1,59 @@
+# Packaging (ADR-0007): NSIS per-user installer + portable exe, x64, no code signing yet.
+# The Daemon and the web UI ship in resources/, outside the asar, laid out like the repo
+# (resources/daemon/dist/daemon.mjs, resources/web/dist), so the relative paths main.ts and
+# the Daemon already use resolve the same way packaged and in development.
+appId: local.reator-llm-local
+productName: Reator LLM Local
+copyright: Copyright 2026 Guilherme Marinho
+directories:
+  output: ../../release
+  buildResources: build
+files:
+  - dist/main.cjs
+  - assets/**
+  - package.json
+extraResources:
+  - from: ../daemon/dist
+    to: daemon/dist
+  - from: ../web/dist
+    to: web/dist
+asar: true
+npmRebuild: false
+# Fuses from ADR-0009, written into the packaged executable only.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: true
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+win:
+  icon: assets/icon.ico
+  target:
+    - target: nsis
+      arch: x64
+    - target: portable
+      arch: x64
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Reator LLM Local
+  uninstallDisplayName: Reator LLM Local
+  installerIcon: assets/icon.ico
+  uninstallerIcon: assets/icon.ico
+  installerHeaderIcon: assets/icon.ico
+  language: "1046"
+  installerLanguages:
+    - pt_BR
+  multiLanguageInstaller: false
+  deleteAppDataOnUninstall: false
+  include: build/installer.nsh
+  artifactName: Reator-LLM-Local-Setup-${version}.${ext}
+portable:
+  artifactName: Reator-LLM-Local-${version}-portatil.${ext}
+publish: null

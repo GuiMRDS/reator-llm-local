@@ -18,7 +18,7 @@ const nodeFiles = [
 ];
 
 export default defineConfig(
-  globalIgnores(["**/dist/", "**/node_modules/", "**/coverage/"]),
+  globalIgnores(["**/dist/", "**/node_modules/", "**/coverage/", "release/"]),
 
   // Base: ESLint + typescript-eslint with type information (typed linting).
   {

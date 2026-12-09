@@ -1,0 +1,56 @@
+# Builds the installer and the portable exe and runs the clean-machine test (ADR-0007) on a
+# fresh Windows runner: fuses, install, open, Ollama round trip, quit, both uninstalls,
+# portable. Not a required check: it downloads Ollama and a model, which can fail for reasons
+# outside this repository. Runs on PRs that touch packaging and on demand.
+name: Installer
+
+on:
+  pull_request:
+    paths:
+      - "apps/desktop/**"
+      - "scripts/installer-smoke.ps1"
+      - ".github/workflows/installer.yml"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+    inputs:
+      with_ollama:
+        description: "Also install Ollama and load + test a small model"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    name: Installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: |
+            release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+      - name: Clean-machine test
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release/Reator-LLM-Local-Setup-*.exe | Select-Object -First 1
+          $portable = Get-ChildItem release/Reator-LLM-Local-*-portatil.exe | Select-Object -First 1
+          $ollama = "${{ github.event_name != 'workflow_dispatch' || inputs.with_ollama }}" -eq "true"
+          ./scripts/installer-smoke.ps1 -Setup $setup.FullName -Portable $portable.FullName -OutDir smoke-out -WithOllama:$ollama
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: installer-smoke
+          path: smoke-out/
+          retention-days: 14
