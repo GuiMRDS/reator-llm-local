@@ -3,3 +3,4 @@ coverage/
 package-lock.json
 # Payloads captured from the real Runtimes: keep them byte-for-byte.
 packages/core/test/fixtures/
+release/

@@ -22,6 +22,7 @@
     "build": "npm run build -w @reator-llm-local/web && npm run build -w @reator-llm-local/daemon",
     "start": "npm run build && node apps/daemon/dist/daemon.mjs",
     "desktop": "npm run build && npm start -w @reator-llm-local/desktop",
+    "dist": "npm run build && npm run dist -w @reator-llm-local/desktop",
     "test": "vitest run",
     "test:integration": "cross-env INTEGRATION=1 vitest run --project integration",
     "typecheck": "tsc --noEmit",
