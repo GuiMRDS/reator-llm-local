@@ -3,7 +3,7 @@
   "productName": "Reator LLM Local",
   "description": "Painel local para ver e controlar os Runtimes de IA da máquina.",
   "author": "Guilherme Marinho",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",

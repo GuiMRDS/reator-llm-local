@@ -2,7 +2,7 @@
 
 Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Cada função aponta para a decisão (ADR) que a explica.
 
-## [1.0.0] - a definir
+## [1.0.0] - 2026-12-09
 
 A primeira versão para baixar: um painel local para ver e controlar o Ollama, o LM Studio e o llama.cpp sem usar o terminal. Tudo roda em `127.0.0.1` e nenhum dado sai da máquina.
 

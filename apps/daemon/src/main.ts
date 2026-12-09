@@ -43,9 +43,11 @@ import {
   type ExecutionProfile,
   type Settings,
 } from "@reator-llm-local/shared";
+import pkg from "../package.json" with { type: "json" };
 import { buildServer } from "./server.ts";
 
-const VERSION = "0.1.0";
+/** The release version, from this package (the release workflow checks it against the tag). */
+const VERSION = pkg.version;
 const HOST = "127.0.0.1";
 /** REATOR_LLM_LOCAL_* variables; the old LLM_LOCAL_* names still work. */
 const env = (name: string) =>
