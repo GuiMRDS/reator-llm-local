@@ -5,33 +5,109 @@
 [![Typecheck](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/typecheck.yml/badge.svg)](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/typecheck.yml)
 [![Testes](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/test.yml/badge.svg)](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/test.yml)
 [![Build](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/build.yml/badge.svg)](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/build.yml)
+[![Licença](https://img.shields.io/github/license/GuiMRDS/reator-llm-local)](LICENSE)
+
+**In English:** Reator LLM Local is a local dashboard (web and Windows desktop app) to watch and control the AI runtimes on your machine — Ollama, LM Studio and llama.cpp — without a terminal. Start and stop runtimes, load and unload models, test a loaded model in one click (first token, tokens per second), plan how a GGUF model fits in your GPU and RAM, see how much disk your models use and remove or recover them, and let coding agents use your local models through an MCP server and a metering gateway. It only listens on 127.0.0.1 and nothing leaves your machine. The interface is in Brazilian Portuguese. Licensed under Apache-2.0.
 
 Painel local (web + desktop) para ver e controlar os runtimes de IA instalados na máquina: Ollama, LM Studio e llama.cpp (este gerenciado pelo próprio Reator, um processo por modelo). Tudo roda na sua máquina: nenhum dado sai dela.
 
+![Carregar o qwen3:8b no Ollama e testá-lo: a resposta chega com o tempo até o primeiro token e os tokens por segundo](docs/images/demo.gif)
+
+<sub>Carregar um modelo e clicar em **Testar**. Gravado na máquina de referência (Ryzen 5 5600GT, RAM quase cheia, contexto de 40.960 tokens): a carga real levou 66 s e aparece acelerada no GIF, com o aviso na tela.</sub>
+
 - Documentação: [docs/](docs/README.md) — arquitetura e decisões (ADRs)
+- Novidades: [CHANGELOG.md](CHANGELOG.md) · próximos passos: [docs/ROADMAP.md](docs/ROADMAP.md)
 - Vocabulário: [GLOSSARY.md](GLOSSARY.md)
 - Para agentes de código (Claude, Codex, Cursor…): [AGENTS.md](AGENTS.md) — regras, convenções e armadilhas
 - Design system (Reator): [design/reator/design-system.html](design/reator/design-system.html) — abra no navegador
 
-## O que ele faz
+## Baixar
 
-| Aba               | O que mostra                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Controle**      | Cada runtime como um núcleo (anel de memória, estado ao vivo) com **Ligar/Desligar**, e a biblioteca de modelos com **Carregar/Descarregar**, filtros e uso de RAM/VRAM. Enquanto algo liga ou carrega, **Cancelar** interrompe e desfaz (sem tocar nos arquivos do modelo). **Testar** (em modelos na memória) faz uma pergunta curta e mostra a resposta chegando, o tempo até o primeiro token, tokens/s e o tempo total; em modelos de embedding, gera o embedding de uma frase fixa e mostra as dimensões. |
-| **Desempenho**    | Duas colunas lado a lado: **Computador** (CPU, Memória, Disco, Rede, GPU, no formato do Gerenciador de Tarefas) e **IA local** ("Toda a IA" — quanto da máquina a IA usa — e cada runtime: GPU, CPU, VRAM e memória dos processos dele). Gráficos dos últimos 60 s; cada um também pode ser visto como **Tabela**.                                                                                                                                                                                              |
-| **Armazenamento** | Cada disco com modelos (livre, ocupado por modelos, aviso abaixo de 10% ou 20 GB livres), os modelos do maior para o menor com **Apagar** (com confirmação: quanto libera e o comando para baixar de novo; recusa modelo carregado), e **Removidos**: o que saiu do disco, pelo Reator ou fora dele, com **Copiar comando**, **Recuperar** (da Lixeira, baixando do Hugging Face ou pelo Ollama, com progresso e Cancelar; também no Histórico) e **Esquecer**.                                                 |
-| **Servidores**    | Todo servidor de IA que responde nesta máquina (portas conhecidas: Ollama, LM Studio, llama.cpp, vLLM, KoboldCpp, Jan…) e os endereços que você adicionar, inclusive de outras máquinas: endereço para copiar (API do Ollama e compatível com OpenAI) e modelos expostos. Nunca liga, desliga ou carrega nada; **Testar conexão** envia uma pergunta curta ao modelo escolhido.                                                                                                                                 |
-| **Histórico**     | Uso por modelo (vezes carregado, tempo na memória, tempo em uso, velocidade do último teste) e a linha do tempo de tudo que aconteceu, com detalhes do modelo e durações. Botão **Limpar histórico** (com confirmação). Na visão **Tokens**: os tokens gastos por modelo (pedidos, entrada, saída, tempo, saída/s, agente que mais usou e Testes de modelo) em Hoje, 7, 30 ou 90 dias, com gráfico por dia e botão **Limpar uso**.                                                                              |
-| **Agentes**       | **Uso:** os pedidos que agentes de código fazem aos modelos locais pelo **Gateway**, ao vivo (agente, modelo, tokens/s), os **tokens gastos** hoje e nos últimos 7 dias por agente e por modelo, e os últimos pedidos. **Configuração:** o **Servidor MCP** (nível **Desligado / Só leitura / Controle**), o Gateway (liga/desliga, recusar ou carregar modelo fora da memória) e a configuração pronta de cada agente com **Copiar configuração**.                                                             |
-| Topo (todas)      | Último evento + **Atividade** (histórico rápido com contador de novos), conexão com o daemon e RAM.                                                                                                                                                                                                                                                                                                                                                                                                             |
+**[Última versão](https://github.com/GuiMRDS/reator-llm-local/releases/latest)** (a partir da 1.0.0), com dois arquivos:
+
+- **Instalador** (`Reator-LLM-Local-Setup-<versão>.exe`): instala só para o seu usuário, sem pedir administrador, com atalhos no menu Iniciar e na área de trabalho.
+- **Portátil** (`Reator-LLM-Local-<versão>-portatil.exe`): roda sem instalar. Usa a mesma pasta de dados do instalado, então os dois veem o mesmo histórico.
+
+Cada release traz o `SHA256SUMS.txt`. Para conferir o arquivo baixado: `Get-FileHash .\Reator-LLM-Local-Setup-<versão>.exe` no PowerShell deve dar o mesmo hash.
+
+**Requisitos**
+
+- **Windows 11**, 64 bits (x64). No Windows 10 64 bits deve funcionar, mas ainda não foi testado.
+- Pelo menos um runtime instalado: **[Ollama](https://ollama.com)**, **[LM Studio](https://lmstudio.ai)** ou o **[llama.cpp](https://github.com/ggml-org/llama.cpp)** (`llama-server`). O Reator não instala nem baixa runtimes.
+
+> [!WARNING]
+> **O executável ainda não é assinado.** Na primeira vez, o SmartScreen pode mostrar "O Windows protegeu o computador": clique em **Mais informações → Executar assim mesmo**.
+>
+> Com o **Controle Inteligente de Aplicativos** ligado (Segurança do Windows → Controle de aplicativos e navegador), o Windows decide pela reputação de cada arquivo e **pode bloquear** um executável sem assinatura sem opção de abrir ("Uma política de Controle de Aplicativo bloqueou este arquivo"). Na máquina de referência, com essa proteção ligada, o Reator baixado abriu normalmente, mas o Electron usado por `npm run desktop` é bloqueado. Se o Reator for bloqueado, rode pelo código-fonte e use o navegador: com o [Node 24](https://nodejs.org), `npm install` e `npm start`, e abra http://127.0.0.1:4317 (a mesma interface, só sem a bandeja). Não desligue essa proteção por causa do Reator: ela só volta reinstalando o Windows.
+>
+> A assinatura do executável está a caminho: veja o [ROADMAP](docs/ROADMAP.md).
+
+## Funções
+
+| Função                      | O que faz                                                                                                                                                                        | Decisões                                                                                                                                                                               |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Controle**                | Liga e desliga runtimes, carrega e descarrega modelos e cancela o que está ligando ou carregando, sem abrir janelas de terminal. Fechar o app nunca desliga um runtime.          | [0002](docs/adr/0002-standalone-daemon-on-fixed-localhost-port.md), [0003](docs/adr/0003-runtime-on-off-semantics.md), [0006](docs/adr/0006-runtimes-start-outside-the-daemon-tree.md) |
+| **Teste de modelo**         | Uma pergunta curta a um modelo que já está na memória: a resposta, o tempo até o primeiro token e os tokens por segundo. Nunca carrega um modelo.                                | [0010](docs/adr/0010-model-test-one-question.md)                                                                                                                                       |
+| **Assistente de memória**   | Lê o arquivo GGUF e a memória livre e propõe perfis para o llama.cpp (Tudo na GPU, Experts na RAM, Parcial, Experts no disco), com a memória, a velocidade esperada e o comando. | [0014](docs/adr/0014-llamacpp-managed-runtime.md), [0015](docs/adr/0015-memory-assistant.md), [0017](docs/adr/0017-full-context-by-default.md)                                         |
+| **Armazenamento**           | Quanto cada disco tem livre e quanto os modelos ocupam; apagar com confirmação (GGUF vai para a Lixeira) e recuperar os Removidos.                                               | [0016](docs/adr/0016-delete-and-download-models.md)                                                                                                                                    |
+| **Agentes (MCP e Gateway)** | Um servidor MCP em três níveis (desligado, só leitura, controle) e um Gateway pelo qual agentes de código usam os modelos locais, com os tokens medidos. Os dois vêm desligados. | [0011](docs/adr/0011-read-only-mcp-endpoint.md), [0012](docs/adr/0012-mcp-permission-levels-and-control.md), [0013](docs/adr/0013-gateway-for-agents.md)                               |
+| **Histórico**               | A linha do tempo do que aconteceu, o uso de cada modelo e os tokens gastos, guardados pelo Daemon. Só números, nunca o texto das perguntas e respostas.                          | [0004](docs/adr/0004-activity-history-kept-by-the-daemon.md)                                                                                                                           |
+
+## As abas
+
+**Em todas as abas:** o último evento + **Atividade** (histórico rápido com contador de novos), conexão com o daemon e RAM.
 
 - **Tela inteira, sem rolagem** a partir de ~900×600; listas longas rolam dentro do próprio painel. Em telas menores (celular) a página rola normalmente.
 - **Números em pt-BR** em todo lugar: "5,2 GB", "3,92 GHz", "164.716".
 - **Acessível:** abas navegáveis pelo teclado (setas, Home, End) e anunciadas por leitores de tela, foco visível (anel amarelo), contraste de texto AA, gráficos com versão em tabela.
 
-## Uso
+Os caminhos das pastas do usuário aparecem desfocados nos prints.
 
-Requer Node 24 e Windows 11 (as métricas de GPU, disco e processos usam contadores do Windows; em outros sistemas só CPU e RAM). Rodar em qualquer máquina — Linux, macOS, servidores, com acesso pela rede opcional — está decidido no [ADR-0008](docs/adr/0008-any-machine-server-optional.md) e entra no final, junto com o instalador.
+### Controle
+
+Cada runtime como um núcleo (anel de memória, estado ao vivo) com **Ligar/Desligar**, e a biblioteca de modelos com **Carregar/Descarregar**, filtros e uso de RAM/VRAM. Enquanto algo liga ou carrega, **Cancelar** interrompe e desfaz (sem tocar nos arquivos do modelo). **Testar** (em modelos na memória) faz uma pergunta curta e mostra a resposta chegando, o tempo até o primeiro token, tokens/s e o tempo total; em modelos de embedding, gera o embedding de uma frase fixa e mostra as dimensões.
+
+![Aba Controle em 1440×900](docs/images/controle.png)
+
+### Desempenho
+
+Duas colunas lado a lado: **Computador** (CPU, Memória, Disco, Rede, GPU, no formato do Gerenciador de Tarefas) e **IA local** ("Toda a IA" — quanto da máquina a IA usa — e cada runtime: GPU, CPU, VRAM e memória dos processos dele). Gráficos dos últimos 60 s; cada um também pode ser visto como **Tabela**.
+
+![Aba Desempenho em 1440×900](docs/images/desempenho.png)
+
+### Armazenamento
+
+Cada disco com modelos (livre, ocupado por modelos, aviso abaixo de 10% ou 20 GB livres), os modelos do maior para o menor com **Apagar** (com confirmação: quanto libera e o comando para baixar de novo; recusa modelo carregado), e **Removidos**: o que saiu do disco, pelo Reator ou fora dele, com **Copiar comando**, **Recuperar** (da Lixeira, baixando do Hugging Face ou pelo Ollama, com progresso e Cancelar; também no Histórico) e **Esquecer**.
+
+![Aba Armazenamento em 1440×900](docs/images/armazenamento.png)
+
+### Servidores
+
+Todo servidor de IA que responde nesta máquina (portas conhecidas: Ollama, LM Studio, llama.cpp, vLLM, KoboldCpp, Jan…) e os endereços que você adicionar, inclusive de outras máquinas: endereço para copiar (API do Ollama e compatível com OpenAI) e modelos expostos. Nunca liga, desliga ou carrega nada; **Testar conexão** envia uma pergunta curta ao modelo escolhido.
+
+![Aba Servidores em 1440×900](docs/images/servidores.png)
+
+### Histórico
+
+Uso por modelo (vezes carregado, tempo na memória, tempo em uso, velocidade do último teste) e a linha do tempo de tudo que aconteceu, com detalhes do modelo e durações. Botão **Limpar histórico** (com confirmação). Na visão **Tokens**: os tokens gastos por modelo (pedidos, entrada, saída, tempo, saída/s, agente que mais usou e Testes de modelo) em Hoje, 7, 30 ou 90 dias, com gráfico por dia e botão **Limpar uso**.
+
+![Aba Histórico em 1440×900](docs/images/historico.png)
+
+### Agentes
+
+**Uso:** os pedidos que agentes de código fazem aos modelos locais pelo **Gateway**, ao vivo (agente, modelo, tokens/s), os **tokens gastos** hoje e nos últimos 7 dias por agente e por modelo, e os últimos pedidos. **Configuração:** o **Servidor MCP** (nível **Desligado / Só leitura / Controle**), o Gateway (liga/desliga, recusar ou carregar modelo fora da memória) e a configuração pronta de cada agente com **Copiar configuração**.
+
+![Aba Agentes em 1440×900](docs/images/agentes.png)
+
+### No celular
+
+A mesma interface, abaixo de 900 px de largura. Por enquanto o Reator só responde nesta máquina (127.0.0.1): o celular serve para telas pequenas, e o acesso pela rede está no [ROADMAP](docs/ROADMAP.md).
+
+<img src="docs/images/celular.png" alt="Aba Controle num celular (390×844)" width="390">
+
+## Rodar pelo código-fonte
+
+Requer o Node 24 e o Windows 11 (as métricas de GPU, disco e processos usam contadores do Windows; em outros sistemas, só CPU e RAM). Rodar em qualquer máquina, como Linux, macOS e servidores, com acesso pela rede opcional, está decidido no [ADR-0008](docs/adr/0008-any-machine-server-optional.md) e está no [ROADMAP](docs/ROADMAP.md).
 
 ```sh
 npm install
@@ -44,8 +120,6 @@ npm run desktop    # app Electron: usa o daemon se já estiver rodando, senão i
 **Nada de janelas de terminal.** Ligar um runtime, carregar ou descarregar modelos roda tudo em segundo plano: o daemon dá ao runtime um console oculto, herdado por tudo que ele inicia.
 
 **Os runtimes nunca caem junto.** Fechar o daemon ou o app — inclusive matando a árvore de processos, como alguns terminais fazem — não desliga o Ollama nem o LM Studio: o daemon os inicia fora da sua árvore de processos ([ADR-0006](docs/adr/0006-runtimes-start-outside-the-daemon-tree.md)).
-
-**Instalador.** Ainda não há: o pacote (instalador NSIS + versão portátil, atualização automática, iniciar com o Windows) está decidido no [ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md) e fica para quando a plataforma estiver concluída.
 
 ### Rodar um agente de código com um modelo local (Gateway)
 
@@ -123,6 +197,7 @@ Apagar `activity.json` ou usar **Limpar histórico** zera o histórico. Nenhum a
 
 - **"A porta 4317 está ocupada"** — outro programa usa a porta: feche-o ou defina `REATOR_LLM_LOCAL_PORT`.
 - **Ollama não liga pelo painel** — o motivo aparece no aviso e em `%TEMP%\reator-llm-local\ollama.stderr.log`. A primeira partida pode levar ~40 s (detecção da GPU).
+- **"Uma política de Controle de Aplicativo bloqueou este arquivo" ao abrir o Reator ou o `npm run desktop`**: o Controle Inteligente de Aplicativos do Windows pode bloquear executáveis sem assinatura, e nem o Reator 1.0 nem o Electron são assinados. Use `npm start` e abra http://127.0.0.1:4317 no navegador (veja [Baixar](#baixar)).
 - **`npm run desktop` diz que o Electron não está instalado** — o Controle Inteligente de Aplicativos do Windows pode bloquear o descompactador nativo que o instalador do Electron usa ("Uma política de Controle de Aplicativo bloqueou este arquivo"). Descompacte o zip oficial que ficou no cache: `Expand-Archive "$env:LOCALAPPDATA\electron\Cache\*\electron-v<versão>-win32-x64.zip" node_modules\electron\dist` e crie `node_modules\electron\path.txt` com o texto `electron.exe`.
 - **llama.cpp: "O Windows bloqueou este llama-server"** — o Controle Inteligente de Aplicativos recusa executáveis não assinados, como os builds oficiais do llama.cpp. Em **Configurar**, aponte o `llama-server.exe` assinado do LM Studio (caminho acima). Desligar essa proteção também resolve, mas ela só volta reinstalando o Windows.
 - **llama.cpp: "Sem memória para este perfil"** — o modelo não coube como o perfil previa: abra o Assistente de memória e escolha um perfil mais econômico (a falha fica registrada ao lado do perfil). O que o `llama-server` escreveu está em `%TEMP%\reator-llm-local\llama-server-<porta>.stderr.log`.
@@ -141,12 +216,12 @@ npm run format            # Prettier (format:check só confere)
 npm run build             # web + daemon (o desktop compila no npm run desktop)
 ```
 
-**Testes (267):** regras de apresentação e o hook da web; Supervisor, Providers (contra HTTP falso com respostas reais gravadas), métricas e histórico no core; API do daemon e o MCP (com o cliente oficial do SDK); **testes de tela** que renderizam os componentes e os usam como um usuário; e, só no Windows, testes com **processos reais** (runtime fora da árvore do daemon) e o **laço real de métricas**.
+**Testes:** regras de apresentação e o hook da web; Supervisor, Providers (contra HTTP falso com respostas reais gravadas), métricas e histórico no core; API do daemon e o MCP (com o cliente oficial do SDK); **testes de tela** que renderizam os componentes e os usam como um usuário; e, só no Windows, testes com **processos reais** (runtime fora da árvore do daemon) e o **laço real de métricas**.
 
 **Qualidade automática:**
 
 - a cada commit, Husky + lint-staged rodam ESLint (`--max-warnings=0`) e Prettier nos arquivos alterados;
-- a cada push, o [GitHub Actions](.github/workflows/ci.yml) roda no Windows (Node 24): `npm ci`, tipos, lint, formatação, testes e build.
+- a cada pull request, o [GitHub Actions](.github/workflows/) roda no Windows (Node 24), um workflow por verificação: tipos, lint, formatação, testes e build.
 
 Variáveis: `REATOR_LLM_LOCAL_PORT` (padrão 4317), `OLLAMA_MODELS`, `REATOR_LLM_LOCAL_WEB_DIR`, `REATOR_LLM_LOCAL_DAEMON` (desktop), `INTEGRATION=1` (testes contra o Ollama real). Os nomes antigos `LLM_LOCAL_*` continuam aceitos.
 
@@ -157,7 +232,7 @@ apps/daemon      servidor Fastify: Supervisor, métricas, histórico, API, MCP (
 apps/web         React + Vite (lógica em hooks/, api/, logic/; visual em components/ + styles.css)
 apps/desktop     Electron: janela no estilo Reator, bandeja, ícone em assets/
 packages/shared  esquemas zod da API (Snapshot, Action, Metrics, ActivityEvent…) e das ferramentas MCP
-packages/core    Supervisor, Providers (Ollama, LM Studio), CommandRunner, métricas, histórico
+packages/core    Supervisor, Providers (Ollama, LM Studio, llama.cpp), CommandRunner, métricas, histórico
 design/          design system Reator (HTML/CSS/JS puro, offline)
 docs/            arquitetura e decisões (ADRs) — índice em docs/README.md
 .github/         CI (GitHub Actions)
@@ -166,3 +241,7 @@ docs/            arquitetura e decisões (ADRs) — índice em docs/README.md
 ## Trocar o visual
 
 A lógica fica em `apps/web/src/hooks/useDashboard.ts`, `apps/web/src/api/` e `apps/web/src/logic/` (`present.ts`, `performance.ts`, `history.ts` — regras puras, testadas). Os componentes em `apps/web/src/components/` só recebem props e disparam callbacks, e o visual inteiro está em `styles.css` com os tokens do Reator no topo. Trocar o design é trocar esses dois, sem tocar na lógica; os testes de tela usam papéis e nomes acessíveis (não classes CSS), então continuam valendo.
+
+## Licença
+
+[Apache-2.0](LICENSE). Copyright 2026 Guilherme Marinho (veja [NOTICE](NOTICE)).

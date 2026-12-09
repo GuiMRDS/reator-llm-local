@@ -1,6 +1,7 @@
 # Documentação
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — forma do sistema, módulos e suas interfaces, API do daemon, testes e CI, fatias verticais.
+- [ROADMAP.md](ROADMAP.md) — o que ficou para depois da 1.0 e por quê; [../CHANGELOG.md](../CHANGELOG.md) — o que mudou em cada versão.
 - [../GLOSSARY.md](../GLOSSARY.md) — vocabulário do domínio (Runtime, Provider, Ação, Agente local, Histórico…).
 - [../design/reator/design-system.html](../design/reator/design-system.html) — design system Reator (abra no navegador).
 
