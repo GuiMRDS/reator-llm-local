@@ -1,5 +1,5 @@
 import { ActionCancelledError } from "../errors.ts";
-import { access, readdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { access, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   OllamaModelName,
@@ -200,7 +200,15 @@ export class OllamaProvider implements RuntimeProvider {
     if (!file) return;
     try {
       if (pid === null) await unlink(file);
-      else await writeFile(file, JSON.stringify({ pid, context: this.startedContext }));
+      else {
+        // Written beside it and renamed over it, so a reader never sees half a file.
+        const tmp = `${file}.${process.pid}.tmp`;
+        await writeFile(tmp, JSON.stringify({ pid, context: this.startedContext }));
+        await rename(tmp, file).catch(async (err: unknown) => {
+          await unlink(tmp).catch(() => {});
+          throw err;
+        });
+      }
     } catch {
       // a convenience: without it a restarted Daemon only treats Ollama as started elsewhere
     }
@@ -209,20 +217,27 @@ export class OllamaProvider implements RuntimeProvider {
   /** A previous Daemon started this Ollama and its process still runs: it is ours. */
   private async adopt() {
     if (this.own || this.stateRead || !this.opts.stateFile) return;
-    this.stateRead = true;
+    let text: string;
     try {
-      const s = JSON.parse(await readFile(this.opts.stateFile, "utf8")) as {
-        pid?: unknown;
-        context?: unknown;
-      };
-      const alive = this.opts.isAlive ?? pidAlive;
-      if (typeof s.pid === "number" && Number.isInteger(s.pid) && s.pid > 0 && alive(s.pid)) {
-        this.own = { pid: s.pid, killedByUs: false, adopted: true };
-        this.startedContext = typeof s.context === "number" ? s.context : null;
-        return;
-      }
+      text = await readFile(this.opts.stateFile, "utf8");
+    } catch (err) {
+      // No file: nothing to adopt. Any other error (Windows keeps the file locked while an
+      // antivirus scans it, say) is passing: read it again next time instead of forgetting it.
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") this.stateRead = true;
+      return;
+    }
+    this.stateRead = true;
+    let s: { pid?: unknown; context?: unknown } | null = null;
+    try {
+      s = JSON.parse(text) as { pid?: unknown; context?: unknown };
     } catch {
-      return; // no file
+      // not ours to make sense of: removed below
+    }
+    const alive = this.opts.isAlive ?? pidAlive;
+    if (typeof s?.pid === "number" && Number.isInteger(s.pid) && s.pid > 0 && alive(s.pid)) {
+      this.own = { pid: s.pid, killedByUs: false, adopted: true };
+      this.startedContext = typeof s.context === "number" ? s.context : null;
+      return;
     }
     await this.saveState(null);
   }
