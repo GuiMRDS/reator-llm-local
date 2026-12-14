@@ -1,5 +1,6 @@
-# Tests on every PR into main and every push to main.
-# Windows, because the app (metrics, process handling) targets Windows 11.
+# Tests on every PR into main and every push to main, on Windows, Ubuntu and macOS (ADR-0008).
+# "Tests" (Windows) keeps its name, the one the ruleset requires; the other systems are their
+# own jobs, so each shows as its own check.
 name: Tests
 
 on:
@@ -28,4 +29,22 @@ jobs:
       - uses: ./.github/actions/setup
       # Unit + screen tests, plus the Windows-only ones with real processes and the real
       # metrics loop. The Ollama integration test is skipped (needs INTEGRATION=1).
+      - run: npm test
+
+  test-unix:
+    name: Tests (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: Ubuntu
+          - os: macos-latest
+            label: macOS
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # The Windows-only tests (real launcher, CIM loop) skip themselves here.
       - run: npm test
