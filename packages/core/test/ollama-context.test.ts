@@ -1,5 +1,5 @@
 // What a load costs at the context Ollama will use (ADR-0017): read from the model's own GGUF blob.
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -135,5 +135,51 @@ describe("OllamaProvider.contextEstimate", () => {
     const later = make(() => false);
     await later.detect();
     expect((await later.status()).externallyStarted).toBe(true);
+  });
+
+  it("a state file it can't read right now (locked, half written) is read again later, not forgotten", async () => {
+    const stateFile = path.join(dir, "ollama.json");
+    const make = () =>
+      new OllamaProvider({
+        baseUrl: http.baseUrl,
+        exeCandidates: [EXE],
+        modelsDir: dir,
+        runner,
+        contextLimit: () => limit,
+        stateFile,
+        isAlive: (p) => p === 4242,
+        pollIntervalMs: 10,
+      });
+    http.state.up = true;
+    // Unreadable for a moment: a folder in its place stands for a file Windows keeps locked.
+    await mkdir(stateFile);
+    const daemon = make();
+    await daemon.detect();
+    expect((await daemon.status()).externallyStarted).toBe(true);
+
+    await rm(stateFile, { recursive: true });
+    await writeFile(stateFile, JSON.stringify({ pid: 4242, context: 8192 }));
+    expect((await daemon.status()).externallyStarted).toBe(false);
+    expect(await daemon.contextEstimate("big")).toMatchObject({ contextLength: 8192 });
+  });
+
+  it("the state file is replaced whole, never left half written", async () => {
+    const stateFile = path.join(dir, "ollama.json");
+    const p = new OllamaProvider({
+      baseUrl: http.baseUrl,
+      exeCandidates: [EXE],
+      modelsDir: dir,
+      runner,
+      contextLimit: () => limit,
+      stateFile,
+    });
+    limit = 8192;
+    await p.detect();
+    await p.start();
+    expect(JSON.parse(await readFile(stateFile, "utf8"))).toEqual({ pid: 1000, context: 8192 });
+    // Written next to it and renamed over it: no temporary file stays behind.
+    expect((await readdir(dir)).filter((f) => f.startsWith("ollama.json"))).toEqual([
+      "ollama.json",
+    ]);
   });
 });
