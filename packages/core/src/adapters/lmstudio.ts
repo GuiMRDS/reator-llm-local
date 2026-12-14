@@ -1,6 +1,7 @@
 import { ActionCancelledError } from "../errors.ts";
 import { access, readdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { pathKey, samePath } from "../paths.ts";
 import type { ModelKind, ModelTestEvent, ModelTestResult } from "@reator-llm-local/shared";
 import type { CommandRunner } from "../command-runner.ts";
 import { answers, getJson, waitFor } from "../http.ts";
@@ -264,17 +265,16 @@ export class LmStudioProvider implements RuntimeProvider {
     const rel = path.relative(root, target);
     if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return [];
     const bin = await this.opts.runner.recycled([root]);
-    const lower = target.toLowerCase();
     const mine = target.toLowerCase().endsWith(".gguf")
-      ? bin.filter((b) => b.original.toLowerCase() === lower)
+      ? bin.filter((b) => samePath(b.original, target))
       : bin.filter(
           (b) =>
-            path.dirname(b.original).toLowerCase() === lower &&
+            samePath(path.dirname(b.original), target) &&
             !path.basename(b.original).toLowerCase().startsWith("mmproj"),
         );
     const seen = new Set<string>();
     return mine.filter((b) => {
-      const k = b.original.toLowerCase();
+      const k = pathKey(b.original);
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
