@@ -2,6 +2,15 @@
 
 Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Cada função aponta para a decisão (ADR) que a explica.
 
+## [1.0.1] - 2026-12-14
+
+Versão de manutenção, sem funções novas. É a primeira versão publicada para baixar: o release da 1.0.0 não chegou a ser publicado porque o teste de instalação do CI falhou num erro do próprio teste.
+
+### Corrigido
+
+- **O Reator reiniciado não esquece mais que foi ele quem ligou o Ollama.** Se o Windows travasse por um instante o arquivo onde o Reator anota isso (um antivírus examinando o arquivo, por exemplo), o Reator passava a tratar o Ollama como ligado por outro programa, e **Desligar** fechava também o app do Ollama na bandeja. Agora ele lê o arquivo de novo na próxima verificação, e o arquivo é sempre gravado inteiro.
+- **Os arquivos do release são conferidos antes de serem publicados**: o CI baixa de volta o instalador e o portátil e confere os SHA-256 com o `SHA256SUMS.txt` antes de tornar o release público ([ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md)).
+
 ## [1.0.0] - 2026-12-09
 
 A primeira versão para baixar: um painel local para ver e controlar o Ollama, o LM Studio e o llama.cpp sem usar o terminal. Tudo roda em `127.0.0.1` e nenhum dado sai da máquina.
@@ -22,4 +31,5 @@ A primeira versão para baixar: um painel local para ver e controlar o Ollama, o
 - **Servidor MCP** para agentes (Claude Code, Claude Desktop, OpenCode, Cursor, VS Code), desligado por padrão, em três níveis: desligado, só leitura e controle. No nível controle, cada pedido de um agente aparece na tela e no Histórico ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md), [ADR-0012](docs/adr/0012-mcp-permission-levels-and-control.md)).
 - **Gateway** para agentes de código usarem os modelos locais pelo Reator, com tokens e velocidade medidos por agente e por modelo. Vem desligado, nunca liga um runtime e nunca guarda o texto ([ADR-0013](docs/adr/0013-gateway-for-agents.md)).
 
+[1.0.1]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v1.0.1
 [1.0.0]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v1.0.0
