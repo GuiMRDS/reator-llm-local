@@ -23,7 +23,7 @@ Painel local (web + desktop) para ver e controlar os runtimes de IA instalados n
 
 ## Baixar
 
-**[Última versão](https://github.com/GuiMRDS/reator-llm-local/releases/latest)** (a partir da 1.0.0), com dois arquivos:
+**[Última versão](https://github.com/GuiMRDS/reator-llm-local/releases/latest)** (a partir da 1.0.1), com dois arquivos:
 
 - **Instalador** (`Reator-LLM-Local-Setup-<versão>.exe`): instala só para o seu usuário, sem pedir administrador, com atalhos no menu Iniciar e na área de trabalho.
 - **Portátil** (`Reator-LLM-Local-<versão>-portatil.exe`): roda sem instalar. Usa a mesma pasta de dados do instalado, então os dois veem o mesmo histórico.
