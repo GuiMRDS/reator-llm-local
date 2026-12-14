@@ -1,7 +1,8 @@
 # On a v* tag: the five checks, the installer and the portable exe, the clean-machine test
 # (without Ollama, so a download outside this repository can't hold a release back), SHA-256 of
 # each file, then a published GitHub Release with the files, SHA256SUMS.txt and the notes from
-# CHANGELOG.md (ADR-0007). Nothing is published if any step fails. No code signing yet.
+# CHANGELOG.md (ADR-0007), checked by downloading them back before the draft goes public.
+# Nothing is published if any step fails. No code signing yet.
 name: Release
 
 on:
@@ -69,7 +70,9 @@ jobs:
             ].join("\n"));
           '
           cat release-notes.md
-      - name: Publish the release
+      # A draft first: the files are downloaded back from the Release and checked against
+      # SHA256SUMS.txt, and only then is it made public. A failed check leaves only the draft.
+      - name: Upload the release as a draft
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,7 +83,26 @@ jobs:
             release/SHA256SUMS.txt \
             --title "Reator LLM Local $VERSION" \
             --notes-file release-notes.md \
-            --verify-tag
+            --verify-tag \
+            --draft
+      - name: Downloaded files match SHA256SUMS.txt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir downloaded
+          gh release download "$GITHUB_REF_NAME" --dir downloaded
+          cd downloaded
+          ls -l
+          test -f "Reator-LLM-Local-Setup-$VERSION.exe"
+          test -f "Reator-LLM-Local-$VERSION-portatil.exe"
+          test "$(wc -l < SHA256SUMS.txt)" -eq 2
+          sha256sum -c SHA256SUMS.txt
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
       - uses: actions/upload-artifact@v7
         if: always()
         with:
