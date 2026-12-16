@@ -476,20 +476,31 @@ export type ContextLimit = z.infer<typeof ContextLimit>;
 export const CONTEXT_LIMITS = [32768, 16384, 8192, 4096] as const;
 
 /**
- * GET /api/ollama/load-check (ADR-0017): whether loading a model at the context Ollama will give
- * it fits the free memory; when not, the largest limit of "Configurar" that would.
+ * GET /api/load-check (ADR-0017): whether loading a model at the context its Runtime will give
+ * it (Ollama, LM Studio) fits the free memory; when not, the largest limit of "Configurar" that
+ * would.
  */
-export const OllamaLoadCheck = z.object({
+export const LoadCheck = z.object({
   contextLength: z.number(),
   needBytes: z.number(),
   freeBytes: z.number(),
   fits: z.boolean(),
   suggestedLimit: z.number().nullable(),
 });
-export type OllamaLoadCheck = z.infer<typeof OllamaLoadCheck>;
+export type LoadCheck = z.infer<typeof LoadCheck>;
 
-/** Query of GET /api/ollama/load-check. */
-export const OllamaLoadCheckQuery = z.object({ modelId: OllamaModelName });
+/** The Runtimes whose loads are checked first: the ones that take a context limit. */
+export const LoadCheckRuntime = z.enum(["ollama", "lmstudio"]);
+export type LoadCheckRuntime = z.infer<typeof LoadCheckRuntime>;
+
+/** Query of GET /api/load-check. */
+export const LoadCheckQuery = z.discriminatedUnion("runtimeId", [
+  z.object({ runtimeId: z.literal("ollama"), modelId: OllamaModelName }),
+  z.object({
+    runtimeId: z.literal("lmstudio"),
+    modelId: z.string().min(1, "Nome de modelo inválido.").max(512, "Nome de modelo inválido."),
+  }),
+]);
 
 export const ContextSettings = z.object({
   ollama: ContextLimit,
