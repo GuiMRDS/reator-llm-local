@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, statfs, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, statfs, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   ReinstallHint,
@@ -296,8 +296,37 @@ export function createRemovedLog(opts: RemovedLogOptions = {}): RemovedLog {
 export const LOW_FREE_SHARE = 0.1;
 export const LOW_FREE_BYTES = 20e9;
 
-/** The drive (Windows) or root a folder is on. */
-export const driveOf = (dir: string) => path.parse(path.resolve(dir)).root;
+/**
+ * The drive a folder is on: its letter on Windows ("C:\\"); elsewhere the mount point, found
+ * by climbing from the nearest folder that exists until the device changes, because there
+ * every disk hangs under "/" (ADR-0018).
+ */
+export async function driveOf(
+  dir: string,
+  platform: NodeJS.Platform = process.platform,
+  /** The device a path is on; null when it doesn't exist (tests replace it). */
+  deviceOf: (p: string) => Promise<number | bigint | null> = (p) =>
+    stat(p).then(
+      (s) => s.dev,
+      () => null,
+    ),
+): Promise<string> {
+  const p = platform === "win32" ? path.win32 : path.posix;
+  let cur = p.resolve(dir);
+  if (platform === "win32") return p.parse(cur).root;
+  let dev = await deviceOf(cur);
+  while (dev === null) {
+    const up = p.dirname(cur);
+    if (up === cur) return cur;
+    cur = up;
+    dev = await deviceOf(cur);
+  }
+  for (;;) {
+    const up = p.dirname(cur);
+    if (up === cur || (await deviceOf(up)) !== dev) return cur;
+    cur = up;
+  }
+}
 
 export interface StorageOptions {
   providers: RuntimeProvider[];
@@ -336,16 +365,17 @@ export async function storageView(o: StorageOptions): Promise<StorageView> {
   for (const r of o.snapshot().runtimes) {
     const p = byId.get(r.id);
     if (!p || r.state === "not_installed") continue;
-    for (const d of p.modelDirs?.() ?? []) roots.add(driveOf(d));
+    for (const d of p.modelDirs?.() ?? []) roots.add(await driveOf(d));
     for (const m of r.models) {
       const disk = await p.modelDisk?.(m.id).catch(() => null);
-      if (disk) roots.add(driveOf(disk.dir));
+      const drive = disk ? await driveOf(disk.dir) : null;
+      if (drive) roots.add(drive);
       models.push({
         runtimeId: r.id,
         modelId: m.id,
         sizeBytes: m.sizeBytes,
         freedBytes: disk?.freedBytes ?? null,
-        drive: disk ? driveOf(disk.dir) : null,
+        drive,
         reinstall: disk?.reinstall ?? { command: null, repo: null, guessed: false },
         blocked: blockedReason(r, p, m.loaded !== null),
       });

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type {
   Action,
+  HostInfo,
   Snapshot,
   StorageModel,
   StorageView as Storage,
@@ -8,18 +9,19 @@ import type {
 import {
   REPO_PATTERN,
   commandWithRepo,
+  deleteLabel,
   deleteSummary,
   driveLine,
   driveName,
   driveShares,
   driveWarning,
-  goesToRecycleBin,
   modelsTotal,
   pullsNow,
   removedHow,
   runtimeName,
   when,
 } from "../logic/storage.ts";
+import { fromTrash, UNKNOWN_HOST } from "../logic/host.ts";
 import { formatBytes } from "../logic/present.ts";
 import { CopyField } from "./CopyField.tsx";
 import { Dialog } from "./Dialog.tsx";
@@ -32,17 +34,21 @@ export interface StorageViewProps {
   onAction: (action: Action) => void;
   onRefresh: () => void;
   onForget: (id: number) => void;
+  /** The system's words (ADR-0018): what its trash is called. */
+  host?: HostInfo;
 }
 
 /** "Apagar do disco": what it frees, where it goes, and the way back (ADR-0016). */
 function DeleteDialog({
   model,
   runtime,
+  host,
   onConfirm,
   onClose,
 }: {
   model: StorageModel;
   runtime: string;
+  host: HostInfo;
   onConfirm: (repo: string | null) => void;
   onClose: () => void;
 }) {
@@ -53,7 +59,7 @@ function DeleteDialog({
   return (
     <Dialog title="Apagar do disco" label={model.modelId} onClose={onClose}>
       <div className="sto-dlg">
-        <p>{deleteSummary(model, runtime)}</p>
+        <p>{deleteSummary(model, runtime, host)}</p>
         {hasRepo && (
           <label className="cfg-field">
             <span className="label">Repositório no Hugging Face</span>
@@ -88,7 +94,7 @@ function DeleteDialog({
             onClick={() => onConfirm(hasRepo ? repo.trim() : null)}
           >
             <Icon name="x" size={14} />
-            {goesToRecycleBin(model.runtimeId) ? "Mover para a Lixeira" : "Apagar do disco"}
+            {deleteLabel(model.runtimeId, host)}
           </button>
         </div>
       </div>
@@ -106,6 +112,7 @@ export function StorageView({
   onAction,
   onRefresh,
   onForget,
+  host = UNKNOWN_HOST,
 }: StorageViewProps) {
   const [deleting, setDeleting] = useState<StorageModel | null>(null);
   const pulls = pullsNow(snapshot);
@@ -235,7 +242,7 @@ export function StorageView({
               <div className="hist-bar">
                 <span className="label">Removidos</span>
                 <p>
-                  Modelos que saíram do disco: recupere da Lixeira, baixe de novo ou copie o
+                  Modelos que saíram do disco: recupere {fromTrash(host)}, baixe de novo ou copie o
                   comando.
                 </p>
               </div>
@@ -264,7 +271,12 @@ export function StorageView({
                             <p className="sto-dim">Sem comando conhecido para baixar de novo.</p>
                           )}
                           <div className="sto-gone-actions">
-                            <RecoverButton entry={e} snapshot={snapshot} onAction={onAction} />
+                            <RecoverButton
+                              entry={e}
+                              snapshot={snapshot}
+                              host={host}
+                              onAction={onAction}
+                            />
                             <button
                               className="btn sm"
                               aria-label={`Esquecer ${e.modelId}`}
@@ -288,6 +300,7 @@ export function StorageView({
         <DeleteDialog
           model={deleting}
           runtime={runtimeName(snapshot, deleting.runtimeId)}
+          host={host}
           onClose={() => setDeleting(null)}
           onConfirm={(repo) => {
             onAction({

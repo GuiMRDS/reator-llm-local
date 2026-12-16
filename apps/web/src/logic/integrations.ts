@@ -1,4 +1,6 @@
 /** Pure rules for the "Agentes" tab: what each agent needs to reach the MCP (ADR-0011). */
+import type { HostInfo } from "@reator-llm-local/shared";
+import { UNKNOWN_HOST } from "./host.ts";
 
 /** Name of the server in every client's config. */
 export const MCP_SERVER_NAME = "reator";
@@ -23,10 +25,13 @@ export interface ClientConfig {
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 
-/** The ready-to-paste config of each agent, for the MCP address shown in the tab. */
-export function clientConfigs(url: string): ClientConfig[] {
+/**
+ * The ready-to-paste config of each agent, for the MCP address shown in the tab. Claude Desktop
+ * only where the system has it (none on Linux), with its config file's place there.
+ */
+export function clientConfigs(url: string, host: HostInfo = UNKNOWN_HOST): ClientConfig[] {
   const http = { mcpServers: { [MCP_SERVER_NAME]: { type: "http", url } } };
-  return [
+  const all: (ClientConfig | null)[] = [
     {
       id: "claude-code",
       name: "Claude Code",
@@ -40,22 +45,24 @@ export function clientConfigs(url: string): ClientConfig[] {
       ],
       note: null,
     },
-    {
-      id: "claude-desktop",
-      name: "Claude Desktop",
-      where: "%APPDATA%\\Claude\\claude_desktop_config.json",
-      snippets: [
-        {
-          label: "Arquivo",
-          text: json({
-            mcpServers: {
-              [MCP_SERVER_NAME]: { command: "npx", args: ["-y", "mcp-remote", url] },
+    host.claudeDesktopConfig === null
+      ? null
+      : {
+          id: "claude-desktop",
+          name: "Claude Desktop",
+          where: host.claudeDesktopConfig,
+          snippets: [
+            {
+              label: "Arquivo",
+              text: json({
+                mcpServers: {
+                  [MCP_SERVER_NAME]: { command: "npx", args: ["-y", "mcp-remote", url] },
+                },
+              }),
             },
-          }),
+          ],
+          note: "O arquivo do Claude Desktop só aceita servidores locais por linha de comando: a ponte mcp-remote (pacote de terceiros, baixado pelo npx) precisa do Node.js instalado.",
         },
-      ],
-      note: "O arquivo do Claude Desktop só aceita servidores locais por linha de comando: a ponte mcp-remote (pacote de terceiros, baixado pelo npx) precisa do Node.js instalado.",
-    },
     {
       id: "opencode",
       name: "OpenCode",
@@ -87,6 +94,7 @@ export function clientConfigs(url: string): ClientConfig[] {
       note: "É o mesmo arquivo do Claude Code: um .mcp.json serve os dois.",
     },
   ];
+  return all.filter((c): c is ClientConfig => c !== null);
 }
 
 /** "2 agentes conectados". */

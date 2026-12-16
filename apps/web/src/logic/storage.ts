@@ -4,11 +4,13 @@
  */
 import type {
   Action,
+  HostInfo,
   RemovedModel,
   Snapshot,
   StorageDrive,
   StorageModel,
 } from "@reator-llm-local/shared";
+import { fromTrash, theTrash, theTrashOfSystem, toTrash, UNKNOWN_HOST } from "./host.ts";
 import { fmtNum, formatBytes } from "./present.ts";
 
 /** "C:" from "C:\\"; "/" stays. */
@@ -37,14 +39,22 @@ export function driveWarning(d: StorageDrive): string | null {
 export const runtimeName = (snapshot: Snapshot | null, id: string) =>
   snapshot?.runtimes.find((r) => r.id === id)?.displayName ?? id;
 
-/** GGUFs go to the Recycle Bin; Ollama deletes for good, through its own API. */
+/** GGUFs go to the system's trash; Ollama deletes for good, through its own API. */
 export const goesToRecycleBin = (runtimeId: string) => runtimeId !== "ollama";
 
+/** The confirm button of "Apagar": "Mover para a Lixeira" or "Apagar do disco". */
+export const deleteLabel = (runtimeId: string, host: HostInfo = UNKNOWN_HOST) =>
+  goesToRecycleBin(runtimeId) ? `Mover ${toTrash(host)}` : "Apagar do disco";
+
 /** What the confirmation says will happen. */
-export function deleteSummary(m: StorageModel, runtime: string): string {
+export function deleteSummary(
+  m: StorageModel,
+  runtime: string,
+  host: HostInfo = UNKNOWN_HOST,
+): string {
   const size = formatBytes(m.freedBytes ?? m.sizeBytes);
   return goesToRecycleBin(m.runtimeId)
-    ? `O arquivo vai para a Lixeira do Windows (${size}). O espaço só volta quando você esvaziar a Lixeira.`
+    ? `O arquivo vai para ${theTrashOfSystem(host)} (${size}). O espaço só volta quando você esvaziar ${theTrash(host)}.`
     : `O ${runtime} apaga o modelo e libera cerca de ${size}. Para tê-lo de volta, baixe de novo.`;
 }
 
@@ -107,7 +117,11 @@ export interface RecoverOption {
   action: Action | null;
 }
 
-export function recoverOption(e: RemovedModel, snapshot: Snapshot | null): RecoverOption {
+export function recoverOption(
+  e: RemovedModel,
+  snapshot: Snapshot | null,
+  host: HostInfo = UNKNOWN_HOST,
+): RecoverOption {
   const r = snapshot?.runtimes.find((x) => x.id === e.runtimeId);
   const action: Action = {
     kind: "recover",
@@ -118,7 +132,7 @@ export function recoverOption(e: RemovedModel, snapshot: Snapshot | null): Recov
   const busy = r?.pendingAction ? "Aguarde a operação em andamento." : null;
   switch (e.recovery) {
     case "recycle":
-      return { label: "Restaurar da Lixeira", ok: !busy, hint: busy, action };
+      return { label: `Restaurar ${fromTrash(host)}`, ok: !busy, hint: busy, action };
     case "download":
       return {
         label: `Baixar do Hugging Face${e.sizeBytes === null ? "" : ` (${formatBytes(e.sizeBytes)})`}`,
@@ -139,7 +153,7 @@ export function recoverOption(e: RemovedModel, snapshot: Snapshot | null): Recov
       return {
         label: null,
         ok: false,
-        hint: "Fora da Lixeira e sem repositório: copie o comando para baixar de novo.",
+        hint: `Fora ${fromTrash(host)} e sem repositório: copie o comando para baixar de novo.`,
         action: null,
       };
   }

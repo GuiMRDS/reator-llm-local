@@ -32,6 +32,7 @@ import {
   SSE_EVENTS,
   type Notice,
   type Settings,
+  type HostInfo,
   type SettingsView,
   type ApiError,
   type ModelTestEvent,
@@ -49,6 +50,8 @@ export const DEFAULT_UPSTREAMS: Record<string, string> = {
 
 export interface ServerOptions {
   supervisor: RuntimeSupervisor;
+  /** The system's words for the web (ADR-0018), sent with the settings. */
+  host?: HostInfo;
   /** Real-time machine + runtime process metrics (optional). */
   metrics?: MetricsMonitor;
   /** Persistent history of what changed in the Runtimes (optional). */
@@ -220,6 +223,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     gateway: { ...settings.gateway, url: `http://127.0.0.1:${opts.port}${GATEWAY_PATH}` },
     llamacpp: settings.llamacpp,
     context: settings.context,
+    ...(opts.host && { host: opts.host }),
   });
 
   // The Gateway (ADR-0013): agents use the Runtimes' models through the Reator, measured.

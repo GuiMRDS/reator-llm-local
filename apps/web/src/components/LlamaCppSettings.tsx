@@ -1,17 +1,19 @@
 import { useState } from "react";
-import type { LlamaCppSettings as Settings } from "@reator-llm-local/shared";
-import { addFolder, cleanPath, LLAMACPP_INSTALL, SIGNED_BUILD_EXAMPLE } from "../logic/llamacpp.ts";
+import type { HostInfo, LlamaCppSettings as Settings } from "@reator-llm-local/shared";
+import { addFolder, cleanPath } from "../logic/llamacpp.ts";
 import { Dialog } from "./Dialog.tsx";
 
 export interface LlamaCppSettingsProps {
   settings: Settings;
+  /** The system's words: how to install llama.cpp here, where an empty path looks. */
+  host: HostInfo;
   /** Resolves with the problem in the user's words, or null when saved. */
   onSave: (next: Settings) => Promise<string | null>;
   onClose: () => void;
 }
 
 /** Which llama-server the Reator runs and where the .gguf models are (ADR-0014). */
-export function LlamaCppSettings({ settings, onSave, onClose }: LlamaCppSettingsProps) {
+export function LlamaCppSettings({ settings, host, onSave, onClose }: LlamaCppSettingsProps) {
   const [serverPath, setServerPath] = useState(settings.serverPath ?? "");
   const [dirs, setDirs] = useState(settings.modelDirs);
   const [folder, setFolder] = useState("");
@@ -20,7 +22,7 @@ export function LlamaCppSettings({ settings, onSave, onClose }: LlamaCppSettings
   const [busy, setBusy] = useState(false);
 
   const add = () => {
-    const r = addFolder(dirs, folder);
+    const r = addFolder(dirs, folder, host.pathsIgnoreCase);
     setFolderError(r.error);
     if (!r.error) {
       setDirs(r.dirs);
@@ -51,14 +53,23 @@ export function LlamaCppSettings({ settings, onSave, onClose }: LlamaCppSettings
               setServerPath(e.target.value);
               setError(null);
             }}
-            placeholder="vazio = procurar no PATH e na pasta do winget"
+            placeholder={host.llamacpp.searchHint}
             spellCheck={false}
           />
         </label>
         <p className="cfg-hint">
-          Sem llama.cpp? Instale com <code>{LLAMACPP_INSTALL}</code>. O Reator não baixa programas
-          sozinho. Se o Windows bloquear o build (Controle Inteligente de Aplicativos), aponte um
-          build assinado, como o do LM Studio: <code>{SIGNED_BUILD_EXAMPLE}</code>
+          {host.llamacpp.install ? (
+            <>
+              Sem llama.cpp? Instale com <code>{host.llamacpp.install}</code>.{" "}
+            </>
+          ) : null}
+          O Reator não baixa programas sozinho.
+          {host.llamacpp.signedBuild ? (
+            <>
+              {" "}
+              {host.llamacpp.signedBuild.note} <code>{host.llamacpp.signedBuild.example}</code>
+            </>
+          ) : null}
         </p>
 
         <fieldset className="cfg-field">

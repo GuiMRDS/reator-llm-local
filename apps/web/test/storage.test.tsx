@@ -2,14 +2,20 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   ActivityEvent,
+  HostInfo,
+  RemovedModel,
   RuntimeView,
   Snapshot,
+  StorageModel,
   StorageView as Storage,
 } from "@reator-llm-local/shared";
 import { HistoryView } from "../src/components/HistoryView.tsx";
 import { StorageView } from "../src/components/StorageView.tsx";
+import { UNKNOWN_HOST } from "../src/logic/host.ts";
 import {
   commandWithRepo,
+  deleteLabel,
+  deleteSummary,
   driveShares,
   driveWarning,
   recoverOption,
@@ -17,6 +23,14 @@ import {
 } from "../src/logic/storage.ts";
 
 afterEach(cleanup);
+
+// What the Daemon sends on each system (ADR-0018); only the trash matters here.
+const WINDOWS: HostInfo = {
+  ...UNKNOWN_HOST,
+  trash: { name: "Lixeira", gender: "f", of: "do Windows" },
+};
+const MACOS: HostInfo = { ...UNKNOWN_HOST, trash: { name: "Lixo", gender: "m", of: "do macOS" } };
+const LINUX: HostInfo = { ...UNKNOWN_HOST, trash: { name: "Lixeira", gender: "f", of: null } };
 
 const runtime = (over: Partial<RuntimeView>): RuntimeView => ({
   id: "ollama",
@@ -163,6 +177,7 @@ describe("Armazenamento (screen)", () => {
         onAction={onAction}
         onRefresh={vi.fn()}
         onForget={vi.fn()}
+        host={WINDOWS}
       />,
     );
     expect(screen.getByRole("status").textContent).toContain("Pouco espaço no disco C:");
@@ -289,5 +304,47 @@ describe("Histórico: Recuperar (ADR-0016)", () => {
       runtimeId: "llamacpp",
       modelId: "gguf/Qwen3-30B-A3B-Q4_K_M.gguf",
     });
+  });
+});
+
+describe("the system's trash in the words of each system (ADR-0018)", () => {
+  const gguf: StorageModel = {
+    runtimeId: "llamacpp",
+    modelId: "gguf/a.gguf",
+    sizeBytes: 5 * 1024 ** 3,
+    freedBytes: 5 * 1024 ** 3,
+    drive: "/",
+    reinstall: { command: null, repo: null, guessed: false },
+    blocked: null,
+  };
+
+  it("says where the file goes and how it comes back, with the right article", () => {
+    expect(deleteSummary(gguf, "llama.cpp", WINDOWS)).toBe(
+      "O arquivo vai para a Lixeira do Windows (5,0 GB). O espaço só volta quando você esvaziar a Lixeira.",
+    );
+    expect(deleteSummary(gguf, "llama.cpp", MACOS)).toBe(
+      "O arquivo vai para o Lixo do macOS (5,0 GB). O espaço só volta quando você esvaziar o Lixo.",
+    );
+    expect(deleteSummary(gguf, "llama.cpp", LINUX)).toMatch(/^O arquivo vai para a Lixeira \(/);
+    expect(deleteLabel("llamacpp", MACOS)).toBe("Mover para o Lixo");
+    expect(deleteLabel("llamacpp", WINDOWS)).toBe("Mover para a Lixeira");
+    expect(deleteLabel("ollama", MACOS)).toBe("Apagar do disco");
+  });
+
+  it("names the trash on Recuperar", () => {
+    const e: RemovedModel = {
+      id: 1,
+      runtimeId: "llamacpp",
+      modelId: "gguf/a.gguf",
+      sizeBytes: 5e9,
+      removedAt: "2026-12-14T10:00:00.000Z",
+      how: "reator",
+      reinstall: { command: null, repo: null, guessed: false },
+      recovery: "recycle",
+    };
+    expect(recoverOption(e, null, MACOS).label).toBe("Restaurar do Lixo");
+    expect(recoverOption({ ...e, recovery: "command" }, null, MACOS).hint).toMatch(
+      /^Fora do Lixo e sem repositório/,
+    );
   });
 });

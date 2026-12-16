@@ -532,6 +532,34 @@ export const McpSession = z.object({
 });
 export type McpSession = z.infer<typeof McpSession>;
 
+/**
+ * The words that depend on the system the Daemon runs on (ADR-0018), so the web never asks
+ * which system it is: it shows what it is given.
+ */
+export const HostInfo = z.object({
+  /** The system's trash, to build sentences: "a Lixeira do Windows", "o Lixo do macOS". */
+  trash: z.object({
+    name: z.string(),
+    /** Grammatical gender in Portuguese: "a Lixeira" (f), "o Lixo" (m). */
+    gender: z.enum(["f", "m"]),
+    /** Said after the name when the system is named, e.g. "do Windows"; null = not named. */
+    of: z.string().nullable(),
+  }),
+  llamacpp: z.object({
+    /** The command that installs llama.cpp here; null when there is none to suggest. */
+    install: z.string().nullable(),
+    /** What an empty llama-server path means here. */
+    searchHint: z.string(),
+    /** When this system blocks unsigned builds: what to say and a signed build's path. */
+    signedBuild: z.object({ note: z.string(), example: z.string() }).nullable(),
+  }),
+  /** Where Claude Desktop keeps its MCP config here; null where there is no Claude Desktop. */
+  claudeDesktopConfig: z.string().nullable(),
+  /** Whether two paths that differ only in case are the same file here. */
+  pathsIgnoreCase: z.boolean(),
+});
+export type HostInfo = z.infer<typeof HostInfo>;
+
 /** GET /api/settings and the `settings` SSE event: the choice plus what it is doing now. */
 export const SettingsView = z.object({
   mcp: z.object({
@@ -546,6 +574,8 @@ export const SettingsView = z.object({
   }),
   llamacpp: LlamaCppSettings,
   context: ContextSettings.default({ ollama: null, lmstudio: null }),
+  /** The system's words (ADR-0018); absent from a Daemon older than 2.0. */
+  host: HostInfo.optional(),
 });
 export type SettingsView = z.infer<typeof SettingsView>;
 

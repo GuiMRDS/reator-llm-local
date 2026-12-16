@@ -17,6 +17,7 @@ import type {
   UsageView,
 } from "@reator-llm-local/shared";
 import type { ModelTest } from "../hooks/useModelTest.ts";
+import { hostOf } from "../logic/host.ts";
 import { formatBytes } from "../logic/present.ts";
 import { ActivityMenu } from "./ActivityMenu.tsx";
 import { GaugeDefs } from "./Gauge.tsx";
@@ -204,6 +205,7 @@ export function DashboardView({
             onAction={onAction}
             onRefresh={onRefreshStorage}
             onForget={onForgetRemoved}
+            host={hostOf(settings)}
           />
         ) : tab === "servers" ? (
           <ServersView
@@ -230,6 +232,7 @@ export function DashboardView({
             {...(onClearUsage && { onClearUsage })}
             removed={storage?.removed ?? []}
             onAction={onAction}
+            host={hostOf(settings)}
           />
         ) : !snapshot ? (
           <p className="empty">Conectando ao daemon…</p>

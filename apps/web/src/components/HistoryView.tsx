@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type {
   Action,
   ActivityEvent,
+  HostInfo,
   RemovedModel,
   Snapshot,
   UsageView,
@@ -30,6 +31,8 @@ export interface HistoryViewProps {
   /** Removidos (ADR-0016): a deleted model's event offers "Recuperar" while it is there. */
   removed?: RemovedModel[];
   onAction?: (action: Action) => void;
+  /** The system's words (ADR-0018), for "Recuperar". */
+  host?: HostInfo;
 }
 
 type Mode = "events" | "tokens";
@@ -69,6 +72,7 @@ export function HistoryView({
   onClearUsage = () => {},
   removed,
   onAction,
+  host,
 }: HistoryViewProps) {
   const [mode, setMode] = useState<Mode>("events");
   const [filter, setFilter] = useState<Filter>("all");
@@ -291,6 +295,7 @@ export function HistoryView({
                                   <RecoverButton
                                     entry={back}
                                     snapshot={snapshot}
+                                    {...(host && { host })}
                                     onAction={onAction}
                                   />
                                 </div>

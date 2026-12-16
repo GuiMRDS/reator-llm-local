@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { McpLevel, SettingsView, Snapshot } from "@reator-llm-local/shared";
 import { gatewayConfigs } from "../logic/agents.ts";
+import { hostOf } from "../logic/host.ts";
 import { clientConfigs, sessionsLabel, type ClientConfig } from "../logic/integrations.ts";
 import { CopyField } from "./CopyField.tsx";
 import { Icon } from "./Icon.tsx";
@@ -149,7 +150,10 @@ export function AgentsConfig({ settings, snapshot, onMcpLevel, onGateway }: Agen
     snapshot?.runtimes
       .find((r) => r.id === runtimeId)
       ?.models.find((m) => m.loaded && m.kind !== "embedding")?.id ?? "<modelo>";
-  const configs = via === "mcp" ? clientConfigs(mcpUrl) : gatewayConfigs(gwUrl, runtimeId, loaded);
+  const configs =
+    via === "mcp"
+      ? clientConfigs(mcpUrl, hostOf(settings))
+      : gatewayConfigs(gwUrl, runtimeId, loaded);
   const [picks, setPicks] = useState<Record<string, string>>({});
   const client = configs.find((c) => c.id === picks[via]) ?? configs[0]!;
 

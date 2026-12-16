@@ -63,8 +63,20 @@ export function buildLlamaServerArgs(profile: ExecutionProfile, target: LaunchTa
   return args;
 }
 
-/** The command as the user can paste it in PowerShell (quoted where needed). */
-export function formatCommand(exe: string, args: string[]): string {
-  const q = (s: string) => (/^[\w.:\\/=-]+$/.test(s) ? s : `"${s.replace(/"/g, '\\"')}"`);
-  return [`& ${`"${exe}"`}`, ...args.map(q)].join(" ");
+/**
+ * The command as the user can paste it in this system's terminal (quoted where needed):
+ * PowerShell on Windows (`& "exe" …`), a POSIX shell on Linux and macOS (single quotes).
+ */
+export function formatCommand(
+  exe: string,
+  args: string[],
+  platform: NodeJS.Platform = process.platform,
+): string {
+  if (platform === "win32") {
+    const q = (s: string) => (/^[\w.:\\/=-]+$/.test(s) ? s : `"${s.replace(/"/g, '\\"')}"`);
+    return [`& ${`"${exe}"`}`, ...args.map(q)].join(" ");
+  }
+  // Inside single quotes nothing is special; a quote itself becomes '\''.
+  const q = (s: string) => (/^[\w.:/=@%+,-]+$/.test(s) ? s : `'${s.replace(/'/g, "'\\''")}'`);
+  return [exe, ...args].map(q).join(" ");
 }

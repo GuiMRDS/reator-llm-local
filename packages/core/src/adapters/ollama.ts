@@ -33,8 +33,13 @@ import type {
 export interface OllamaProviderOptions {
   /** Default http://127.0.0.1:11434 */
   baseUrl?: string;
-  /** Candidate paths of ollama.exe, first existing wins. `ollama app.exe` is expected beside it. */
+  /** Candidate paths of the ollama executable, first existing wins. */
   exeCandidates: string[];
+  /**
+   * Process names of the server and of the tray / menu bar app (null where there is none),
+   * from the Platform (ADR-0018). Default: Windows' `ollama.exe` and `ollama app.exe`.
+   */
+  images?: { server: string; tray: string | null };
   /** Usually ~/.ollama/models (or $OLLAMA_MODELS). */
   modelsDir: string;
   runner: CommandRunner;
@@ -71,7 +76,7 @@ const pidAlive = (pid: number) => {
  */
 export const OLLAMA_NO_LIMIT = 1_048_576;
 
-/** Image names killed when Ollama was started outside the Daemon (ADR-0003). */
+/** Windows' image names, ended when Ollama was started outside the Daemon (ADR-0003). */
 export const OLLAMA_TRAY_IMAGE = "ollama app.exe";
 export const OLLAMA_SERVER_IMAGE = "ollama.exe";
 
@@ -154,6 +159,7 @@ export class OllamaProvider implements RuntimeProvider {
 
   private readonly base: string;
   private readonly t: { probeMs: number; startMs: number; stopMs: number; loadMs: number };
+  private readonly images: { server: string; tray: string | null };
   private readonly pollMs: number;
   private exePath: string | null = null;
   /** The `ollama serve` this Daemon started, if any. */
@@ -166,6 +172,7 @@ export class OllamaProvider implements RuntimeProvider {
   private crash: ProviderStatus["crash"] = null;
 
   constructor(private readonly opts: OllamaProviderOptions) {
+    this.images = opts.images ?? { server: OLLAMA_SERVER_IMAGE, tray: OLLAMA_TRAY_IMAGE };
     this.base = (opts.baseUrl ?? "http://127.0.0.1:11434").replace(/\/$/, "");
     this.t = {
       probeMs: 1500,
@@ -474,7 +481,7 @@ export class OllamaProvider implements RuntimeProvider {
 
   async start(signal?: AbortSignal): Promise<void> {
     const exe = this.exePath ?? (await this.detect()).path;
-    if (!exe) throw new Error("ollama.exe não encontrado.");
+    if (!exe) throw new Error("Ollama não encontrado.");
     this.crash = null;
     const env = this.contextEnv();
     const ctx = Number(env.OLLAMA_CONTEXT_LENGTH ?? process.env.OLLAMA_CONTEXT_LENGTH);
@@ -530,16 +537,16 @@ export class OllamaProvider implements RuntimeProvider {
     if (this.own?.pid) {
       const own = this.own;
       own.killedByUs = true;
-      // Adopted: not our child any more, so end that pid only if it still is ollama.exe.
-      if (own.adopted) await this.opts.runner.killPid(own.pid!, OLLAMA_SERVER_IMAGE);
+      // Adopted: not our child any more, so end that pid only if it still is Ollama's server.
+      if (own.adopted) await this.opts.runner.killPid(own.pid!, this.images.server);
       else await this.opts.runner.killTree(own.pid!);
       this.own = null;
       await this.saveState(null);
       if (await down()) return;
     }
     // Started externally (or something respawned it): the tray app restarts the server, so kill both.
-    await this.opts.runner.killImage(OLLAMA_TRAY_IMAGE);
-    await this.opts.runner.killImage(OLLAMA_SERVER_IMAGE);
+    if (this.images.tray) await this.opts.runner.killImage(this.images.tray);
+    await this.opts.runner.killImage(this.images.server);
     if (!(await down())) throw new Error(`Ollama ainda responde após ${this.t.stopMs / 1000}s.`);
   }
 

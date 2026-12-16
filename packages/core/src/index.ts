@@ -30,6 +30,7 @@ export * from "./metrics.ts";
 export * from "./activity.ts";
 export * from "./data-dir.ts";
 export * from "./paths.ts";
+export * from "./platform.ts";
 export * from "./servers.ts";
 export * from "./model-test.ts";
 export * from "./settings.ts";

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import {
   createMemorySettingsStore,
+  createPlatform,
   createSupervisor,
   type RuntimeSupervisor,
   type SettingsStore,
@@ -46,6 +47,20 @@ describe("settings API (ADR-0011)", () => {
       llamacpp: LC,
       context: CTX,
     });
+  });
+
+  it("sends the system's words with the settings when it has them (ADR-0018)", async () => {
+    const host = createPlatform({
+      platform: "darwin",
+      env: {},
+      home: "/Users/ana",
+      tmp: "/tmp",
+    }).host;
+    const withHost = await buildServer({ supervisor, host, port: PORT });
+    const res = await withHost.inject({ url: "/api/settings", headers: HOST });
+    expect(res.json().host).toEqual(host);
+    expect(res.json().host.trash).toEqual({ name: "Lixo", gender: "m", of: "do macOS" });
+    await withHost.close();
   });
 
   it("saves the switch and answers with the new state", async () => {

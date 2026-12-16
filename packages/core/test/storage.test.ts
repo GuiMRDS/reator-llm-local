@@ -10,6 +10,7 @@ import {
   createRemovedLog,
   createSupervisor,
   diskChange,
+  driveOf,
   ggufReinstall,
   guessHfRepo,
   hfDownloadCommand,
@@ -367,5 +368,40 @@ describe("the way back (ADR-0016)", () => {
     const log = createActivityLog();
     log.recordDisk({ kind: "pulled", runtimeId: "ollama", modelId: "a", sizeBytes: null });
     expect(log.list()).toMatchObject([{ kind: "pulled", text: "a baixado de novo" }]);
+  });
+});
+
+describe("driveOf (ADR-0018)", () => {
+  // A Linux machine: "/" on device 1, a second disk mounted at /mnt/dados (device 2).
+  const devices: Record<string, number> = {
+    "/": 1,
+    "/home": 1,
+    "/home/ana": 1,
+    "/home/ana/.ollama": 1,
+    "/mnt": 1,
+    "/mnt/dados": 2,
+    "/mnt/dados/modelos": 2,
+  };
+  const deviceOf = async (p: string) => devices[p] ?? null;
+
+  it("is the drive letter on Windows", async () => {
+    expect(await driveOf("D:\\Modelos\\gguf", "win32")).toBe("D:\\");
+  });
+
+  it("is the mount point elsewhere, not just /", async () => {
+    expect(await driveOf("/home/ana/.ollama", "linux", deviceOf)).toBe("/");
+    expect(await driveOf("/mnt/dados/modelos", "linux", deviceOf)).toBe("/mnt/dados");
+    expect(await driveOf("/mnt/dados", "darwin", deviceOf)).toBe("/mnt/dados");
+  });
+
+  it("climbs from the nearest folder that exists (a folder whose models are gone)", async () => {
+    expect(await driveOf("/mnt/dados/modelos/sumiu/x", "linux", deviceOf)).toBe("/mnt/dados");
+    expect(await driveOf("/nada/aqui", "linux", async () => null)).toBe("/");
+  });
+
+  it("finds a real folder's drive on this machine", async () => {
+    const root = await driveOf(os.tmpdir());
+    expect(path.isAbsolute(root)).toBe(true);
+    expect(path.resolve(os.tmpdir()).startsWith(root.replace(/[\\/]$/, ""))).toBe(true);
   });
 });
