@@ -94,10 +94,13 @@ async function run() {
 
   if (ok && a.runtime) {
     ok &&= await step(`Switch ${a.runtime} on`, async () => {
-      const rt = await runtime(a.runtime);
-      if (rt?.state !== "running") {
-        await post("/api/actions", { kind: "start", runtimeId: a.runtime });
+      // Switched off and on through the Reator, so the Histórico has events to keep: an Ollama
+      // its own installer started would leave it empty and the check below would prove nothing.
+      if ((await runtime(a.runtime))?.state === "running") {
+        await post("/api/actions", { kind: "stop", runtimeId: a.runtime });
+        await waitFor(async () => (await runtime(a.runtime))?.state === "stopped", 120, "stopped");
       }
+      await post("/api/actions", { kind: "start", runtimeId: a.runtime });
       await waitFor(async () => (await runtime(a.runtime))?.state === "running", 180, a.runtime);
       return `${a.runtime} running`;
     });
@@ -113,6 +116,8 @@ async function run() {
     await sleep(15_000); // longer than the 10 s before the first automatic check
     if (feed.requests.length) throw new Error(`feed was asked: ${feed.requests.join(", ")}`);
     before = { events: await get("/api/activity"), dialog };
+    if (a.runtime && before.events.length === 0)
+      throw new Error("the Histórico is empty: nothing to keep");
     return "consent shown; no request to the feed in 15 s";
   });
 
