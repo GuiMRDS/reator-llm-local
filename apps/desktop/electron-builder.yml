@@ -30,6 +30,11 @@ electronFuses:
   grantFileProtocolExtraPrivileges: false
 win:
   icon: assets/icon.ico
+  # Unsigned (ADR-0007): there is no publisher to check an update against, so the only check
+  # is the SHA-512 of latest.yml, from the same Release (ADR-0018). electron-updater 6 skips the
+  # signature check without a publisherName; 7 refuses the update unless this is false, so it is
+  # said here. With the SignPath certificate: set signtoolOptions.publisherName and drop this.
+  verifyUpdateCodeSignature: false
   target:
     - target: nsis
       arch: x64
@@ -56,4 +61,10 @@ nsis:
   artifactName: Reator-LLM-Local-Setup-${version}.${ext}
 portable:
   artifactName: Reator-LLM-Local-${version}-portatil.${ext}
-publish: null
+# Where the installed app looks for updates (ADR-0018): app-update.yml in resources/, and
+# latest.yml + the installer's .blockmap next to the installer. The build never uploads
+# (`--publish never`); the release workflow does, after its checks.
+publish:
+  provider: github
+  owner: GuiMRDS
+  repo: reator-llm-local
