@@ -45,6 +45,7 @@ function writeConfig(out, url) {
 
 async function run() {
   const { values: a } = parseArgs({
+    args: process.argv.slice(3), // after "run"
     options: {
       old: { type: "string" },
       feed: { type: "string" },
