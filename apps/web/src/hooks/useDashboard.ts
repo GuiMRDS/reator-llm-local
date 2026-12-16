@@ -10,6 +10,7 @@ import type {
   Metrics,
   Notice,
   SettingsView,
+  UpdateSettings,
   Snapshot,
   McpLevel,
   GatewaySettings,
@@ -60,6 +61,8 @@ export interface Dashboard {
   /** Gateway requests and token totals (ADR-0013); null until the Daemon sends them. */
   usage: UsageView | null;
   /** Changes the Gateway's switches; resolves to an error message, or null when saved. */
+  /** Saves the in-app update's choice (ADR-0018); resolves with the problem, or null. */
+  setUpdates: (patch: { updates: Partial<UpdateSettings> }) => Promise<string | null>;
   setGateway: (patch: Partial<GatewaySettings>) => Promise<string | null>;
   setLlamaCpp: (next: LlamaCppSettings) => Promise<string | null>;
   /** A Runtime's context limit (ADR-0017); resolves with the problem, or null when saved. */
@@ -249,6 +252,16 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     }
   }, []);
 
+  /** The in-app update's choice (ADR-0018); resolves with the problem, or null. */
+  const setUpdates = useCallback(async (patch: { updates: Partial<UpdateSettings> }) => {
+    try {
+      await clientRef.current.saveSettings(patch);
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+  }, []);
+
   const setGateway = useCallback(async (patch: Partial<GatewaySettings>) => {
     try {
       await clientRef.current.saveSettings({ gateway: patch });
@@ -326,6 +339,7 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     loadWithProfile,
     setMcpLevel,
     usage,
+    setUpdates,
     setGateway,
     modelTest,
     servers,

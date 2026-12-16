@@ -1,0 +1,198 @@
+// The in-app update (ADR-0018): asked once, every step a click, only in the desktop app.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SettingsView, UpdateStatus, UpdateStep } from "@reator-llm-local/shared";
+import type { UpdatesBridge } from "../src/api/desktop-updates.ts";
+import { desktopUpdates } from "../src/api/desktop-updates.ts";
+import { DashboardView } from "../src/components/DashboardView.tsx";
+import { useUpdates } from "../src/hooks/useUpdates.ts";
+import { CONSENT_TEXT, needsConsent, updateCard } from "../src/logic/update.ts";
+
+afterEach(cleanup);
+
+const settings = (check: "auto" | "manual" | null = null): SettingsView => ({
+  mcp: { level: "off", url: "http://127.0.0.1:4317/mcp", sessions: [] },
+  gateway: { enabled: false, allowLoad: false, url: "http://127.0.0.1:4317/gateway" },
+  llamacpp: { serverPath: null, modelDirs: [] },
+  context: { ollama: null, lmstudio: null },
+  updates: { check, skipped: null },
+});
+
+const status = (state: UpdateStep, portable = false): UpdateStatus => ({
+  current: "1.1.0",
+  portable,
+  state,
+});
+
+function fakeBridge(initial: UpdateStatus) {
+  let listener: (s: UpdateStatus) => void = () => {};
+  const run = vi.fn(async () => {});
+  const bridge: UpdatesBridge = {
+    status: async () => initial,
+    subscribe: (l) => {
+      listener = l;
+      return () => {};
+    },
+    run,
+  };
+  return { bridge, run, push: (s: UpdateStatus) => act(() => listener(s)) };
+}
+
+function Screen({
+  bridge,
+  save,
+  check,
+}: {
+  bridge: UpdatesBridge | null;
+  save: (p: unknown) => Promise<string | null>;
+  check: "auto" | "manual" | null;
+}) {
+  const updates = useUpdates(save, bridge);
+  return (
+    <DashboardView
+      snapshot={null}
+      connected
+      notices={[]}
+      events={[]}
+      metrics={[]}
+      onAction={vi.fn()}
+      onDismissNotice={vi.fn()}
+      onClearHistory={vi.fn()}
+      servers={[]}
+      onRefreshServers={vi.fn()}
+      onAddServer={vi.fn(async () => null)}
+      onRemoveServer={vi.fn()}
+      settings={settings(check)}
+      updates={updates}
+    />
+  );
+}
+
+describe("the first question", () => {
+  it("asks once in the desktop app, says what is sent, and saves the answer", async () => {
+    const f = fakeBridge(status({ step: "idle" }));
+    const save = vi.fn(async () => null);
+    render(<Screen bridge={f.bridge} save={save} check={null} />);
+    const dialog = await screen.findByRole("dialog", {
+      name: "Verificar se há versão nova do Reator?",
+    });
+    expect(dialog.textContent).toContain("O GitHub vê o seu endereço IP");
+    expect(dialog.textContent).toContain("nada sobre seus modelos, seu histórico ou sua máquina");
+    expect(f.run).not.toHaveBeenCalled(); // nothing checked before the answer
+    fireEvent.click(within(dialog).getByRole("button", { name: "Verificar automaticamente" }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ updates: { check: "auto" } }));
+    await waitFor(() => expect(f.run).toHaveBeenCalledWith("policyChanged"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("'Só quando eu pedir' saves manual; answered, it isn't asked again", async () => {
+    const f = fakeBridge(status({ step: "idle" }));
+    const save = vi.fn(async () => null);
+    render(<Screen bridge={f.bridge} save={save} check={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Só quando eu pedir" }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ updates: { check: "manual" } }));
+    cleanup();
+    render(<Screen bridge={f.bridge} save={save} check="manual" />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("a browser tab has no updater: no question, no button, no card", () => {
+    render(<Screen bridge={null} save={vi.fn()} check={null} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Atualizações/ })).toBeNull();
+    expect(desktopUpdates({})).toBeNull();
+    expect(needsConsent(settings(null), false)).toBe(false);
+  });
+});
+
+describe("each step waits for a click", () => {
+  it("available: what changed, Baixar or Agora não", async () => {
+    const f = fakeBridge(
+      status({ step: "available", version: "1.2.0", notes: "• O Daemon fecha\n• LM Studio" }),
+    );
+    render(<Screen bridge={f.bridge} save={vi.fn()} check="auto" />);
+    const card = await screen.findByRole("status", { name: "Atualização" });
+    expect(within(card).getByText("Versão 1.2.0 disponível")).toBeTruthy();
+    expect(within(card).getByRole("list", { name: "O que mudou" }).textContent).toContain(
+      "O Daemon fecha",
+    );
+    fireEvent.click(within(card).getByRole("button", { name: "Baixar" }));
+    expect(f.run).toHaveBeenCalledWith("download");
+    fireEvent.click(within(card).getByRole("button", { name: "Agora não" }));
+    expect(f.run).toHaveBeenCalledWith("skip");
+    expect(
+      screen.getByRole("button", { name: "Atualizações: versão nova disponível" }),
+    ).toBeTruthy();
+  });
+
+  it("downloading shows progress and Cancelar; ready asks before restarting", async () => {
+    const f = fakeBridge(status({ step: "downloading", version: "1.2.0", percent: 42 }));
+    render(<Screen bridge={f.bridge} save={vi.fn()} check="auto" />);
+    const bar = await screen.findByRole("progressbar", { name: "Download" });
+    expect(bar.getAttribute("aria-valuenow")).toBe("42");
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(f.run).toHaveBeenCalledWith("cancel");
+    f.push(status({ step: "ready", version: "1.2.0" }));
+    const card = screen.getByRole("status", { name: "Atualização" });
+    expect(card.textContent).toContain("os Runtimes e os modelos carregados continuam");
+    fireEvent.click(within(card).getByRole("button", { name: "Reiniciar e atualizar" }));
+    expect(f.run).toHaveBeenCalledWith("install");
+  });
+
+  it("'Depois' closes the card until something new happens", async () => {
+    const f = fakeBridge(status({ step: "ready", version: "1.2.0" }));
+    render(<Screen bridge={f.bridge} save={vi.fn()} check="auto" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Depois" }));
+    expect(screen.queryByRole("status", { name: "Atualização" })).toBeNull();
+    expect(f.run).not.toHaveBeenCalled();
+    f.push(status({ step: "waiting", version: "1.2.0", reason: "carregando qwen3:8b no Ollama" }));
+    expect(screen.getByRole("status", { name: "Atualização" }).textContent).toContain(
+      "Esperando: carregando qwen3:8b no Ollama",
+    );
+  });
+
+  it("blocked by Windows: says why and opens the folder", async () => {
+    const f = fakeBridge(
+      status({
+        step: "blocked",
+        version: "1.2.0",
+        file: "C:/x/Setup.exe",
+        message: "O Windows não deixou abrir o instalador (UNKNOWN).",
+      }),
+    );
+    render(<Screen bridge={f.bridge} save={vi.fn()} check="auto" />);
+    const card = await screen.findByRole("status", { name: "Atualização" });
+    expect(card.textContent).toContain("A versão 1.2.0 não foi instalada");
+    fireEvent.click(within(card).getByRole("button", { name: "Abrir pasta" }));
+    expect(f.run).toHaveBeenCalledWith("openFolder");
+  });
+
+  it("Atualizações: the choice and 'Procurar atualização agora'", async () => {
+    const f = fakeBridge(status({ step: "idle" }));
+    const save = vi.fn(async () => null);
+    render(<Screen bridge={f.bridge} save={save} check="manual" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Atualizações" }));
+    const dialog = screen.getByRole("dialog", { name: "Atualizações" });
+    expect(
+      within(dialog)
+        .getByRole("radio", { name: "Só quando eu pedir" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Automaticamente/ }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ updates: { check: "auto" } }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Procurar atualização agora" }));
+    expect(f.run).toHaveBeenCalledWith("check");
+  });
+});
+
+describe("words (logic)", () => {
+  it("the portable exe never replaces itself, and the consent text stays exact", () => {
+    const card = updateCard(status({ step: "available", version: "1.2.0", notes: null }, true));
+    expect(card?.body).toMatch(/versão portátil .* não se substitui/);
+    expect(CONSENT_TEXT).toMatch(/^O Reator pergunta ao GitHub Releases se há versão nova\./);
+    expect(updateCard(status({ step: "idle" }))).toBeNull();
+    expect(updateCard(status({ step: "latest", checkedAt: "x" }))?.title).toBe(
+      "Você está na versão mais recente (1.1.0).",
+    );
+  });
+});

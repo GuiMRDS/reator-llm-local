@@ -20,7 +20,10 @@ import type { ModelTest } from "../hooks/useModelTest.ts";
 import { formatBytes } from "../logic/present.ts";
 import { ActivityMenu } from "./ActivityMenu.tsx";
 import { GaugeDefs } from "./Gauge.tsx";
+import type { Updates } from "../hooks/useUpdates.ts";
+import { needsConsent } from "../logic/update.ts";
 import { NoticeList } from "./NoticeList.tsx";
+import { UpdateCard, UpdateConsent, UpdatesMenu } from "./Updates.tsx";
 import { PerformanceView } from "./PerformanceView.tsx";
 import { HistoryView } from "./HistoryView.tsx";
 import { ServersView } from "./ServersView.tsx";
@@ -73,6 +76,8 @@ export interface DashboardViewProps {
   storage?: StorageViewData | null;
   onRefreshStorage?: () => void;
   onForgetRemoved?: (id: number) => void;
+  /** The in-app update (ADR-0018); only the desktop app has one. */
+  updates?: Updates;
 }
 
 type Tab = "control" | "usage" | "storage" | "servers" | "history" | "agents";
@@ -113,8 +118,11 @@ export function DashboardView({
   storage = null,
   onRefreshStorage = () => {},
   onForgetRemoved = () => {},
+  updates,
 }: DashboardViewProps) {
   const [tab, setTab] = useState<Tab>("control");
+  /** The first update question, closed without an answer: asked again next time. */
+  const [consentClosed, setConsentClosed] = useState(false);
   // Leaving a tab closes its test card (and stops a test still running).
   const closeTest = modelTest?.close;
   const shownTab = useRef(tab);
@@ -181,6 +189,9 @@ export function DashboardView({
         </span>
         <span className="spacer" />
         <ActivityMenu events={events} onOpenHistory={() => setTab("history")} />
+        {updates?.inDesktop && (
+          <UpdatesMenu updates={updates} check={settings?.updates.check ?? null} />
+        )}
         {snapshot && (
           <div className="ram">
             <span className="label">RAM</span>
@@ -250,6 +261,10 @@ export function DashboardView({
         )}
       </main>
       <NoticeList notices={notices} onDismiss={onDismissNotice} />
+      {updates && <UpdateCard updates={updates} />}
+      {updates && !consentClosed && needsConsent(settings, updates.inDesktop) && (
+        <UpdateConsent onChoose={updates.choose} onClose={() => setConsentClosed(true)} />
+      )}
     </div>
   );
 }

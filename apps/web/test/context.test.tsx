@@ -31,6 +31,7 @@ const settings = (ollama: number | null = null): SettingsView => ({
   gateway: { enabled: false, allowLoad: false, url: "http://127.0.0.1:4317/gateway" },
   llamacpp: { serverPath: null, modelDirs: [] },
   context: { ollama, lmstudio: null },
+  updates: { check: null, skipped: null },
 });
 
 function renderDashboard(over: Partial<DashboardViewProps> = {}) {
