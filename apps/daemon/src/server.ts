@@ -149,7 +149,10 @@ async function streamTest(
 
 export async function buildServer(opts: ServerOptions): Promise<FastifyInstance> {
   const { supervisor } = opts;
-  const app = Fastify({ logger: false });
+  // Closing also ends the connections that never finish on their own: the SSE stream an open
+  // page keeps and the Gateway's streaming answers (both reply.hijack()). Without it, Ctrl+C
+  // or "Sair" waits forever while a page is open. An agent mid-answer sees the connection drop.
+  const app = Fastify({ logger: false, forceCloseConnections: true });
   const allowedHosts = new Set([
     `127.0.0.1:${opts.port}`,
     `localhost:${opts.port}`,
