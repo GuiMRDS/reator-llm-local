@@ -37,7 +37,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: npm run build
+      # Web + Daemon, then the Electron shell (dist/main.cjs, dist/preload.cjs).
+      - run: npm run build && npm run build -w @reator-llm-local/desktop
       - name: Build 99.0.0 (old) and 99.0.1 (new) with the local feed
         shell: bash
         run: |
