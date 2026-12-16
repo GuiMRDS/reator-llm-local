@@ -4,7 +4,7 @@ Status: **in effect** from 1.1.0. Changes ADR-0007 ("Auto-update … deferred to
 
 ## Decided
 
-Checking for a new version is the Reator's **first connection to the outside**. It happens only after the user says yes, and nothing is downloaded or installed without a click.
+Checking for a new version is the first connection to the outside the Reator would make **without a click** (until now only "Recuperar" from Hugging Face went out, ADR-0016, on the user's click). It happens only after the user says yes, and nothing is downloaded or installed without a click.
 
 - **The first question.** The desktop app's first window asks "Verificar se há versão nova do Reator?" with **Verificar automaticamente** or **Só quando eu pedir**, and says what is sent: the request goes to GitHub Releases, GitHub sees the IP address as any site does, and nothing about models, history or the machine goes with it. Until it is answered, nothing is checked. Closing the question with "×" answers nothing; it comes back next start. The answer lives in the Daemon's `settings.json` as `updates: { check: "auto" | "manual" | null, skipped }`, changed later in **Atualizações** (the round button in the top bar), which also has **Procurar atualização agora**; the tray has it too.
 - **Checks.** With "auto", at start (after 10 s) and every 6 h; with "manual", only on "Procurar atualização agora". A version set aside with "Agora não" (`skipped`) isn't offered by automatic checks until a newer one comes out; asking by hand still shows it.

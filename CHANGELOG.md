@@ -2,6 +2,22 @@
 
 Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Cada função aponta para a decisão (ADR) que a explica.
 
+## [1.1.0] - 2026-12-16
+
+### Adicionado
+
+- **Atualização dentro do app, só se você deixar.** Na primeira abertura o Reator pergunta "Verificar se há versão nova do Reator?": **Verificar automaticamente** (ao abrir e a cada 6 h) ou **Só quando eu pedir**. Até você responder, nada é verificado. Cada etapa é um clique seu: **Baixar** (o arquivo é conferido pelo SHA-512 do release) e **Reiniciar e atualizar**, que espera terminar um carregamento ou um Teste de modelo e nunca desliga um runtime. A versão portátil salva a nova em Downloads, conferida pelo `SHA256SUMS.txt`. A escolha fica em **Atualizações**, no topo da tela, e "Procurar atualização agora" também está na bandeja ([ADR-0018](docs/adr/0018-update-with-consent.md)).
+- **O LM Studio também avisa antes de um modelo que não cabe.** Como no Ollama, antes de carregar o Reator soma os pesos do modelo e o cache do contexto e compara com a memória livre; se não couber, oferece **Carregar assim mesmo** ou **Limitar a N tokens**. Modelos que ele não consegue medir (MLX, ou sem o contexto no arquivo) carregam como antes ([ADR-0017](docs/adr/0017-full-context-by-default.md)).
+
+### Corrigido
+
+- **O Daemon fecha na hora com Ctrl+C**, mesmo com o painel aberto no navegador. Antes, a conexão de atualização ao vivo da página o segurava aberto; agora ele fecha as conexões, e em último caso encerra depois de 3 s.
+- **No app, o botão Atividade aparece de novo no tamanho padrão da janela.** Em janelas mais estreitas que ~1.480 px ele encolhia até sumir; agora "LLM LOCAL", a palavra "ao vivo" e o rótulo "RAM" dão lugar a ele.
+
+### Segurança
+
+- **O instalador ainda não é assinado.** O SHA-512 que confere a atualização vem do mesmo release, então protege o download, não o release em si. Com o Controle Inteligente de Aplicativos ligado, o Windows pode bloquear o instalador novo; o Reator então continua aberto na versão atual e explica o que houve. A assinatura (SignPath) resolve isso e está no [ROADMAP](docs/ROADMAP.md).
+
 ## [1.0.1] - 2026-12-14
 
 Versão de manutenção, sem funções novas. É a primeira versão publicada para baixar: o release da 1.0.0 não chegou a ser publicado porque o teste de instalação do CI falhou num erro do próprio teste.
@@ -31,5 +47,6 @@ A primeira versão para baixar: um painel local para ver e controlar o Ollama, o
 - **Servidor MCP** para agentes (Claude Code, Claude Desktop, OpenCode, Cursor, VS Code), desligado por padrão, em três níveis: desligado, só leitura e controle. No nível controle, cada pedido de um agente aparece na tela e no Histórico ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md), [ADR-0012](docs/adr/0012-mcp-permission-levels-and-control.md)).
 - **Gateway** para agentes de código usarem os modelos locais pelo Reator, com tokens e velocidade medidos por agente e por modelo. Vem desligado, nunca liga um runtime e nunca guarda o texto ([ADR-0013](docs/adr/0013-gateway-for-agents.md)).
 
+[1.1.0]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v1.1.0
 [1.0.1]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v1.0.1
 [1.0.0]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v1.0.0
