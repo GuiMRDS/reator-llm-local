@@ -53,6 +53,8 @@ const HOST = "127.0.0.1";
 const env = (name: string) =>
   process.env[`REATOR_LLM_LOCAL_${name}`] ?? process.env[`LLM_LOCAL_${name}`];
 const port = Number(env("PORT") ?? DEFAULT_PORT);
+/** How long closing the server may take after the data is saved (forceCloseConnections). */
+const SHUTDOWN_GRACE_MS = 3000;
 const home = os.homedir();
 const localAppData = process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local");
 
@@ -370,7 +372,10 @@ async function main() {
   console.log(`reator-llm-local ouvindo em http://${HOST}:${port}`);
   if (!existsSync(webDir)) console.log(`(UI não encontrada em ${webDir}; rode npm run build)`);
 
+  let shuttingDown = false;
   const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     // Runtimes keep running: the Daemon going away is not "stop".
     metrics.stop();
     servers.stop();
@@ -378,6 +383,13 @@ async function main() {
     await activity.flush();
     await usage.flush();
     await removed.flush();
+    // The data is on disk; a connection that still won't close must not keep the Daemon alive.
+    setTimeout(() => {
+      console.error(
+        `O Daemon não fechou as conexões em ${SHUTDOWN_GRACE_MS / 1000} s; encerrando assim mesmo.`,
+      );
+      process.exit(0);
+    }, SHUTDOWN_GRACE_MS);
     await app.close();
     process.exit(0);
   };

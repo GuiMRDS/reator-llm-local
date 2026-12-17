@@ -101,6 +101,24 @@ describe("daemon HTTP API", () => {
     expect(cancelledLoad.json()).toMatchObject({ ok: false, cancelled: true });
   });
 
+  it("closes while a page keeps the event stream open", async () => {
+    await app.listen({ host: "127.0.0.1", port: 0 });
+    const { port } = app.server.address() as AddressInfo;
+    const res = await new Promise<IncomingMessage>((resolve, reject) =>
+      httpGet({ host: "127.0.0.1", port, path: "/api/events", headers: HOST }, resolve).on(
+        "error",
+        reject,
+      ),
+    );
+    expect(res.headers["content-type"]).toBe("text/event-stream");
+    const ended = new Promise<void>((resolve) => res.on("close", () => resolve()));
+    res.resume();
+    const started = Date.now();
+    await app.close();
+    await ended;
+    expect(Date.now() - started).toBeLessThan(2000);
+  }, 5000);
+
   it("streams the current snapshot first, then changes and notices over SSE", async () => {
     await app.listen({ host: "127.0.0.1", port: 0 });
     const { port } = app.server.address() as AddressInfo;
