@@ -1,7 +1,16 @@
 // The real runner on Linux and macOS (ADR-0019): a Runtime outlives the Daemon and writes to
 // files, never to a pipe; processes are ended by the full path of what they run.
 import { execFileSync, spawn } from "node:child_process";
-import { chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,6 +25,30 @@ const alive = (pid: number) => {
   } catch {
     return false;
   }
+};
+/**
+ * Waits until `pid` runs `exe`: right after spawn the child is still a copy of this Node
+ * process for an instant, before it becomes the program asked for.
+ */
+const waitRuns = async (pid: number, exe: string, ms = 5000) => {
+  const end = Date.now() + ms;
+  const want = realpathSync(exe);
+  while (Date.now() < end) {
+    let runs = "";
+    try {
+      runs =
+        process.platform === "linux"
+          ? readlinkSync(`/proc/${pid}/exe`)
+          : execFileSync("ps", ["-p", String(pid), "-o", "comm="])
+              .toString()
+              .trim();
+    } catch {
+      // not there yet
+    }
+    if (runs && realpathSync(runs) === want) return;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  throw new Error(`${pid} never ran ${exe}`);
 };
 const waitGone = async (pid: number, ms = 8000) => {
   const end = Date.now() + ms;
@@ -115,6 +148,7 @@ process.exit(0);`,
       const runner = createNodeCommandRunner([node, fake]);
       const child = await runner.spawn(fake, ["60"]);
       const pid = child.pid!;
+      await waitRuns(pid, fake);
       await runner.killPid(pid, node); // the pid runs fake-runtime, not node
       await new Promise((r) => setTimeout(r, 300));
       expect(alive(pid)).toBe(true);
@@ -126,6 +160,8 @@ process.exit(0);`,
       const runner = createNodeCommandRunner([fake]);
       const a = (await runner.spawn(fake, ["60"])).pid!;
       const b = (await runner.spawn(fake, ["60"])).pid!;
+      await waitRuns(a, fake);
+      await waitRuns(b, fake);
       await runner.killAll([fake]);
       expect(await waitGone(a)).toBe(true);
       expect(await waitGone(b)).toBe(true);
@@ -135,6 +171,7 @@ process.exit(0);`,
     it("a Runtime this test started is classified like the cgroup / launchd job it lives in", async () => {
       const runner = createNodeCommandRunner([fake]);
       const pid = (await runner.spawn(fake, ["60"])).pid!;
+      await waitRuns(pid, fake);
       try {
         const service = await runner.serviceOf([fake]);
         if (process.platform === "linux") {
