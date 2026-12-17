@@ -371,7 +371,7 @@ describe("the way back (ADR-0016)", () => {
   });
 });
 
-describe("driveOf (ADR-0018)", () => {
+describe("driveOf (ADR-0019)", () => {
   // A Linux machine: "/" on device 1, a second disk mounted at /mnt/dados (device 2).
   const devices: Record<string, number> = {
     "/": 1,

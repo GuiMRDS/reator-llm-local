@@ -1,5 +1,5 @@
 /**
- * Platform (ADR-0018): what differs between Windows, Linux and macOS outside metrics and
+ * Platform (ADR-0019): what differs between Windows, Linux and macOS outside metrics and
  * processes: where the app keeps its data and the Runtimes' logs, where each Runtime is
  * installed, the names of their processes, and the words the web shows about the system.
  * Built once by the Daemon; nothing else asks which system it runs on.

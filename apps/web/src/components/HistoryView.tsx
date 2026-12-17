@@ -31,7 +31,7 @@ export interface HistoryViewProps {
   /** Removidos (ADR-0016): a deleted model's event offers "Recuperar" while it is there. */
   removed?: RemovedModel[];
   onAction?: (action: Action) => void;
-  /** The system's words (ADR-0018), for "Recuperar". */
+  /** The system's words (ADR-0019), for "Recuperar". */
   host?: HostInfo;
 }
 

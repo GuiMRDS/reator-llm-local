@@ -50,7 +50,7 @@ export const DEFAULT_UPSTREAMS: Record<string, string> = {
 
 export interface ServerOptions {
   supervisor: RuntimeSupervisor;
-  /** The system's words for the web (ADR-0018), sent with the settings. */
+  /** The system's words for the web (ADR-0019), sent with the settings. */
   host?: HostInfo;
   /** Real-time machine + runtime process metrics (optional). */
   metrics?: MetricsMonitor;

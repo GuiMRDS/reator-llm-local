@@ -34,7 +34,7 @@ export interface StorageViewProps {
   onAction: (action: Action) => void;
   onRefresh: () => void;
   onForget: (id: number) => void;
-  /** The system's words (ADR-0018): what its trash is called. */
+  /** The system's words (ADR-0019): what its trash is called. */
   host?: HostInfo;
 }
 

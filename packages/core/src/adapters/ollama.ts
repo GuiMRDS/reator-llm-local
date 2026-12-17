@@ -37,7 +37,7 @@ export interface OllamaProviderOptions {
   exeCandidates: string[];
   /**
    * Process names of the server and of the tray / menu bar app (null where there is none),
-   * from the Platform (ADR-0018). Default: Windows' `ollama.exe` and `ollama app.exe`.
+   * from the Platform (ADR-0019). Default: Windows' `ollama.exe` and `ollama app.exe`.
    */
   images?: { server: string; tray: string | null };
   /** Usually ~/.ollama/models (or $OLLAMA_MODELS). */

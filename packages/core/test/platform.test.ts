@@ -28,7 +28,7 @@ const macos = (env: Record<string, string> = {}) =>
     tmp: "/var/folders/x",
   });
 
-describe("Platform (ADR-0018)", () => {
+describe("Platform (ADR-0019)", () => {
   it("names the system", () => {
     expect(osOf("win32")).toBe("windows");
     expect(osOf("darwin")).toBe("macos");

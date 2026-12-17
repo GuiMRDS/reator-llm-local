@@ -54,7 +54,7 @@ const env = (name: string) =>
   process.env[`REATOR_LLM_LOCAL_${name}`] ?? process.env[`LLM_LOCAL_${name}`];
 const port = Number(env("PORT") ?? DEFAULT_PORT);
 // Everything that differs between Windows, Linux and macOS outside metrics and processes:
-// folders, where each Runtime is installed, process names, the words the web shows (ADR-0018).
+// folders, where each Runtime is installed, process names, the words the web shows (ADR-0019).
 const platform = createPlatform({
   platform: process.platform,
   env: process.env,

@@ -141,7 +141,7 @@ function tail(file: string): string {
 
 /**
  * Where a launched Runtime's stderr goes (truncated on every start), in `dir` (the Platform's
- * log folder, ADR-0018; default %TEMP%\reator-llm-local, as before 2.0). The folder is made
+ * log folder, ADR-0019; default %TEMP%\reator-llm-local, as before 2.0). The folder is made
  * private to the user where the system has modes: on Linux the temp folder is shared.
  */
 export function runtimeLogFile(

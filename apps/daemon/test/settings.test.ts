@@ -49,7 +49,7 @@ describe("settings API (ADR-0011)", () => {
     });
   });
 
-  it("sends the system's words with the settings when it has them (ADR-0018)", async () => {
+  it("sends the system's words with the settings when it has them (ADR-0019)", async () => {
     const host = createPlatform({
       platform: "darwin",
       env: {},

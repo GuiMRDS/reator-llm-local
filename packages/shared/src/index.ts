@@ -533,7 +533,7 @@ export const McpSession = z.object({
 export type McpSession = z.infer<typeof McpSession>;
 
 /**
- * The words that depend on the system the Daemon runs on (ADR-0018), so the web never asks
+ * The words that depend on the system the Daemon runs on (ADR-0019), so the web never asks
  * which system it is: it shows what it is given.
  */
 export const HostInfo = z.object({
@@ -574,7 +574,7 @@ export const SettingsView = z.object({
   }),
   llamacpp: LlamaCppSettings,
   context: ContextSettings.default({ ollama: null, lmstudio: null }),
-  /** The system's words (ADR-0018); absent from a Daemon older than 2.0. */
+  /** The system's words (ADR-0019); absent from a Daemon older than 2.0. */
   host: HostInfo.optional(),
 });
 export type SettingsView = z.infer<typeof SettingsView>;

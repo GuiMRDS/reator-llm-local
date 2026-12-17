@@ -299,7 +299,7 @@ export const LOW_FREE_BYTES = 20e9;
 /**
  * The drive a folder is on: its letter on Windows ("C:\\"); elsewhere the mount point, found
  * by climbing from the nearest folder that exists until the device changes, because there
- * every disk hangs under "/" (ADR-0018).
+ * every disk hangs under "/" (ADR-0019).
  */
 export async function driveOf(
   dir: string,

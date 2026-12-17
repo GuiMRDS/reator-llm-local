@@ -1,5 +1,5 @@
 /**
- * The system's words (ADR-0018). The Daemon says them with the settings; the web never asks
+ * The system's words (ADR-0019). The Daemon says them with the settings; the web never asks
  * which system it runs on, it only builds sentences from what it is given.
  */
 import type { HostInfo, SettingsView } from "@reator-llm-local/shared";

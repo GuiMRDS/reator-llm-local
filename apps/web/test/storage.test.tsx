@@ -24,7 +24,7 @@ import {
 
 afterEach(cleanup);
 
-// What the Daemon sends on each system (ADR-0018); only the trash matters here.
+// What the Daemon sends on each system (ADR-0019); only the trash matters here.
 const WINDOWS: HostInfo = {
   ...UNKNOWN_HOST,
   trash: { name: "Lixeira", gender: "f", of: "do Windows" },
@@ -307,7 +307,7 @@ describe("Histórico: Recuperar (ADR-0016)", () => {
   });
 });
 
-describe("the system's trash in the words of each system (ADR-0018)", () => {
+describe("the system's trash in the words of each system (ADR-0019)", () => {
   const gguf: StorageModel = {
     runtimeId: "llamacpp",
     modelId: "gguf/a.gguf",
