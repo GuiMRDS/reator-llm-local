@@ -18,6 +18,8 @@ export interface RawSample {
   uptimeSeconds: Num;
   committedBytes: Num;
   commitLimitBytes: Num;
+  /** RAM in use when the source knows better than Node (macOS: os.freemem() counts only free pages). */
+  ramUsedBytes?: Num;
   cachedBytes: Num;
   diskPercent: Num;
   diskReadBps: Num;
@@ -67,7 +69,7 @@ export const emptySample = (): RawSample => ({
   processes: [],
 });
 
-/** Seam: where raw samples come from (Windows CIM loop, plain Node, or a test fake). */
+/** Seam: where raw samples come from (Windows CIM loop, Linux /proc, macOS commands, plain Node, or a test fake). */
 export interface MetricsSource {
   start(onSample: (s: RawSample) => void): void;
   stop(): void;
@@ -118,7 +120,13 @@ export function assignRuntimes(
 export function runtimeOfProcess(name: string): string | null {
   const n = name.toLowerCase().replace(/#\d+$/, "");
   if (n.startsWith("ollama")) return "ollama";
-  if (n.startsWith("lm studio") || n === "lms" || n.startsWith("llmster")) return "lmstudio";
+  if (
+    n.startsWith("lm studio") ||
+    n.startsWith("lm-studio") ||
+    n === "lms" ||
+    n.startsWith("llmster")
+  )
+    return "lmstudio";
   if (n.startsWith("llama-server")) return "llamacpp";
   return null;
 }
@@ -376,6 +384,10 @@ export interface MetricsMonitorOptions {
 
 const addNullable = (a: Num, b: Num): Num => (b === null ? a : (a ?? 0) + b);
 
+/** Node's RAM figures, with the source's "in use" when it has one (never above the total). */
+const withUsed = (m: { totalBytes: number; usedBytes: number }, used: Num | undefined) =>
+  used == null ? m : { ...m, usedBytes: Math.min(m.totalBytes, used) };
+
 /** Turns raw OS samples into API Metrics: RAM from Node, processes grouped per Runtime. */
 export function createMetricsMonitor(opts: MetricsMonitorOptions): MetricsMonitor {
   const cores = opts.cores ?? countLogicalCores(os.cpus().length, os.availableParallelism);
@@ -428,7 +440,7 @@ export function createMetricsMonitor(opts: MetricsMonitorOptions): MetricsMonito
         uptimeSeconds: raw.uptimeSeconds,
       },
       ram: {
-        ...mem(),
+        ...withUsed(mem(), raw.ramUsedBytes),
         committedBytes: raw.committedBytes,
         commitLimitBytes: raw.commitLimitBytes,
         cachedBytes: raw.cachedBytes,
