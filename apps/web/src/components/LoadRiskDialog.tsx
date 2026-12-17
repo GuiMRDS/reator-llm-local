@@ -1,20 +1,21 @@
 import { useState } from "react";
-import type { OllamaLoadCheck } from "@reator-llm-local/shared";
-import { loadRiskText } from "../logic/context.ts";
-import { fmtNum } from "../logic/present.ts";
+import type { LoadCheck, LoadCheckRuntime } from "@reator-llm-local/shared";
+import { limitButton, limitHint, loadRiskText } from "../logic/context.ts";
 import { Dialog } from "./Dialog.tsx";
 
 export interface LoadRiskDialogProps {
+  runtimeId: LoadCheckRuntime;
   modelId: string;
-  check: OllamaLoadCheck;
+  check: LoadCheck;
   onLoadAnyway: () => void;
-  /** Saves the limit, restarts Ollama and loads; resolves with the problem, or null. */
+  /** Saves the limit and loads (restarting Ollama); resolves with the problem, or null. */
   onLimit: (limit: number) => Promise<string | null>;
   onClose: () => void;
 }
 
-/** An Ollama load at full context that won't fit the free memory (ADR-0017): the user decides. */
+/** A load at full context that won't fit the free memory (ADR-0017): the user decides. */
 export function LoadRiskDialog({
+  runtimeId,
   modelId,
   check,
   onLoadAnyway,
@@ -28,12 +29,7 @@ export function LoadRiskDialog({
     <Dialog title="Memória insuficiente" label={modelId} onClose={onClose}>
       <div className="cfg">
         <p>{loadRiskText(check, modelId)}</p>
-        {limit !== null && (
-          <p className="cfg-hint">
-            Com {fmtNum(limit)} tokens ele cabe. Reiniciar desliga o Ollama e tira da memória os
-            modelos dele que estiverem carregados; o limite fica em Configurar.
-          </p>
-        )}
+        {limit !== null && <p className="cfg-hint">{limitHint(runtimeId, limit)}</p>}
         {error && (
           <p className="cfg-error" role="alert">
             {error}
@@ -68,7 +64,7 @@ export function LoadRiskDialog({
                 });
               }}
             >
-              Limitar a {fmtNum(limit)} tokens e reiniciar o Ollama
+              {limitButton(runtimeId, limit)}
             </button>
           )}
         </div>

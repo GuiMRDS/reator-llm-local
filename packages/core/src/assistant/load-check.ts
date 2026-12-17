@@ -1,4 +1,4 @@
-import { CONTEXT_LIMITS, type OllamaLoadCheck } from "@reator-llm-local/shared";
+import { CONTEXT_LIMITS, type LoadCheck } from "@reator-llm-local/shared";
 import { budgets, COMPUTE_BYTES, type Machine } from "./plan.ts";
 
 /** The cost of a load at a context, as the Runtime will run it (ADR-0017). */
@@ -14,7 +14,7 @@ export interface ContextCost {
  * the largest limit of "Configurar" that would. A Runtime that spills to the CPU still runs, so
  * the budget is both memories together; beyond it the machine starts paging.
  */
-export function loadCheck(c: ContextCost, m: Machine): OllamaLoadCheck {
+export function loadCheck(c: ContextCost, m: Machine): LoadCheck {
   const b = budgets(m);
   const freeBytes = b.vram + b.ram;
   const need = (ctx: number) =>

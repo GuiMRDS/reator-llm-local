@@ -2,8 +2,9 @@ import {
   Action,
   ActivityEvent,
   AssistantView,
-  OllamaLoadCheck,
+  LoadCheck,
   type AssistantQuery,
+  type LoadCheckRuntime,
   ApiError,
   LocalServer,
   Metrics,
@@ -66,8 +67,8 @@ export interface DaemonClient {
   saveSettings(patch: SettingsPatch): Promise<void>;
   /** The Assistente de memória for a llama.cpp model (ADR-0015); throws DaemonError. */
   assistant?(q: AssistantQuery): Promise<AssistantView>;
-  /** Before an Ollama load (ADR-0017): whether it fits; null when unknown. */
-  ollamaLoadCheck?(modelId: string): Promise<OllamaLoadCheck | null>;
+  /** Before an Ollama or LM Studio load (ADR-0017): whether it fits; null when unknown. */
+  loadCheck?(runtimeId: LoadCheckRuntime, modelId: string): Promise<LoadCheck | null>;
   /**
    * Teste de modelo on a Runtime's loaded model: the answer's tokens, then one result.
    * Throws DaemonError before streaming when the Daemon refuses (not loaded, busy…).
@@ -202,14 +203,14 @@ async function getAssistant(baseUrl: string, q: AssistantQuery): Promise<Assista
 }
 
 /** Null on any failure: the check only decides whether to ask before loading. */
-async function getOllamaLoadCheck(baseUrl: string, modelId: string) {
+async function getLoadCheck(baseUrl: string, runtimeId: LoadCheckRuntime, modelId: string) {
   try {
     const res = await fetch(
-      `${baseUrl}/api/ollama/load-check?${new URLSearchParams({ modelId }).toString()}`,
+      `${baseUrl}/api/load-check?${new URLSearchParams({ runtimeId, modelId }).toString()}`,
     );
     if (!res.ok) return null;
     const body = (await res.json()) as { check?: unknown };
-    return OllamaLoadCheck.nullable().parse(body.check ?? null);
+    return LoadCheck.nullable().parse(body.check ?? null);
   } catch {
     return null;
   }
@@ -218,7 +219,7 @@ async function getOllamaLoadCheck(baseUrl: string, modelId: string) {
 export function createDaemonClient(baseUrl = ""): DaemonClient {
   return {
     assistant: (q) => getAssistant(baseUrl, q),
-    ollamaLoadCheck: (modelId) => getOllamaLoadCheck(baseUrl, modelId),
+    loadCheck: (runtimeId, modelId) => getLoadCheck(baseUrl, runtimeId, modelId),
     connect(h) {
       const es = new EventSource(`${baseUrl}/api/events`);
       es.onopen = () => h.onConnectionChange(true);
