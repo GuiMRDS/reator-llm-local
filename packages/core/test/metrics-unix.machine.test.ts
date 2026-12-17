@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { copyFileSync, chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -33,12 +33,20 @@ describe.runIf(unix)("this machine's metrics source (Linux/macOS)", () => {
   let fake: ChildProcess | null = null;
 
   beforeAll(() => {
-    // A stand-in Runtime: a copy of Node named "ollama".
+    // A stand-in Runtime named "ollama". On Linux a shell script: the system names a process
+    // after the file it ran, while recent Node versions rename their own main thread. On macOS
+    // a copy of Node, since ps names a script after its interpreter.
     dir = mkdtempSync(path.join(os.tmpdir(), "reator-metrics-"));
     const exe = path.join(dir, "ollama");
-    copyFileSync(process.execPath, exe);
-    chmodSync(exe, 0o755);
-    fake = spawn(exe, ["-e", "setTimeout(() => {}, 60_000)"], { stdio: "ignore" });
+    if (process.platform === "linux") {
+      writeFileSync(exe, "#!/bin/sh\nwhile :; do sleep 1; done\n");
+      chmodSync(exe, 0o755);
+      fake = spawn(exe, [], { stdio: "ignore" });
+    } else {
+      copyFileSync(process.execPath, exe);
+      chmodSync(exe, 0o755);
+      fake = spawn(exe, ["-e", "setTimeout(() => {}, 60_000)"], { stdio: "ignore" });
+    }
   });
 
   afterAll(() => {
@@ -56,7 +64,11 @@ describe.runIf(unix)("this machine's metrics source (Linux/macOS)", () => {
     expect(s.netReceiveBps).toEqual(expect.any(Number));
     expect(s.diskReadBps).toEqual(expect.any(Number));
     const own = s.processes.find((p) => p.pid === fake!.pid);
-    expect(own, JSON.stringify(s.processes)).toMatchObject({
+    const named =
+      process.platform === "linux"
+        ? readFileSync(`/proc/${fake!.pid}/stat`, "utf8").slice(0, 60)
+        : "";
+    expect(own, `${JSON.stringify(s.processes)} ${named}`).toMatchObject({
       name: "ollama",
       parentPid: process.pid,
     });
