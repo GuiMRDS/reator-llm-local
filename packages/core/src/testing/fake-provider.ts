@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { ModelTestEvent, ModelTestResult } from "@reator-llm-local/shared";
+import type { ModelTestEvent, ModelTestResult, RuntimeService } from "@reator-llm-local/shared";
 import { ActionCancelledError } from "../errors.ts";
 import type { ChatTestOptions, EmbedTestOptions } from "../model-test.ts";
 import type {
@@ -58,6 +58,8 @@ export class FakeProvider implements RuntimeProvider {
   installed: boolean;
   running: boolean;
   externallyStarted = false;
+  /** A system service runs it (ADR-0019). */
+  service: RuntimeService | null = null;
   models: ModelInfo[];
   /** Fields hidden while stopped, to mimic offline listings. */
   offlineHides: (keyof ModelInfo)[] = [];
@@ -151,6 +153,7 @@ export class FakeProvider implements RuntimeProvider {
       externallyStarted: this.running && this.externallyStarted,
       instances: this.running ? [...this.loaded.values()] : [],
       crash: this.running ? null : this.crash,
+      service: this.running ? this.service : null,
     };
   }
 

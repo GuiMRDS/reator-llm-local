@@ -30,7 +30,8 @@ export function runtimeControls(r: RuntimeView): RuntimeControls {
     busy,
     // A process-per-model Runtime (llama.cpp) switches on by loading a model.
     canStart: !r.processPerModel && !busy && (r.state === "stopped" || r.state === "error"),
-    canStop: !busy && r.state === "running",
+    // A system service is the system's to switch off (ADR-0019).
+    canStop: !busy && r.state === "running" && !r.service,
     // "Cancelar" exists only while the Runtime is being switched on.
     canCancel: r.pendingAction?.kind === "start",
   };

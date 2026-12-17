@@ -387,6 +387,25 @@ h1 .dim {
   gap: 10px;
   align-items: center;
 }
+/* A Runtime run by a system service (ADR-0019): machine-side note, cyan like the machine. */
+.core-service {
+  font: 400 11px/1.45 var(--font-mono);
+  color: var(--muted);
+  background: rgba(63, 216, 255, 0.05);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--coolant);
+  border-radius: var(--r-sm);
+  padding: 8px 10px;
+  margin-top: 6px;
+}
+.core-service code {
+  /* The command moves to the next line whole; it only breaks inside when it can't fit. */
+  display: inline-block;
+  max-width: 100%;
+  color: var(--text);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
 .core-err {
   font: 400 11px/1.45 var(--font-mono);
   color: var(--err);

@@ -5,6 +5,7 @@ import type {
   ModelTestEvent,
   ModelTestResult,
   ReinstallHint,
+  RuntimeService,
 } from "@reator-llm-local/shared";
 import type { ChatTestOptions, EmbedTestOptions } from "./model-test.ts";
 
@@ -33,6 +34,8 @@ export interface ProviderStatus {
   instances: LoadedInstanceInfo[];
   /** Set when a process this Daemon started exited on its own with an error. */
   crash: { message: string } | null;
+  /** Running under a system service (ADR-0019): never switched off by the Reator. */
+  service?: RuntimeService | null;
 }
 
 /** Where a model lives on the disk and how to get it back (ADR-0016). */

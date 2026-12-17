@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { RuntimeService } from "@reator-llm-local/shared";
 import {
   runtimeLogFile,
   type CommandRunner,
@@ -8,7 +9,7 @@ import {
 import type { RecycledFile } from "../recycle-bin.ts";
 
 export interface RecordingCommandRunner extends CommandRunner {
-  /** Every call, formatted as "run <file> <args...>", "spawn ...", "killTree <pid>", "killImage <name>". */
+  /** Every call, formatted as "run <file> <args...>", "spawn ...", "killTree <pid>", "killAll <exe> | <exe>". */
   calls: string[];
   /** Result returned by the next `run` calls, matched by "file args" prefix. */
   onRun(prefix: string, result: Partial<RunResult> | (() => Partial<RunResult>)): void;
@@ -23,6 +24,8 @@ export interface RecordingCommandRunner extends CommandRunner {
   bin: RecycledFile[];
   /** Hook invoked on every restore (to make the files exist again). */
   onUnrecycle?: (files: string[]) => void;
+  /** What `serviceOf` answers (null: no service). */
+  service: RuntimeService | null;
   /** Makes the most recent spawned process exit. */
   exitLast(code: number, stderrTail?: string): void;
 }
@@ -61,13 +64,17 @@ export function createRecordingCommandRunner(): RecordingCommandRunner {
       runner.onKill?.(String(pid));
       lastExit?.({ code: 1, stderrTail: "" });
     },
-    async killPid(pid, image) {
-      runner.calls.push(`killPid ${pid} ${image}`);
+    async killPid(pid, exe) {
+      runner.calls.push(`killPid ${pid} ${exe}`);
       runner.onKill?.(String(pid));
     },
-    async killImage(name) {
-      runner.calls.push(`killImage ${name}`);
-      runner.onKill?.(name);
+    async killAll(exes) {
+      runner.calls.push(`killAll ${exes.join(" | ")}`);
+      for (const e of exes) runner.onKill?.(e);
+    },
+    service: null,
+    async serviceOf() {
+      return runner.service;
     },
     async recycle(files) {
       runner.calls.push(`recycle ${files.join(" | ")}`);

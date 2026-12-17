@@ -6,6 +6,7 @@ import {
   runtimeControls,
   stateLabel,
 } from "../logic/present.ts";
+import { serviceNote } from "../logic/service.ts";
 import { Gauge } from "./Gauge.tsx";
 import { Icon } from "./Icon.tsx";
 
@@ -27,6 +28,7 @@ export function RuntimeCard({
   onConfigure,
 }: RuntimeCardProps) {
   const c = runtimeControls(r);
+  const service = serviceNote(r.service);
   const used = loadedBytes(r);
   const inMemory = r.models.filter((m) => m.loaded).length;
   return (
@@ -63,6 +65,11 @@ export function RuntimeCard({
       </Gauge>
 
       {r.error && <div className="core-err">{r.error}</div>}
+      {service && (
+        <div className="core-service" id={`service-${r.id}`}>
+          {service.text} <code>{service.command}</code>
+        </div>
+      )}
 
       <div className="core-foot">
         {onConfigure && (
@@ -106,6 +113,7 @@ export function RuntimeCard({
               <button
                 className="btn"
                 disabled={!c.canStop}
+                aria-describedby={service ? `service-${r.id}` : undefined}
                 onClick={() => onAction({ kind: "stop", runtimeId: r.id })}
                 title={
                   r.processPerModel

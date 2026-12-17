@@ -177,7 +177,7 @@ async function assistant(q: AssistantQuery) {
 
 const ollama = new OllamaProvider({
   exeCandidates: platform.ollama.executables,
-  images: { server: platform.ollama.serverImage, tray: platform.ollama.trayImage },
+  trayCandidates: platform.ollama.companions,
   modelsDir: platform.ollama.modelsDir,
   runner,
   contextLimit: () => settings.context.ollama,

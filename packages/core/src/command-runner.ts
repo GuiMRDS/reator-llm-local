@@ -1,9 +1,11 @@
 import { spawn as nodeSpawn, execFile } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { nameKey, pathKey } from "./paths.ts";
+import type { RuntimeService } from "@reator-llm-local/shared";
 import { listRecycled, restoreRecycled, type RecycledFile } from "./recycle-bin.ts";
+import { exeOfPid, listProcesses, serviceOfPid } from "./unix-processes.ts";
 
 export interface RunResult {
   exitCode: number | null;
@@ -42,13 +44,24 @@ export interface CommandRunner {
   ): Promise<RunResult>;
   /** Starts a long-lived Runtime. It must outlive the Daemon, whatever way the Daemon dies. */
   spawn(file: string, args: string[], opts?: SpawnOptions): Promise<SpawnedProcess>;
+  /** Ends a process the runner spawned and everything it started. */
   killTree(pid: number): Promise<void>;
   /**
-   * Ends one process, only if it still runs `imageName` (an allowed executable's name): a pid
-   * kept in a file may belong to another program by now.
+   * Ends one process, only if it still runs `exe` (an allowed executable, full path): a pid
+   * kept in a file may belong to another program by now. Windows compares the file name
+   * (`taskkill /FI IMAGENAME`); Linux and macOS the full path of what the process runs.
    */
-  killPid(pid: number, imageName: string): Promise<void>;
-  killImage(imageName: string): Promise<void>;
+  killPid(pid: number, exe: string): Promise<void>;
+  /**
+   * Ends every process of the user that runs one of `exes` (allowed executables, full paths),
+   * in that order: a Runtime started outside the Reator. Windows ends them by file name.
+   */
+  killAll(exes: string[]): Promise<void>;
+  /**
+   * The system service (systemd unit, launchd agent) running one of `exes`, if any
+   * (ADR-0019): the Reator never switches those off. Always null on Windows.
+   */
+  serviceOf(exes: string[]): Promise<RuntimeService | null>;
   /**
    * Moves files to the Recycle Bin (ADR-0016), never deleting them for good. Only `.gguf`
    * files; throws when one can't be moved, or where there is no Recycle Bin yet.
@@ -73,6 +86,8 @@ export class CommandNotAllowedError extends Error {
 
 const TAIL_CHARS = 2000;
 const EXIT_POLL_MS = 1000;
+/** Linux and macOS: how long a Runtime gets to close after SIGTERM before SIGKILL. */
+const KILL_GRACE_MS = 5000;
 
 /**
  * Runs as a short-lived PowerShell process: `Start-Process -WindowStyle Hidden` gives the Runtime
@@ -154,8 +169,39 @@ export function runtimeLogFile(
   return path.join(dir, `${name.replace(/[^\w.-]/g, "_")}.stderr.log`);
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /**
- * Real runner on child_process. Windows-only kill helpers (taskkill).
+ * Linux and macOS: SIGTERM, then SIGKILL to what is still there after KILL_GRACE_MS. `group`
+ * signals the whole process group the pid leads (a Runtime the runner spawned, with what it
+ * started: Ollama's runners).
+ */
+async function terminate(pids: number[], group: boolean): Promise<void> {
+  const send = (pid: number, sig: NodeJS.Signals) => {
+    try {
+      process.kill(group ? -pid : pid, sig);
+    } catch {
+      // ESRCH: already gone; EPERM: not ours to end.
+    }
+  };
+  for (const pid of pids) send(pid, "SIGTERM");
+  const end = Date.now() + KILL_GRACE_MS;
+  while (Date.now() < end && pids.some(isAlive)) await sleep(100);
+  for (const pid of pids) if (group || isAlive(pid)) send(pid, "SIGKILL");
+}
+
+/** A path as the system compares it, symlinks resolved (Homebrew links its binaries). */
+function realKey(p: string): string {
+  try {
+    return pathKey(realpathSync.native(p));
+  } catch {
+    return pathKey(p);
+  }
+}
+
+/**
+ * Real runner on child_process. Windows ends processes with taskkill; Linux and macOS with
+ * signals, after checking the full path of what each process runs.
  * `moreAllowed` adds executables the user configured (read on every call, so a change in the
  * settings applies at once); they are still checked like the fixed ones.
  */
@@ -181,21 +227,43 @@ export function createNodeCommandRunner(
       execFile("taskkill", args, { windowsHide: true }, () => resolve());
     });
 
-  /** Unix: a detached child gets its own session, which is enough to outlive the Daemon. */
-  function spawnDirect(file: string, args: string[], env?: Record<string, string>): SpawnedProcess {
-    const child = nodeSpawn(file, args, {
-      env: { ...process.env, ...env },
-      detached: true,
-      windowsHide: true,
-      stdio: ["ignore", "ignore", "pipe"],
-    });
-    let stderr = "";
-    child.stderr?.on("data", (chunk: Buffer) => {
-      stderr = (stderr + chunk.toString()).slice(-TAIL_CHARS);
-    });
+  /**
+   * Linux and macOS: a detached child leads its own session and process group, which is enough
+   * to outlive the Daemon. Its output goes to the log files, never to a pipe: a pipe would
+   * break when the Daemon dies and the Runtime's next write would kill it (SIGPIPE).
+   */
+  function spawnDirect(
+    file: string,
+    args: string[],
+    logName?: string,
+    env?: Record<string, string>,
+  ): SpawnedProcess {
+    const log = logFile(file, logName);
+    const open = (f: string) => {
+      const fd = openSync(f, "w", 0o600);
+      try {
+        chmodSync(f, 0o600); // an older log may have been created with other rights
+      } catch {
+        // not ours to change: still written
+      }
+      return fd;
+    };
+    const errFd = open(log);
+    const outFd = open(log.replace(/\.stderr\.log$/, ".stdout.log"));
+    let child;
+    try {
+      child = nodeSpawn(file, args, {
+        env: { ...process.env, ...env },
+        detached: true,
+        stdio: ["ignore", outFd, errFd],
+      });
+    } finally {
+      closeSync(outFd);
+      closeSync(errFd);
+    }
     const exited = new Promise<{ code: number | null; stderrTail: string }>((resolve) => {
       child.on("error", (e) => resolve({ code: -1, stderrTail: e.message }));
-      child.on("exit", (code) => resolve({ code, stderrTail: stderr }));
+      child.on("exit", (code) => resolve({ code, stderrTail: tail(log) }));
     });
     child.unref();
     return { pid: child.pid, exited };
@@ -297,16 +365,44 @@ export function createNodeCommandRunner(
       check(file);
       return process.platform === "win32"
         ? spawnOutsideTree(file, args, opts?.logName, opts?.env)
-        : spawnDirect(file, args, opts?.env);
+        : spawnDirect(file, args, opts?.logName, opts?.env);
     },
 
     killTree(pid) {
+      if (process.platform !== "win32") return terminate([pid], true);
       return taskkill(["/PID", String(pid), "/T", "/F"]);
     },
 
-    killImage(imageName) {
-      if (!knownImage(imageName)) return Promise.reject(new CommandNotAllowedError(imageName));
-      return taskkill(["/IM", imageName, "/T", "/F"]);
+    async killAll(exes) {
+      if (process.platform === "win32") {
+        // By file name, in order, each once (the tray app first, so it can't restart the server).
+        const names = [...new Set(exes.map((e) => path.win32.basename(e)))];
+        for (const n of names) if (!knownImage(n)) throw new CommandNotAllowedError(n);
+        for (const n of names) await taskkill(["/IM", n, "/T", "/F"]);
+        return;
+      }
+      for (const e of exes) check(e);
+      const wanted = exes.map(realKey);
+      const procs = await listProcesses(process.platform);
+      // In the order asked: a menu bar app goes before the server it would restart.
+      for (const want of wanted) {
+        const pids = procs
+          .filter((p) => p.pid !== process.pid && p.exe !== null && realKey(p.exe) === want)
+          .map((p) => p.pid);
+        if (pids.length) await terminate(pids, false);
+      }
+    },
+
+    async serviceOf(exes) {
+      if (process.platform === "win32" || exes.length === 0) return null;
+      const wanted = new Set(exes.map(realKey));
+      for (const p of await listProcesses(process.platform)) {
+        const runs = [p.exe, p.argv0].some((f) => f !== null && wanted.has(realKey(f)));
+        if (!runs) continue;
+        const service = await serviceOfPid(process.platform, p.pid);
+        if (service) return service;
+      }
+      return null;
     },
 
     async recycle(files) {
@@ -361,18 +457,18 @@ export function createNodeCommandRunner(
       await restoreRecycled(files);
     },
 
-    killPid(pid, imageName) {
-      if (!knownImage(imageName)) return Promise.reject(new CommandNotAllowedError(imageName));
-      if (process.platform !== "win32") {
-        try {
-          process.kill(pid);
-        } catch {
-          // already gone
-        }
-        return Promise.resolve();
+    async killPid(pid, exe) {
+      if (process.platform === "win32") {
+        const imageName = path.win32.basename(exe);
+        if (!knownImage(imageName)) throw new CommandNotAllowedError(imageName);
+        // Both filters must match: a pid reused by another program is left alone.
+        return taskkill(["/F", "/FI", `PID eq ${pid}`, "/FI", `IMAGENAME eq ${imageName}`]);
       }
-      // Both filters must match: a pid reused by another program is left alone.
-      return taskkill(["/F", "/FI", `PID eq ${pid}`, "/FI", `IMAGENAME eq ${imageName}`]);
+      check(exe);
+      const runs = await exeOfPid(process.platform, pid);
+      // Gone, or now another program: left alone.
+      if (runs === null || realKey(runs) !== realKey(exe)) return;
+      await terminate([pid], false);
     },
   };
 }

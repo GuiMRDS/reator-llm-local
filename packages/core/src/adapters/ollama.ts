@@ -7,6 +7,7 @@ import {
   type ModelTestEvent,
   type ModelTestResult,
 } from "@reator-llm-local/shared";
+import type { RuntimeService } from "@reator-llm-local/shared";
 import type { CommandRunner } from "../command-runner.ts";
 import { kvBytes } from "../assistant/plan.ts";
 import { readGgufSummary } from "../gguf/summary.ts";
@@ -36,10 +37,11 @@ export interface OllamaProviderOptions {
   /** Candidate paths of the ollama executable, first existing wins. */
   exeCandidates: string[];
   /**
-   * Process names of the server and of the tray / menu bar app (null where there is none),
-   * from the Platform (ADR-0019). Default: Windows' `ollama.exe` and `ollama app.exe`.
+   * The tray / menu bar app's executables (Platform.ollama.companions, ADR-0019), ended with
+   * the server when Ollama was started outside the Reator: it would start the server again.
+   * Default: `ollama app.exe` next to each candidate (Windows).
    */
-  images?: { server: string; tray: string | null };
+  trayCandidates?: string[];
   /** Usually ~/.ollama/models (or $OLLAMA_MODELS). */
   modelsDir: string;
   runner: CommandRunner;
@@ -76,9 +78,8 @@ const pidAlive = (pid: number) => {
  */
 export const OLLAMA_NO_LIMIT = 1_048_576;
 
-/** Windows' image names, ended when Ollama was started outside the Daemon (ADR-0003). */
-export const OLLAMA_TRAY_IMAGE = "ollama app.exe";
-export const OLLAMA_SERVER_IMAGE = "ollama.exe";
+/** How long a service check is reused: it lists processes (and runs launchctl on macOS). */
+const SERVICE_TTL_MS = 30_000;
 
 interface TagsResponse {
   models: {
@@ -159,7 +160,9 @@ export class OllamaProvider implements RuntimeProvider {
 
   private readonly base: string;
   private readonly t: { probeMs: number; startMs: number; stopMs: number; loadMs: number };
-  private readonly images: { server: string; tray: string | null };
+  private readonly trays: string[];
+  /** The system service that runs the Ollama found up (ADR-0019), checked now and then. */
+  private service: { value: RuntimeService | null; at: number } | null = null;
   private readonly pollMs: number;
   private exePath: string | null = null;
   /** The `ollama serve` this Daemon started, if any. */
@@ -172,7 +175,9 @@ export class OllamaProvider implements RuntimeProvider {
   private crash: ProviderStatus["crash"] = null;
 
   constructor(private readonly opts: OllamaProviderOptions) {
-    this.images = opts.images ?? { server: OLLAMA_SERVER_IMAGE, tray: OLLAMA_TRAY_IMAGE };
+    this.trays =
+      opts.trayCandidates ??
+      opts.exeCandidates.map((f) => path.win32.join(path.win32.dirname(f), "ollama app.exe"));
     this.base = (opts.baseUrl ?? "http://127.0.0.1:11434").replace(/\/$/, "");
     this.t = {
       probeMs: 1500,
@@ -251,9 +256,11 @@ export class OllamaProvider implements RuntimeProvider {
 
   async status(): Promise<ProviderStatus> {
     if (!(await this.isUp())) {
+      this.service = null;
       return { running: false, externallyStarted: false, instances: [], crash: this.crash };
     }
     await this.adopt();
+    const service = this.own ? null : await this.serviceNow();
     this.crash = null;
     let instances: LoadedInstanceInfo[] = [];
     try {
@@ -276,7 +283,13 @@ export class OllamaProvider implements RuntimeProvider {
     } catch {
       // API up but /api/ps failed: report running without instances
     }
-    return { running: true, externallyStarted: this.own === null, instances, crash: null };
+    return {
+      running: true,
+      externallyStarted: this.own === null,
+      instances,
+      crash: null,
+      service,
+    };
   }
 
   async listModels(): Promise<ModelInfo[]> {
@@ -526,6 +539,14 @@ export class OllamaProvider implements RuntimeProvider {
     }
   }
 
+  /** The service running Ollama now, if any; one check per SERVICE_TTL_MS. */
+  private async serviceNow(): Promise<RuntimeService | null> {
+    if (this.service && Date.now() - this.service.at < SERVICE_TTL_MS) return this.service.value;
+    const value = await this.opts.runner.serviceOf(this.opts.exeCandidates).catch(() => null);
+    this.service = { value, at: Date.now() };
+    return value;
+  }
+
   async stop(): Promise<void> {
     const down = () =>
       waitFor(async () => !(await this.isUp()), {
@@ -538,15 +559,21 @@ export class OllamaProvider implements RuntimeProvider {
       const own = this.own;
       own.killedByUs = true;
       // Adopted: not our child any more, so end that pid only if it still is Ollama's server.
-      if (own.adopted) await this.opts.runner.killPid(own.pid!, this.images.server);
-      else await this.opts.runner.killTree(own.pid!);
+      if (own.adopted) {
+        const exe = this.exePath ?? (await this.detect()).path ?? this.opts.exeCandidates[0]!;
+        await this.opts.runner.killPid(own.pid!, exe);
+      } else await this.opts.runner.killTree(own.pid!);
       this.own = null;
       await this.saveState(null);
       if (await down()) return;
     }
-    // Started externally (or something respawned it): the tray app restarts the server, so kill both.
-    if (this.images.tray) await this.opts.runner.killImage(this.images.tray);
-    await this.opts.runner.killImage(this.images.server);
+    // A system service is the system's to stop (ADR-0019); the button is off, this is the guard.
+    this.service = null;
+    const service = await this.serviceNow();
+    if (service) throw new Error(serviceStopRefusal(service));
+    // Started externally (or something respawned it): the tray app restarts the server, so
+    // end it first, then every server process (by full path on Linux and macOS).
+    await this.opts.runner.killAll([...this.trays, ...this.opts.exeCandidates]);
     if (!(await down())) throw new Error(`Ollama ainda responde após ${this.t.stopMs / 1000}s.`);
   }
 
@@ -610,4 +637,10 @@ export class OllamaProvider implements RuntimeProvider {
       );
     }
   }
+}
+
+/** Why the Reator won't switch off a Runtime a service runs (ADR-0019). */
+export function serviceStopRefusal(s: RuntimeService): string {
+  const by = s.manager === "launchd" ? "pelo launchd" : "pelo systemd";
+  return `O Ollama roda como serviço do sistema (${s.name}, ${by}); o Reator não desliga serviços.`;
 }

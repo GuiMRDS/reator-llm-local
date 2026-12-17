@@ -550,7 +550,7 @@ export class LlamaCppProvider implements RuntimeProvider {
       await this.saveState();
 
       const kill = async () => {
-        await this.opts.runner.killPid(entry.pid, path.basename(exe)).catch(() => {});
+        await this.opts.runner.killPid(entry.pid, exe).catch(() => {});
         await this.forget(modelId);
       };
 
@@ -595,7 +595,7 @@ export class LlamaCppProvider implements RuntimeProvider {
     if (!r) return;
     this.busy.add(modelId);
     try {
-      await this.opts.runner.killPid(r.pid, path.basename(r.exe));
+      await this.opts.runner.killPid(r.pid, r.exe);
       const down = await waitFor(async () => (await this.health(r)) === "down", {
         timeoutMs: this.t.stopMs,
         intervalMs: this.pollMs,

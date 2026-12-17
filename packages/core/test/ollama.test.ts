@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import path from "node:path";
 import { OllamaProvider, manifestPathToModelId } from "../src/adapters/ollama.ts";
 import { createRecordingCommandRunner, type RecordingCommandRunner } from "../src/testing/index.ts";
 import { fixture, fixtureDir, startFakeHttp } from "./helpers/fake-http.ts";
@@ -173,27 +174,44 @@ describe("OllamaProvider", () => {
 
   it("stop kills the tray app and the server when Ollama was started externally", async () => {
     runner.onKill = (t) => {
-      if (t === "ollama.exe") http.state.up = false;
+      if (t === EXE) http.state.up = false;
     };
     await provider.stop();
-    expect(runner.calls).toEqual(["killImage ollama app.exe", "killImage ollama.exe"]);
+    // The tray first (it would start the server again), then every server candidate.
+    const tray = (f: string) => path.win32.join(path.win32.dirname(f), "ollama app.exe");
+    const exes = ["C:\\nope\\ollama.exe", EXE];
+    expect(runner.calls).toEqual([`killAll ${[...exes.map(tray), ...exes].join(" | ")}`]);
   });
 
-  it("stop ends the names the Platform gives, and no tray app where there is none", async () => {
+  it("stop ends the paths the Platform gives, and no tray app where there is none", async () => {
     const linux = new OllamaProvider({
       baseUrl: http.baseUrl,
       exeCandidates: [EXE],
-      images: { server: "ollama", tray: null },
+      trayCandidates: [],
       modelsDir: fixtureDir("ollama", "models"),
       runner,
       timeouts: { stopMs: 500 },
       pollIntervalMs: 10,
     });
     runner.onKill = (t) => {
-      if (t === "ollama") http.state.up = false;
+      if (t === EXE) http.state.up = false;
     };
     await linux.stop();
-    expect(runner.calls).toEqual(["killImage ollama"]);
+    expect(runner.calls).toEqual([`killAll ${EXE}`]);
+  });
+
+  it("an Ollama run by a system service is shown, but never switched off (ADR-0019)", async () => {
+    runner.service = { manager: "systemd", name: "ollama.service" };
+    const s = await provider.status();
+    expect(s).toMatchObject({
+      running: true,
+      externallyStarted: true,
+      service: { manager: "systemd", name: "ollama.service" },
+    });
+    await expect(provider.stop()).rejects.toThrow(
+      "O Ollama roda como serviço do sistema (ollama.service, pelo systemd); o Reator não desliga serviços.",
+    );
+    expect(runner.calls.some((c) => c.startsWith("killAll"))).toBe(false);
   });
 
   it("stop fails if the API keeps answering", async () => {

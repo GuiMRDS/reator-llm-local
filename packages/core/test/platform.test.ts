@@ -49,8 +49,6 @@ describe("Platform (ADR-0019)", () => {
         "C:\\Users\\Ana\\AppData\\Local\\Programs\\Ollama\\ollama app.exe",
         "C:\\bin\\ollama app.exe",
       ],
-      serverImage: "ollama.exe",
-      trayImage: "ollama app.exe",
       modelsDir: "C:\\Users\\Ana\\.ollama\\models",
     });
     expect(w.lmstudio).toEqual({
@@ -97,7 +95,7 @@ describe("Platform (ADR-0019)", () => {
       "/home/ana/.local/bin/ollama",
       "/home/ana/bin/ollama",
     ]);
-    expect(l.ollama).toMatchObject({ companions: [], serverImage: "ollama", trayImage: null });
+    expect(l.ollama).toMatchObject({ companions: [] });
     expect(l.lmstudio.executables[0]).toBe("/home/ana/.lmstudio/bin/lms");
     expect(l.llamacpp.executables).toContain("/home/linuxbrew/.linuxbrew/bin/llama-server");
     expect(l.llamacpp.executables).toContain("/home/ana/bin/llama-server");
@@ -127,7 +125,6 @@ describe("Platform (ADR-0019)", () => {
       "/Applications/Ollama.app/Contents/MacOS/Ollama",
       "/Users/ana/Applications/Ollama.app/Contents/MacOS/Ollama",
     ]);
-    expect(m.ollama.trayImage).toBe("Ollama");
     expect(m.llamacpp.executables).toContain("/opt/homebrew/bin/llama-server");
   });
 
