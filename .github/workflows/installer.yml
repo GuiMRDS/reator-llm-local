@@ -39,8 +39,16 @@ jobs:
           name: installer
           path: |
             release/*.exe
+            release/*.blockmap
+            release/latest.yml
           if-no-files-found: error
           retention-days: 14
+      - name: Update feed matches the installer
+        shell: bash
+        run: |
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          node scripts/check-update-feed.mjs release "$version" \
+            --app-update release/win-unpacked/resources/app-update.yml
       - name: Clean-machine test
         shell: pwsh
         run: |
