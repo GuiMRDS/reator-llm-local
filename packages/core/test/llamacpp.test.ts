@@ -401,4 +401,31 @@ describe("checkLlamaCppSettings", () => {
       await checkLlamaCppSettings({ ...ok, modelDirs: [dir, dir.toUpperCase()] }, "win32"),
     ).toMatch(/duas vezes/);
   });
+
+  it("on Linux and macOS: llama-server has no .exe, and Linux keeps the case of names", async () => {
+    const exe = path.join(dir, "llama-server");
+    await writeFile(exe, "");
+    const ok = { serverPath: exe, modelDirs: [dir] };
+    expect(await checkLlamaCppSettings(ok, "linux")).toBeNull();
+    expect(await checkLlamaCppSettings(ok, "darwin")).toBeNull();
+    const windowsName = path.join(dir, "llama-server.exe");
+    await writeFile(windowsName, "");
+    expect(await checkLlamaCppSettings({ ...ok, serverPath: windowsName }, "linux")).toMatch(
+      /precisa ser o llama-server\./,
+    );
+    const upper = path.join(dir, "Llama-Server");
+    await writeFile(upper, "").catch(() => {}); // same file as `exe` where names ignore case
+    expect(await checkLlamaCppSettings({ ...ok, serverPath: upper }, "linux")).toMatch(
+      /precisa ser o llama-server\./,
+    );
+    expect(await checkLlamaCppSettings({ ...ok, serverPath: upper }, "darwin")).toBeNull();
+    // Two folders differing only in case: one folder on macOS, two on Linux (if both exist).
+    expect(
+      await checkLlamaCppSettings({ ...ok, modelDirs: [dir, dir.toUpperCase()] }, "darwin"),
+    ).toMatch(/duas vezes/);
+    // On Linux the second one is another folder: accepted, or "not found" where it doesn't exist.
+    expect(
+      (await checkLlamaCppSettings({ ...ok, modelDirs: [dir, dir.toUpperCase()] }, "linux")) ?? "",
+    ).not.toMatch(/duas vezes/);
+  });
 });

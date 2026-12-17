@@ -2,6 +2,7 @@ import { spawn as nodeSpawn, execFile } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { nameKey, pathKey } from "./paths.ts";
 import { listRecycled, restoreRecycled, type RecycledFile } from "./recycle-bin.ts";
 
 export interface RunResult {
@@ -153,12 +154,14 @@ export function createNodeCommandRunner(
   allowedExecutables: string[],
   moreAllowed: () => string[] = () => [],
 ): CommandRunner {
-  const norm = (f: string) => path.resolve(f).toLowerCase();
-  const fixed = new Set(allowedExecutables.map(norm));
-  const allowedNow = () => new Set([...fixed, ...moreAllowed().map(norm)]);
+  // Compared as the system compares file names: without case on Windows and macOS only.
+  const fixed = new Set(allowedExecutables.map((f) => pathKey(f)));
+  const allowedNow = () => new Set([...fixed, ...moreAllowed().map((f) => pathKey(f))]);
   const check = (file: string) => {
-    if (!allowedNow().has(norm(file))) throw new CommandNotAllowedError(file);
+    if (!allowedNow().has(pathKey(file))) throw new CommandNotAllowedError(file);
   };
+  const knownImage = (imageName: string) =>
+    [...allowedNow()].some((f) => path.basename(f) === nameKey(imageName));
 
   const taskkill = (args: string[]) =>
     new Promise<void>((resolve) => {
@@ -288,8 +291,7 @@ export function createNodeCommandRunner(
     },
 
     killImage(imageName) {
-      const known = [...allowedNow()].some((f) => path.basename(f) === imageName.toLowerCase());
-      if (!known) return Promise.reject(new CommandNotAllowedError(imageName));
+      if (!knownImage(imageName)) return Promise.reject(new CommandNotAllowedError(imageName));
       return taskkill(["/IM", imageName, "/T", "/F"]);
     },
 
@@ -346,8 +348,7 @@ export function createNodeCommandRunner(
     },
 
     killPid(pid, imageName) {
-      const known = [...allowedNow()].some((f) => path.basename(f) === imageName.toLowerCase());
-      if (!known) return Promise.reject(new CommandNotAllowedError(imageName));
+      if (!knownImage(imageName)) return Promise.reject(new CommandNotAllowedError(imageName));
       if (process.platform !== "win32") {
         try {
           process.kill(pid);

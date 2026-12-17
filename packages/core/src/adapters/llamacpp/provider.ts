@@ -1,6 +1,7 @@
 import { access, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import path from "node:path";
+import { samePath } from "../../paths.ts";
 import {
   ExecutionProfile,
   type ModelTestEvent,
@@ -123,9 +124,6 @@ export function explainFailure(text: string): string {
 
 export const BLOCKED_MESSAGE =
   "O Windows bloqueou este llama-server (Controle Inteligente de Aplicativos): o build não é assinado. Aponte um build assinado em Configurar, como o que vem com o LM Studio.";
-
-const samePath = (a: string, b: string) =>
-  path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
 async function exists(p: string): Promise<boolean> {
   try {
@@ -400,7 +398,7 @@ export class LlamaCppProvider implements RuntimeProvider {
     const inBin = new Map<string, RecycledFile>();
     for (const f of files) {
       // Newest deletion first: the copy deleted last is the one to bring back.
-      const hit = bin.find((b) => b.original.toLowerCase() === f.toLowerCase());
+      const hit = bin.find((b) => samePath(b.original, f));
       if (hit) inBin.set(f, hit);
     }
     return { files, inBin };

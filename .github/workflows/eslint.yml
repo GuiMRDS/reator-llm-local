@@ -1,6 +1,7 @@
 # ESLint on every PR into main and every push to main.
-# Doesn't depend on the OS (.gitattributes forces LF everywhere),
-# so it runs on Linux, which starts and installs faster than Windows.
+# Doesn't depend on the OS (.gitattributes forces LF everywhere): the required check runs on
+# Linux, which starts and installs faster; Windows and macOS run it too, as their own checks,
+# so a platform-specific type or import (ADR-0008) shows up where it breaks.
 name: ESLint
 
 on:
@@ -28,4 +29,21 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       # Warnings fail too: a PR passes only when every rule passes.
+      - run: npm run lint -- --max-warnings=0
+
+  eslint-other:
+    name: ESLint (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows
+          - os: macos-latest
+            label: macOS
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
       - run: npm run lint -- --max-warnings=0

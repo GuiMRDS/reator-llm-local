@@ -1,6 +1,7 @@
 # TypeScript typecheck on every PR into main and every push to main.
-# Doesn't depend on the OS (.gitattributes forces LF everywhere),
-# so it runs on Linux, which starts and installs faster than Windows.
+# Doesn't depend on the OS (.gitattributes forces LF everywhere): the required check runs on
+# Linux, which starts and installs faster; Windows and macOS run it too, as their own checks,
+# so a platform-specific type or import (ADR-0008) shows up where it breaks.
 name: Typecheck
 
 on:
@@ -24,6 +25,23 @@ jobs:
     name: Typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run typecheck
+
+  typecheck-other:
+    name: Typecheck (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows
+          - os: macos-latest
+            label: macOS
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup

@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import type { LlamaCppSettings } from "@reator-llm-local/shared";
+import { nameKey, pathKey } from "../../paths.ts";
 
 /** The executable's file name on this platform. */
 export const llamaServerExe = (platform: NodeJS.Platform = process.platform) =>
@@ -18,7 +19,7 @@ export async function checkLlamaCppSettings(
   if (s.serverPath !== null) {
     const p = s.serverPath;
     if (!path.isAbsolute(p)) return "Informe o caminho completo do llama-server.";
-    if (path.basename(p).toLowerCase() !== llamaServerExe(platform)) {
+    if (nameKey(path.basename(p), platform) !== llamaServerExe(platform)) {
       return `O arquivo precisa ser o ${llamaServerExe(platform)}.`;
     }
     const st = await stat(p).catch(() => null);
@@ -27,7 +28,7 @@ export async function checkLlamaCppSettings(
   const seen = new Set<string>();
   for (const d of s.modelDirs) {
     if (!path.isAbsolute(d)) return `Informe o caminho completo da pasta: ${d}`;
-    const key = path.resolve(d).toLowerCase();
+    const key = pathKey(d, platform);
     if (seen.has(key)) return `A pasta aparece duas vezes: ${d}`;
     seen.add(key);
     const st = await stat(d).catch(() => null);

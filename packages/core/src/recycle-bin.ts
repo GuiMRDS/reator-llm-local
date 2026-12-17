@@ -7,6 +7,7 @@
  */
 import { readdir, readFile, rename, stat, unlink } from "node:fs/promises";
 import path from "node:path";
+import { isInside } from "./paths.ts";
 
 /** One file waiting in the Recycle Bin. */
 export interface RecycledFile {
@@ -52,13 +53,7 @@ export function parseRecycleInfo(
   return original ? { original, sizeBytes, deletedAt } : null;
 }
 
-const insideAny = (file: string, dirs: string[]) => {
-  const f = path.resolve(file).toLowerCase();
-  return dirs.some((d) => {
-    const root = path.resolve(d).toLowerCase();
-    return f.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
-  });
-};
+const insideAny = (file: string, dirs: string[]) => dirs.some((d) => isInside(file, d));
 
 /**
  * The `.gguf` files in the Recycle Bins of the drives of `dirs` that came from inside one of
