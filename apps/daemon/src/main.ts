@@ -41,6 +41,7 @@ import {
   DEFAULT_SETTINGS,
   type AssistantQuery,
   type ExecutionProfile,
+  type LoadCheckRuntime,
   type Settings,
 } from "@reator-llm-local/shared";
 import pkg from "../package.json" with { type: "json" };
@@ -212,22 +213,20 @@ const ollama = new OllamaProvider({
   stateFile: path.join(dataDir, "ollama.json"),
 });
 
-/** Before an Ollama load at full context: does it fit the free memory? (ADR-0017) */
-async function ollamaLoadCheck(modelId: string) {
-  const estimate = await ollama.contextEstimate(modelId);
+const lmstudio = new LmStudioProvider({
+  lmsCandidates: lmsExes,
+  modelsDir: path.join(home, ".lmstudio", "models"),
+  runner,
+  contextLimit: () => settings.context.lmstudio,
+});
+
+/** Before an Ollama or LM Studio load at the context it will get: does it fit? (ADR-0017) */
+async function checkLoad(runtimeId: LoadCheckRuntime, modelId: string) {
+  const estimate = await (runtimeId === "ollama" ? ollama : lmstudio).contextEstimate(modelId);
   return estimate ? loadCheck(estimate, await machineNow(null)) : null;
 }
 
-const providers: RuntimeProvider[] = [
-  ollama,
-  new LmStudioProvider({
-    lmsCandidates: lmsExes,
-    modelsDir: path.join(home, ".lmstudio", "models"),
-    runner,
-    contextLimit: () => settings.context.lmstudio,
-  }),
-  llamacpp,
-];
+const providers: RuntimeProvider[] = [ollama, lmstudio, llamacpp];
 
 const supervisor = createSupervisor({
   providers,
@@ -278,7 +277,7 @@ async function main() {
       runtimeId === llamacpp.id ? llamacpp.baseUrlFor(modelId) : null,
     checkLlamaCpp: (s) => checkLlamaCppSettings(s),
     assistant,
-    ollamaLoadCheck,
+    loadCheck: checkLoad,
     onSettings: (next) => {
       const changed = JSON.stringify(next.llamacpp) !== JSON.stringify(settings.llamacpp);
       settings = next;
