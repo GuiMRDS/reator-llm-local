@@ -127,8 +127,9 @@ describe("OllamaProvider.contextEstimate", () => {
     expect(await again.contextEstimate("big")).toMatchObject({ contextLength: 8192 });
     runner.onKill = () => (http.state.up = false);
     await again.stop();
-    expect(runner.calls.at(-1)).toBe(`killPid ${pid} ollama.exe`);
-    expect(runner.calls.some((c) => c.startsWith("killImage"))).toBe(false);
+    // By the executable's full path: Linux and macOS check what that pid runs (ADR-0019).
+    expect(runner.calls.at(-1)).toBe(`killPid ${pid} ${EXE}`);
+    expect(runner.calls.some((c) => c.startsWith("killAll"))).toBe(false);
 
     // Its process is gone (or the pid belongs to someone else now): not ours any more.
     http.state.up = true;

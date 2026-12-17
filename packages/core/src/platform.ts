@@ -20,12 +20,8 @@ export interface Platform {
   ollama: {
     /** Candidate paths of the `ollama` executable, known places first, then PATH. */
     executables: string[];
-    /** Other Ollama executables the Reator may end: the tray / menu bar app. */
+    /** Other Ollama executables the Reator may end: the tray / menu bar app (none on Linux). */
     companions: string[];
-    /** Process names, as `killImage` and `killPid` take them. */
-    serverImage: string;
-    /** The tray / menu bar app's process; null where Ollama has none. */
-    trayImage: string | null;
     modelsDir: string;
   };
   lmstudio: { executables: string[]; modelsDir: string };
@@ -127,8 +123,6 @@ export function createPlatform(i: PlatformInputs): Platform {
       ollama: {
         executables: ollama,
         companions: ollama.map((f) => p.join(p.dirname(f), "ollama app.exe")),
-        serverImage: "ollama.exe",
-        trayImage: "ollama app.exe",
         modelsDir: i.env.OLLAMA_MODELS ?? p.join(i.home, ".ollama", "models"),
       },
       lmstudio: {
@@ -181,8 +175,6 @@ export function createPlatform(i: PlatformInputs): Platform {
           "ollama",
         ),
         companions: apps.map((a) => p.join(a, "Contents", "MacOS", "Ollama")),
-        serverImage: "ollama",
-        trayImage: "Ollama",
         modelsDir: i.env.OLLAMA_MODELS ?? p.join(i.home, ".ollama", "models"),
       },
       lmstudio,
@@ -214,8 +206,6 @@ export function createPlatform(i: PlatformInputs): Platform {
         "ollama",
       ),
       companions: [],
-      serverImage: "ollama",
-      trayImage: null,
       modelsDir:
         i.env.OLLAMA_MODELS ??
         (!exists(ownModels) && exists(serviceModels) ? serviceModels : ownModels),

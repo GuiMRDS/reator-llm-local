@@ -368,3 +368,48 @@ describe("Servidores", () => {
     expect(screen.getByRole("heading", { name: "Servidores" })).toBeTruthy();
   });
 });
+
+describe("a Runtime run by a system service (ADR-0019)", () => {
+  it("can't be switched off here, and the card says how to do it", () => {
+    renderDashboard({
+      snapshot: snapshot(
+        runtime({
+          externallyStarted: true,
+          service: { manager: "systemd", name: "ollama.service" },
+        }),
+      ),
+    });
+    const card = screen.getByRole("article", { name: "Ollama" });
+    const stop = within(card).getByRole("button", { name: "Desligar" });
+    expect((stop as HTMLButtonElement).disabled).toBe(true);
+    expect(stop.getAttribute("aria-describedby")).toBe("service-ollama");
+    const note = card.querySelector("#service-ollama")!;
+    expect(note.textContent).toContain("Serviço do sistema (ollama.service, pelo systemd)");
+    expect(within(card).getByText("sudo systemctl stop ollama.service")).toBeTruthy();
+    // Loading and testing still work.
+    expect(
+      within(screen.getByLabelText("qwen3:8b")).getByRole("button", { name: /Carregar/ }),
+    ).toBeTruthy();
+  });
+
+  it("the command fits each service manager", async () => {
+    const { stopCommand } = await import("../src/logic/service.ts");
+    expect(stopCommand({ manager: "systemd-user", name: "ollama.service" })).toBe(
+      "systemctl --user stop ollama.service",
+    );
+    expect(stopCommand({ manager: "launchd", name: "homebrew.mxcl.ollama" })).toBe(
+      "brew services stop ollama",
+    );
+    expect(stopCommand({ manager: "launchd", name: "com.example.ollama" })).toBe(
+      "launchctl bootout gui/$(id -u)/com.example.ollama",
+    );
+  });
+
+  it("Desligar works as before when no service runs it", () => {
+    const props = renderDashboard();
+    const card = screen.getByRole("article", { name: "Ollama" });
+    fireEvent.click(within(card).getByRole("button", { name: "Desligar" }));
+    expect(props.onAction).toHaveBeenCalledWith({ kind: "stop", runtimeId: "ollama" });
+    expect(card.querySelector(".core-service")).toBeNull();
+  });
+});

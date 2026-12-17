@@ -61,6 +61,17 @@ export const PendingAction = z.object({
 });
 export type PendingAction = z.infer<typeof PendingAction>;
 
+/**
+ * A Runtime run by the system's service manager (ADR-0019): systemd (system or user unit) or a
+ * launchd agent. The Reator shows, measures, loads and tests it, but never switches it off.
+ */
+export const RuntimeService = z.object({
+  manager: z.enum(["systemd", "systemd-user", "launchd"]),
+  /** The unit (`ollama.service`) or the launchd label (`homebrew.mxcl.ollama`). */
+  name: z.string().min(1),
+});
+export type RuntimeService = z.infer<typeof RuntimeService>;
+
 export const RuntimeView = z.object({
   id: z.string(),
   displayName: z.string(),
@@ -71,6 +82,8 @@ export const RuntimeView = z.object({
   processPerModel: z.boolean(),
   state: RuntimeState,
   externallyStarted: z.boolean(),
+  /** Run by a system service: "Desligar" is off (absent from a Daemon older than 2.0). */
+  service: RuntimeService.nullable().optional(),
   installPath: z.string().nullable(),
   /** Human-readable reason when state is "error". */
   error: z.string().nullable(),

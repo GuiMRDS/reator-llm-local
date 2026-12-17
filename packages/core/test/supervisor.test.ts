@@ -105,6 +105,25 @@ describe("RuntimeSupervisor", () => {
     expect(p.calls).toEqual(["start"]);
   });
 
+  it("shows a Runtime run by a system service and never switches it off (ADR-0019)", async () => {
+    const p = new FakeProvider({ running: true });
+    p.externallyStarted = true;
+    p.service = { manager: "launchd", name: "homebrew.mxcl.ollama" };
+    ({ sup } = setup([p]));
+    await sup.start();
+    expect(rt(sup)).toMatchObject({
+      state: "running",
+      externallyStarted: true,
+      service: { manager: "launchd", name: "homebrew.mxcl.ollama" },
+    });
+    await expect(sup.perform({ kind: "stop", runtimeId: "fake" })).rejects.toMatchObject({
+      code: "not_allowed",
+    });
+    expect(p.calls).not.toContain("stop");
+    await sup.perform({ kind: "load", runtimeId: "fake", modelId: "chat-1" });
+    expect(p.calls).toContain("load:chat-1");
+  });
+
   it("load/unload show the Loaded instance with memory usage", async () => {
     const p = new FakeProvider({ running: true });
     ({ sup } = setup([p]));

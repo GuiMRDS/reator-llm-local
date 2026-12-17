@@ -12,6 +12,7 @@ import type {
   Model,
   Notice,
   PendingAction,
+  RuntimeService,
   RuntimeState,
   RuntimeView,
   Snapshot,
@@ -100,6 +101,8 @@ interface Entry {
   installed: boolean;
   state: RuntimeState;
   externallyStarted: boolean;
+  /** Run by a system service (ADR-0019): shown and used, never switched off. */
+  service: RuntimeService | null;
   error: string | null;
   /** Installed but unusable (Detection.error): shown until detection says otherwise. */
   detectError: string | null;
@@ -138,6 +141,7 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       installed: false,
       state: "not_installed",
       externallyStarted: false,
+      service: null,
       error: null,
       detectError: null,
       startError: null,
@@ -196,6 +200,7 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       processPerModel: e.provider.processPerModel === true,
       state: e.state,
       externallyStarted: e.externallyStarted,
+      service: e.service,
       installPath: e.installPath,
       error: e.error,
       pendingAction: e.pending,
@@ -266,6 +271,7 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       e.models = [];
       e.instances = [];
       e.externallyStarted = false;
+      e.service = null;
       e.error = null;
       return;
     }
@@ -274,6 +280,7 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
     const prev = e.state;
     e.instances = status.running ? status.instances : [];
     e.externallyStarted = status.running && status.externallyStarted;
+    e.service = status.running ? (status.service ?? null) : null;
 
     if (e.pending?.kind === "start" || e.pending?.kind === "stop") {
       // the Action owns the state until it finishes
@@ -495,6 +502,11 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       }
       if (action.kind === "stop" && e.state !== "running") {
         throw notAllowed(`${name} não está ligado.`);
+      }
+      if (action.kind === "stop" && e.service) {
+        throw notAllowed(
+          `${name} roda como serviço do sistema (${e.service.name}); o Reator não desliga serviços.`,
+        );
       }
       const p = e.provider;
       if (action.kind === "delete") {
