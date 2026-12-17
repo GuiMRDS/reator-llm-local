@@ -644,6 +644,8 @@ h1 .dim {
   align-items: center;
   gap: 12px;
   max-width: 460px;
+  /* Narrow top bar: the last event's text gives way, nothing spills onto its neighbours. */
+  overflow: hidden;
   height: 34px;
   padding: 0 6px 0 14px;
   border: 1px solid var(--line);
@@ -3522,4 +3524,116 @@ p.intg-ro[data-level="control"] svg {
 }
 .asst .srv-endpoint .label {
   grid-column: 1 / -1;
+}
+
+/* ---- Atualização do app (ADR-0018): only in the desktop app ---- */
+.update-chip {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  transition:
+    border-color 0.25s,
+    color 0.25s;
+}
+.update-chip:hover,
+.update-chip.on {
+  border-color: var(--line-2);
+  color: var(--text);
+}
+.update-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--yellow);
+}
+.update-card {
+  position: fixed;
+  top: 64px;
+  right: 24px;
+  z-index: 10;
+  width: min(380px, calc(100vw - 48px));
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--r-md);
+  background: rgba(18, 21, 26, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.6);
+  animation: toast-in 0.5s var(--ease-out);
+  font-size: 13px;
+}
+.update-card[data-tone="alert"] {
+  border-color: rgba(255, 77, 94, 0.45);
+}
+.update-card h2 {
+  margin: 0;
+  font: 600 14px var(--font-display);
+  color: var(--text);
+}
+.update-card p {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.update-notes {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* The download is the machine working: coolant, like memory. */
+.update-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-2);
+  overflow: hidden;
+}
+.update-progress span {
+  display: block;
+  height: 100%;
+  background: var(--coolant);
+  transition: width 0.3s var(--ease-io);
+}
+.update-card .cfg-foot {
+  flex-wrap: wrap;
+}
+
+/* Desktop shell below ~1480 px (the default window is 1320): the 140 px kept for the native
+   buttons leaves too little room, and the activity button used to shrink to nothing. Secondary
+   words give way first; they stay readable by screen readers. */
+@media (max-width: 1480px) {
+  html.desktop .top {
+    gap: 14px;
+  }
+  html.desktop .brand small,
+  html.desktop .ram .label {
+    display: none;
+  }
+  html.desktop .live {
+    gap: 0;
+    padding: 6px;
+    font-size: 0;
+  }
+  html.desktop .ram {
+    min-width: 150px;
+  }
+  html.desktop .activity {
+    min-width: 120px;
+  }
 }

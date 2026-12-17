@@ -41,6 +41,7 @@ import {
   DEFAULT_SETTINGS,
   type AssistantQuery,
   type ExecutionProfile,
+  type LoadCheckRuntime,
   type Settings,
 } from "@reator-llm-local/shared";
 import pkg from "../package.json" with { type: "json" };
@@ -53,6 +54,8 @@ const HOST = "127.0.0.1";
 const env = (name: string) =>
   process.env[`REATOR_LLM_LOCAL_${name}`] ?? process.env[`LLM_LOCAL_${name}`];
 const port = Number(env("PORT") ?? DEFAULT_PORT);
+/** How long closing the server may take after the data is saved (forceCloseConnections). */
+const SHUTDOWN_GRACE_MS = 3000;
 const home = os.homedir();
 const localAppData = process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local");
 
@@ -210,22 +213,20 @@ const ollama = new OllamaProvider({
   stateFile: path.join(dataDir, "ollama.json"),
 });
 
-/** Before an Ollama load at full context: does it fit the free memory? (ADR-0017) */
-async function ollamaLoadCheck(modelId: string) {
-  const estimate = await ollama.contextEstimate(modelId);
+const lmstudio = new LmStudioProvider({
+  lmsCandidates: lmsExes,
+  modelsDir: path.join(home, ".lmstudio", "models"),
+  runner,
+  contextLimit: () => settings.context.lmstudio,
+});
+
+/** Before an Ollama or LM Studio load at the context it will get: does it fit? (ADR-0017) */
+async function checkLoad(runtimeId: LoadCheckRuntime, modelId: string) {
+  const estimate = await (runtimeId === "ollama" ? ollama : lmstudio).contextEstimate(modelId);
   return estimate ? loadCheck(estimate, await machineNow(null)) : null;
 }
 
-const providers: RuntimeProvider[] = [
-  ollama,
-  new LmStudioProvider({
-    lmsCandidates: lmsExes,
-    modelsDir: path.join(home, ".lmstudio", "models"),
-    runner,
-    contextLimit: () => settings.context.lmstudio,
-  }),
-  llamacpp,
-];
+const providers: RuntimeProvider[] = [ollama, lmstudio, llamacpp];
 
 const supervisor = createSupervisor({
   providers,
@@ -276,7 +277,7 @@ async function main() {
       runtimeId === llamacpp.id ? llamacpp.baseUrlFor(modelId) : null,
     checkLlamaCpp: (s) => checkLlamaCppSettings(s),
     assistant,
-    ollamaLoadCheck,
+    loadCheck: checkLoad,
     onSettings: (next) => {
       const changed = JSON.stringify(next.llamacpp) !== JSON.stringify(settings.llamacpp);
       settings = next;
@@ -370,7 +371,10 @@ async function main() {
   console.log(`reator-llm-local ouvindo em http://${HOST}:${port}`);
   if (!existsSync(webDir)) console.log(`(UI não encontrada em ${webDir}; rode npm run build)`);
 
+  let shuttingDown = false;
   const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     // Runtimes keep running: the Daemon going away is not "stop".
     metrics.stop();
     servers.stop();
@@ -378,6 +382,13 @@ async function main() {
     await activity.flush();
     await usage.flush();
     await removed.flush();
+    // The data is on disk; a connection that still won't close must not keep the Daemon alive.
+    setTimeout(() => {
+      console.error(
+        `O Daemon não fechou as conexões em ${SHUTDOWN_GRACE_MS / 1000} s; encerrando assim mesmo.`,
+      );
+      process.exit(0);
+    }, SHUTDOWN_GRACE_MS);
     await app.close();
     process.exit(0);
   };

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type {
   LlamaCppSettings as LlamaCppSettingsValue,
-  OllamaLoadCheck,
+  LoadCheck,
+  LoadCheckRuntime,
   AssistantQuery,
   AssistantView,
   ExecutionProfile,
@@ -20,7 +21,10 @@ import type { ModelTest } from "../hooks/useModelTest.ts";
 import { formatBytes } from "../logic/present.ts";
 import { ActivityMenu } from "./ActivityMenu.tsx";
 import { GaugeDefs } from "./Gauge.tsx";
+import type { Updates } from "../hooks/useUpdates.ts";
+import { needsConsent } from "../logic/update.ts";
 import { NoticeList } from "./NoticeList.tsx";
+import { UpdateCard, UpdateConsent, UpdatesMenu } from "./Updates.tsx";
 import { PerformanceView } from "./PerformanceView.tsx";
 import { HistoryView } from "./HistoryView.tsx";
 import { ServersView } from "./ServersView.tsx";
@@ -59,9 +63,13 @@ export interface DashboardViewProps {
     limit: number | null,
   ) => Promise<string | null>;
   /** Before an Ollama load (ADR-0017): whether it fits; null when unknown. */
-  ollamaLoadCheck?: (modelId: string) => Promise<OllamaLoadCheck | null>;
+  loadCheck?: (runtimeId: LoadCheckRuntime, modelId: string) => Promise<LoadCheck | null>;
   /** Saves Ollama's limit, restarts it and loads the model; the problem, or null. */
-  onLimitAndReload?: (limit: number, modelId: string) => Promise<string | null>;
+  onLimitAndReload?: (
+    runtimeId: LoadCheckRuntime,
+    limit: number,
+    modelId: string,
+  ) => Promise<string | null>;
   /** Assistente de memória (ADR-0015): the view of one llama.cpp model. */
   assistant?: (q: AssistantQuery) => Promise<AssistantView>;
   onLoadProfile?: (
@@ -73,6 +81,8 @@ export interface DashboardViewProps {
   storage?: StorageViewData | null;
   onRefreshStorage?: () => void;
   onForgetRemoved?: (id: number) => void;
+  /** The in-app update (ADR-0018); only the desktop app has one. */
+  updates?: Updates;
 }
 
 type Tab = "control" | "usage" | "storage" | "servers" | "history" | "agents";
@@ -106,15 +116,18 @@ export function DashboardView({
   onGateway = () => Promise.resolve(null),
   onLlamaCpp = () => Promise.resolve(null),
   onContextLimit = () => Promise.resolve(null),
-  ollamaLoadCheck,
+  loadCheck,
   onLimitAndReload = () => Promise.resolve(null),
   assistant,
   onLoadProfile = () => Promise.resolve(null),
   storage = null,
   onRefreshStorage = () => {},
   onForgetRemoved = () => {},
+  updates,
 }: DashboardViewProps) {
   const [tab, setTab] = useState<Tab>("control");
+  /** The first update question, closed without an answer: asked again next time. */
+  const [consentClosed, setConsentClosed] = useState(false);
   // Leaving a tab closes its test card (and stops a test still running).
   const closeTest = modelTest?.close;
   const shownTab = useRef(tab);
@@ -181,6 +194,9 @@ export function DashboardView({
         </span>
         <span className="spacer" />
         <ActivityMenu events={events} onOpenHistory={() => setTab("history")} />
+        {updates?.inDesktop && (
+          <UpdatesMenu updates={updates} check={settings?.updates.check ?? null} />
+        )}
         {snapshot && (
           <div className="ram">
             <span className="label">RAM</span>
@@ -242,7 +258,7 @@ export function DashboardView({
             usage={usage}
             onLlamaCpp={onLlamaCpp}
             onContextLimit={onContextLimit}
-            ollamaLoadCheck={ollamaLoadCheck}
+            loadCheck={loadCheck}
             onLimitAndReload={onLimitAndReload}
             assistant={assistant}
             onLoadProfile={onLoadProfile}
@@ -250,6 +266,10 @@ export function DashboardView({
         )}
       </main>
       <NoticeList notices={notices} onDismiss={onDismissNotice} />
+      {updates && <UpdateCard updates={updates} />}
+      {updates && !consentClosed && needsConsent(settings, updates.inDesktop) && (
+        <UpdateConsent onChoose={updates.choose} onClose={() => setConsentClosed(true)} />
+      )}
     </div>
   );
 }

@@ -476,20 +476,31 @@ export type ContextLimit = z.infer<typeof ContextLimit>;
 export const CONTEXT_LIMITS = [32768, 16384, 8192, 4096] as const;
 
 /**
- * GET /api/ollama/load-check (ADR-0017): whether loading a model at the context Ollama will give
- * it fits the free memory; when not, the largest limit of "Configurar" that would.
+ * GET /api/load-check (ADR-0017): whether loading a model at the context its Runtime will give
+ * it (Ollama, LM Studio) fits the free memory; when not, the largest limit of "Configurar" that
+ * would.
  */
-export const OllamaLoadCheck = z.object({
+export const LoadCheck = z.object({
   contextLength: z.number(),
   needBytes: z.number(),
   freeBytes: z.number(),
   fits: z.boolean(),
   suggestedLimit: z.number().nullable(),
 });
-export type OllamaLoadCheck = z.infer<typeof OllamaLoadCheck>;
+export type LoadCheck = z.infer<typeof LoadCheck>;
 
-/** Query of GET /api/ollama/load-check. */
-export const OllamaLoadCheckQuery = z.object({ modelId: OllamaModelName });
+/** The Runtimes whose loads are checked first: the ones that take a context limit. */
+export const LoadCheckRuntime = z.enum(["ollama", "lmstudio"]);
+export type LoadCheckRuntime = z.infer<typeof LoadCheckRuntime>;
+
+/** Query of GET /api/load-check. */
+export const LoadCheckQuery = z.discriminatedUnion("runtimeId", [
+  z.object({ runtimeId: z.literal("ollama"), modelId: OllamaModelName }),
+  z.object({
+    runtimeId: z.literal("lmstudio"),
+    modelId: z.string().min(1, "Nome de modelo inválido.").max(512, "Nome de modelo inválido."),
+  }),
+]);
 
 export const ContextSettings = z.object({
   ollama: ContextLimit,
@@ -497,12 +508,27 @@ export const ContextSettings = z.object({
 });
 export type ContextSettings = z.infer<typeof ContextSettings>;
 
+/** A released version, "1.1.0" (no "v"). */
+export const AppVersion = z.string().regex(/^\d+\.\d+\.\d+(-[\w.]+)?$/, "Versão inválida.");
+
+/**
+ * The in-app update (ADR-0018). `check`: null until the user answers the first question (nothing
+ * is checked before that); "auto" = at start and every 6 h; "manual" = only "Procurar
+ * atualização agora". `skipped`: the version "Agora não" set aside until a newer one.
+ */
+export const UpdateSettings = z.object({
+  check: z.enum(["auto", "manual"]).nullable(),
+  skipped: AppVersion.nullable(),
+});
+export type UpdateSettings = z.infer<typeof UpdateSettings>;
+
 /** What the user chose, kept in settings.json. Missing parts load with their defaults. */
 export const Settings = z.object({
   mcp: McpSettings,
   gateway: GatewaySettings.default({ enabled: false, allowLoad: false }),
   llamacpp: LlamaCppSettings.default({ serverPath: null, modelDirs: [] }),
   context: ContextSettings.default({ ollama: null, lmstudio: null }),
+  updates: UpdateSettings.default({ check: null, skipped: null }),
 });
 export type Settings = z.infer<typeof Settings>;
 /** What a settings file may hold: missing parts take their defaults. */
@@ -513,6 +539,7 @@ export const DEFAULT_SETTINGS: Settings = {
   gateway: { enabled: false, allowLoad: false },
   llamacpp: { serverPath: null, modelDirs: [] },
   context: { ollama: null, lmstudio: null },
+  updates: { check: null, skipped: null },
 };
 
 /** POST /api/settings: any part of the settings; what is left out stays as it is. */
@@ -521,6 +548,7 @@ export const SettingsPatch = z.object({
   gateway: GatewaySettings.partial().optional(),
   llamacpp: LlamaCppSettings.partial().optional(),
   context: ContextSettings.partial().optional(),
+  updates: UpdateSettings.partial().optional(),
 });
 export type SettingsPatch = z.infer<typeof SettingsPatch>;
 
@@ -546,8 +574,59 @@ export const SettingsView = z.object({
   }),
   llamacpp: LlamaCppSettings,
   context: ContextSettings.default({ ollama: null, lmstudio: null }),
+  updates: UpdateSettings.default({ check: null, skipped: null }),
 });
 export type SettingsView = z.infer<typeof SettingsView>;
+
+/**
+ * Where the in-app update is (ADR-0018), sent by the desktop app to its own window. Each step
+ * waits for a click; nothing downloads or installs by itself.
+ */
+export const UpdateStep = z.discriminatedUnion("step", [
+  /** Nothing to show: not checked yet, or the user set it aside. */
+  z.object({ step: z.literal("idle") }),
+  z.object({ step: z.literal("checking") }),
+  /** Checked: this is the newest version. */
+  z.object({ step: z.literal("latest"), checkedAt: z.string() }),
+  /** A newer version: Baixar or Agora não. `notes`: what changed, as plain text. */
+  z.object({ step: z.literal("available"), version: AppVersion, notes: z.string().nullable() }),
+  z.object({
+    step: z.literal("downloading"),
+    version: AppVersion,
+    /** 0–100; null while the size isn't known. */
+    percent: z.number().nullable(),
+  }),
+  /** Installed app: the installer is downloaded and its SHA-512 checked. */
+  z.object({ step: z.literal("ready"), version: AppVersion }),
+  /** "Reiniciar e atualizar" waits for a load, a Teste de modelo or a download to finish. */
+  z.object({ step: z.literal("waiting"), version: AppVersion, reason: z.string() }),
+  /** Portable: the new .exe is in the Downloads folder, its SHA-256 checked. */
+  z.object({ step: z.literal("saved"), version: AppVersion, file: z.string() }),
+  /** The installer didn't open (e.g. Smart App Control): the file is kept, the app stays open. */
+  z.object({
+    step: z.literal("blocked"),
+    version: AppVersion,
+    file: z.string(),
+    message: z.string(),
+  }),
+  /** Something failed; `retry` says which button tries again. */
+  z.object({
+    step: z.literal("error"),
+    message: z.string(),
+    retry: z.enum(["check", "download"]),
+    version: AppVersion.nullable(),
+  }),
+]);
+export type UpdateStep = z.infer<typeof UpdateStep>;
+
+export const UpdateStatus = z.object({
+  /** The version running now. */
+  current: AppVersion,
+  /** The portable exe: it never replaces itself, the new one is saved to Downloads. */
+  portable: z.boolean(),
+  state: UpdateStep,
+});
+export type UpdateStatus = z.infer<typeof UpdateStatus>;
 
 /* ---- Gateway usage (ADR-0013): numbers only, never the text ---- */
 

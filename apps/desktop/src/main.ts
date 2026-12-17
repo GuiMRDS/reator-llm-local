@@ -8,8 +8,12 @@ import {
   shell,
   Tray,
   utilityProcess,
+  type MenuItemConstructorOptions,
   type UtilityProcess,
 } from "electron";
+import type { UpdateStatus } from "@reator-llm-local/shared";
+import { startUpdates } from "./updater-electron.ts";
+import type { UpdateController } from "./updates.ts";
 
 // Thin shell (ADR-0001): make sure the Daemon runs, then show the UI it serves (ADR-0002).
 const PORT = Number(process.env.REATOR_LLM_LOCAL_PORT ?? process.env.LLM_LOCAL_PORT ?? 4317);
@@ -75,6 +79,9 @@ let tray: Tray | null = null;
 /** Set by "Sair": only then does closing the window really quit. */
 let quitting = false;
 let toldAboutTray = false;
+let updates: UpdateController | null = null;
+/** The version whose "disponível" balloon was shown (once per version). */
+let toldAboutVersion: string | null = null;
 
 function showWindow() {
   if (!win) return;
@@ -88,23 +95,62 @@ function showWindow() {
  * measuring metrics and busy time. "Sair" stops the Daemon if this app started it, never the
  * Runtimes.
  */
+function trayMenu(status: UpdateStatus | null) {
+  const s = status?.state;
+  const update: MenuItemConstructorOptions[] = [];
+  if (s?.step === "available") {
+    update.push({ label: `Versão ${s.version} disponível…`, click: showWindow });
+  } else if (s?.step === "ready") {
+    update.push({
+      label: `Reiniciar e atualizar para ${s.version}`,
+      click: () => void updates?.install(),
+    });
+  }
+  update.push({
+    label: "Procurar atualização agora",
+    enabled: s?.step !== "checking" && s?.step !== "downloading",
+    click: () => {
+      showWindow();
+      void updates?.checkNow();
+    },
+  });
+  return Menu.buildFromTemplate([
+    { label: "Abrir Reator LLM Local", click: showWindow },
+    { type: "separator" },
+    ...update,
+    { type: "separator" },
+    {
+      label: "Sair",
+      click: () => {
+        quitting = true;
+        app.quit();
+      },
+    },
+  ]);
+}
+
 function createTray() {
   tray = new Tray(ICON);
   tray.setToolTip("Reator LLM Local");
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: "Abrir Reator LLM Local", click: showWindow },
-      { type: "separator" },
-      {
-        label: "Sair",
-        click: () => {
-          quitting = true;
-          app.quit();
-        },
-      },
-    ]),
-  );
+  tray.setContextMenu(trayMenu(null));
   tray.on("click", showWindow);
+}
+
+/** Each update step goes to the window, the tray menu and, once per version, a balloon. */
+function onUpdateStatus(status: UpdateStatus) {
+  win?.webContents.send("updates:status", status);
+  tray?.setContextMenu(trayMenu(status));
+  const s = status.state;
+  if (s.step === "available" && toldAboutVersion !== s.version) {
+    toldAboutVersion = s.version;
+    tray?.displayBalloon({
+      iconType: "info",
+      title: `Versão ${s.version} do Reator disponível`,
+      content: "Abra o Reator para ver o que mudou e decidir se quer baixar.",
+    });
+  }
+  // Portable: the checked .exe is in Downloads; show it, the user opens it when they want.
+  if (s.step === "saved") shell.showItemInFolder(s.file);
 }
 
 function createWindow() {
@@ -122,7 +168,13 @@ function createWindow() {
     titleBarStyle: "hidden",
     titleBarOverlay: { color: "#07080a", symbolColor: "#959ba4", height: 40 },
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      // Only the update's state and buttons (ADR-0018); nothing else of Electron or Node.
+      preload: path.join(__dirname, "preload.cjs"),
+    },
   });
   const w = win;
   w.once("ready-to-show", () => w.show());
@@ -176,6 +228,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     createTray();
     createWindow();
+    updates = startUpdates({ urlBase: URL_BASE, onStatus: onUpdateStatus });
   });
 
   // The window only hides (tray), so this fires on "Sair" or a system shutdown.

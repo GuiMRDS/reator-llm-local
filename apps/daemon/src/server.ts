@@ -25,8 +25,9 @@ import {
   ModelTestRequest,
   ServerTestRequest,
   ForgetRemovedRequest,
-  OllamaLoadCheckQuery,
-  type OllamaLoadCheck,
+  LoadCheckQuery,
+  type LoadCheck,
+  type LoadCheckRuntime,
   type StorageView,
   SettingsPatch,
   SSE_EVENTS,
@@ -78,10 +79,10 @@ export interface ServerOptions {
    */
   assistant?: (q: AssistantQuery) => Promise<AssistantView | { problem: string }>;
   /**
-   * Before an Ollama load (ADR-0017): whether it fits the free memory at the context Ollama will
-   * use; null when unknown (Ollama started elsewhere, model not on disk).
+   * Before an Ollama or LM Studio load (ADR-0017): whether it fits the free memory at the context
+   * the Runtime will use; null when unknown (Ollama started elsewhere, an MLX model, no GGUF).
    */
-  ollamaLoadCheck?: (modelId: string) => Promise<OllamaLoadCheck | null>;
+  loadCheck?: (runtimeId: LoadCheckRuntime, modelId: string) => Promise<LoadCheck | null>;
   /** Called with the settings once loaded and after every change (the Daemon wires Providers). */
   onSettings?: (s: Settings) => void;
   /** Built web UI (apps/web/dist). Skipped if missing. */
@@ -149,7 +150,10 @@ async function streamTest(
 
 export async function buildServer(opts: ServerOptions): Promise<FastifyInstance> {
   const { supervisor } = opts;
-  const app = Fastify({ logger: false });
+  // Closing also ends the connections that never finish on their own: the SSE stream an open
+  // page keeps and the Gateway's streaming answers (both reply.hijack()). Without it, Ctrl+C
+  // or "Sair" waits forever while a page is open. An agent mid-answer sees the connection drop.
+  const app = Fastify({ logger: false, forceCloseConnections: true });
   const allowedHosts = new Set([
     `127.0.0.1:${opts.port}`,
     `localhost:${opts.port}`,
@@ -220,6 +224,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     gateway: { ...settings.gateway, url: `http://127.0.0.1:${opts.port}${GATEWAY_PATH}` },
     llamacpp: settings.llamacpp,
     context: settings.context,
+    updates: settings.updates,
   });
 
   // The Gateway (ADR-0013): agents use the Runtimes' models through the Reator, measured.
@@ -256,14 +261,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     return { ok: true };
   });
 
-  app.get("/api/ollama/load-check", async (req, reply) => {
-    const q = OllamaLoadCheckQuery.safeParse(req.query);
+  app.get("/api/load-check", async (req, reply) => {
+    const q = LoadCheckQuery.safeParse(req.query);
     if (!q.success) {
       return reply
         .code(400)
         .send({ error: "bad_request", message: firstIssue(q.error, "Pedido inválido.") });
     }
-    return { check: (await opts.ollamaLoadCheck?.(q.data.modelId)) ?? null };
+    return { check: (await opts.loadCheck?.(q.data.runtimeId, q.data.modelId)) ?? null };
   });
 
   app.get("/api/llamacpp/assistant", async (req, reply) => {
@@ -309,6 +314,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       gateway: { ...settings.gateway, ...parsed.data.gateway },
       llamacpp: { ...settings.llamacpp, ...parsed.data.llamacpp },
       context: { ...settings.context, ...parsed.data.context },
+      updates: { ...settings.updates, ...parsed.data.updates },
     };
     if (parsed.data.llamacpp) {
       const problem = await opts.checkLlamaCpp?.(next.llamacpp);
