@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { McpLevel, SettingsView, Snapshot } from "@reator-llm-local/shared";
 import { gatewayConfigs } from "../logic/agents.ts";
 import { hostOf } from "../logic/host.ts";
 import { clientConfigs, sessionsLabel, type ClientConfig } from "../logic/integrations.ts";
+import { Choice, type Option } from "./Choice.tsx";
 import { CopyField } from "./CopyField.tsx";
 import { Icon } from "./Icon.tsx";
 
@@ -13,65 +14,6 @@ export interface AgentsConfigProps {
   /** Each resolves to an error message, or null when saved. */
   onMcpLevel: (level: McpLevel) => Promise<string | null>;
   onGateway: (patch: { enabled?: boolean; allowLoad?: boolean }) => Promise<string | null>;
-}
-
-interface Option<T extends string> {
-  id: T;
-  name: string;
-}
-
-/** A small set of choices, WAI-ARIA radio group: arrows move and choose. */
-function Choice<T extends string>({
-  options,
-  value,
-  labelledBy,
-  label,
-  disabled,
-  onPick,
-}: {
-  options: Option<T>[];
-  value: T;
-  labelledBy?: string;
-  label?: string;
-  disabled: boolean;
-  onPick: (value: T) => void;
-}) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  return (
-    <div
-      className="chips mcp-level"
-      role="radiogroup"
-      aria-labelledby={labelledBy}
-      aria-label={label}
-      onKeyDown={(e) => {
-        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-        if (!step || disabled) return;
-        e.preventDefault();
-        const i = options.findIndex((o) => o.id === value);
-        const next = (i + step + options.length) % options.length;
-        refs.current[next]?.focus();
-        onPick(options[next]!.id);
-      }}
-    >
-      {options.map((o, i) => (
-        <button
-          key={o.id}
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          className={`chip ${o.id === value ? "on" : ""}`}
-          role="radio"
-          aria-checked={o.id === value}
-          tabIndex={o.id === value ? 0 : -1}
-          data-level={o.id}
-          disabled={disabled}
-          onClick={() => o.id !== value && onPick(o.id)}
-        >
-          {o.name}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 const LEVELS: Option<McpLevel>[] = [

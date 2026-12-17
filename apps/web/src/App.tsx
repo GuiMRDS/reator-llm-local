@@ -1,9 +1,11 @@
 import { useDashboard } from "./hooks/useDashboard.ts";
+import { useUpdates } from "./hooks/useUpdates.ts";
 import { DashboardView } from "./components/DashboardView.tsx";
 
 /** Wires logic (hook) to visuals (components). The only place they meet. */
 export function App() {
   const d = useDashboard();
+  const updates = useUpdates(d.setUpdates);
   return (
     <DashboardView
       snapshot={d.snapshot}
@@ -26,13 +28,14 @@ export function App() {
       onGateway={d.setGateway}
       onLlamaCpp={d.setLlamaCpp}
       onContextLimit={d.setContextLimit}
-      ollamaLoadCheck={d.ollamaLoadCheck}
+      loadCheck={d.loadCheck}
       onLimitAndReload={d.limitAndReload}
       assistant={d.assistant}
       onLoadProfile={d.loadWithProfile}
       storage={d.storage}
       onRefreshStorage={() => void d.refreshStorage()}
       onForgetRemoved={(id) => void d.forgetRemoved(id)}
+      updates={updates}
     />
   );
 }

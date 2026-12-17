@@ -20,6 +20,15 @@ const PATHS = {
     </>
   ),
   terminal: <path d="M4 6l6 6-6 6M12 18h8" />,
+  /** A new version of the Reator (ADR-0018): two arrows going round. */
+  update: (
+    <>
+      <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
+      <path d="M4 3v5h5" />
+      <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
+      <path d="M20 21v-5h-5" />
+    </>
+  ),
   load: (
     <>
       <path d="M12 3v12" />

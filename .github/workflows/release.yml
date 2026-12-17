@@ -1,7 +1,8 @@
 # On a v* tag: the five checks, the installer and the portable exe, the clean-machine test
 # (without Ollama, so a download outside this repository can't hold a release back), SHA-256 of
-# each file, then a published GitHub Release with the files, SHA256SUMS.txt and the notes from
-# CHANGELOG.md (ADR-0007), checked by downloading them back before the draft goes public.
+# each file, then a published GitHub Release with the files, the update feed (latest.yml and the
+# installer's .blockmap, ADR-0018), SHA256SUMS.txt and the notes from CHANGELOG.md (ADR-0007),
+# checked by downloading them back before the draft goes public.
 # Nothing is published if any step fails. No code signing yet.
 name: Release
 
@@ -37,6 +38,11 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run dist
+      - name: Update feed matches the installer
+        shell: bash
+        run: |
+          node scripts/check-update-feed.mjs release "$VERSION" \
+            --app-update release/win-unpacked/resources/app-update.yml
       - name: Clean-machine test
         shell: pwsh
         run: |
@@ -48,7 +54,8 @@ jobs:
         shell: bash
         run: |
           cd release
-          sha256sum "Reator-LLM-Local-Setup-$VERSION.exe" "Reator-LLM-Local-$VERSION-portatil.exe" > SHA256SUMS.txt
+          sha256sum "Reator-LLM-Local-Setup-$VERSION.exe" "Reator-LLM-Local-$VERSION-portatil.exe" \
+            "Reator-LLM-Local-Setup-$VERSION.exe.blockmap" latest.yml > SHA256SUMS.txt
           cat SHA256SUMS.txt
           cd ..
           node -e '
@@ -80,6 +87,8 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             "release/Reator-LLM-Local-Setup-$VERSION.exe" \
             "release/Reator-LLM-Local-$VERSION-portatil.exe" \
+            "release/Reator-LLM-Local-Setup-$VERSION.exe.blockmap" \
+            release/latest.yml \
             release/SHA256SUMS.txt \
             --title "Reator LLM Local $VERSION" \
             --notes-file release-notes.md \
@@ -96,8 +105,11 @@ jobs:
           ls -l
           test -f "Reator-LLM-Local-Setup-$VERSION.exe"
           test -f "Reator-LLM-Local-$VERSION-portatil.exe"
-          test "$(wc -l < SHA256SUMS.txt)" -eq 2
+          test "$(wc -l < SHA256SUMS.txt)" -eq 4
           sha256sum -c SHA256SUMS.txt
+          # What an installed app will download: latest.yml still names this installer and its
+          # SHA-512 after the round trip through the Release.
+          node ../scripts/check-update-feed.mjs . "$VERSION"
       - name: Publish the release
         shell: bash
         env:

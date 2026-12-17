@@ -1,6 +1,6 @@
 {
   "name": "reator-llm-local",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Painel local para ver e controlar os Runtimes de IA da máquina (Ollama, LM Studio, llama.cpp).",
   "homepage": "https://github.com/GuiMRDS/reator-llm-local#readme",
   "repository": {
@@ -53,5 +53,10 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
   }
 }
