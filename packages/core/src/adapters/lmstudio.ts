@@ -391,7 +391,7 @@ export class LmStudioProvider implements RuntimeProvider {
 
   private async lms(args: string[], timeoutMs: number, signal?: AbortSignal) {
     const exe = this.lmsPath ?? (await this.detect()).path;
-    if (!exe) throw new Error("lms.exe não encontrado.");
+    if (!exe) throw new Error("lms (LM Studio) não encontrado.");
     const r = await this.opts.runner.run(exe, args, { timeoutMs, signal });
     if (signal?.aborted) throw new ActionCancelledError();
     if (r.exitCode !== 0) {

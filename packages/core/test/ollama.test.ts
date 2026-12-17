@@ -179,6 +179,23 @@ describe("OllamaProvider", () => {
     expect(runner.calls).toEqual(["killImage ollama app.exe", "killImage ollama.exe"]);
   });
 
+  it("stop ends the names the Platform gives, and no tray app where there is none", async () => {
+    const linux = new OllamaProvider({
+      baseUrl: http.baseUrl,
+      exeCandidates: [EXE],
+      images: { server: "ollama", tray: null },
+      modelsDir: fixtureDir("ollama", "models"),
+      runner,
+      timeouts: { stopMs: 500 },
+      pollIntervalMs: 10,
+    });
+    runner.onKill = (t) => {
+      if (t === "ollama") http.state.up = false;
+    };
+    await linux.stop();
+    expect(runner.calls).toEqual(["killImage ollama"]);
+  });
+
   it("stop fails if the API keeps answering", async () => {
     await expect(provider.stop()).rejects.toThrow(/ainda responde/);
   });

@@ -7,7 +7,7 @@ import {
   type ModelTestEvent,
   type ModelTestResult,
 } from "@reator-llm-local/shared";
-import { runtimeLogFile, type CommandRunner } from "../../command-runner.ts";
+import type { CommandRunner } from "../../command-runner.ts";
 import { ActionCancelledError } from "../../errors.ts";
 import { waitFor } from "../../http.ts";
 import {
@@ -251,7 +251,7 @@ export class LlamaCppProvider implements RuntimeProvider {
   }
 
   private logTail(r: Running): Promise<string> {
-    return readFile(runtimeLogFile(r.exe, logName(r.port)), "utf8")
+    return readFile(this.opts.runner.logFile(r.exe, logName(r.port)), "utf8")
       .then((t) => t.slice(-2000))
       .catch(() => "");
   }

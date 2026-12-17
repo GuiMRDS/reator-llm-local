@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +20,7 @@ import {
   createNodeMetricsSource,
   createWindowsMetricsSource,
   createNodeCommandRunner,
+  createPlatform,
   createSupervisor,
   buildAssistantView,
   loadCheck,
@@ -31,7 +32,6 @@ import {
   type LibraryModel,
   type Machine,
   LlamaCppProvider,
-  llamaServerExe,
   LmStudioProvider,
   OllamaProvider,
 } from "@reator-llm-local/core";
@@ -56,43 +56,15 @@ const env = (name: string) =>
 const port = Number(env("PORT") ?? DEFAULT_PORT);
 /** How long closing the server may take after the data is saved (forceCloseConnections). */
 const SHUTDOWN_GRACE_MS = 3000;
-const home = os.homedir();
-const localAppData = process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local");
 
-function readdirSafe(dir: string): string[] {
-  try {
-    return readdirSync(dir);
-  } catch {
-    return [];
-  }
-}
-
-/** Known install locations first, then every PATH entry. */
-function candidates(known: string[], exe: string): string[] {
-  const fromPath = (process.env.PATH ?? "")
-    .split(path.delimiter)
-    .filter(Boolean)
-    .map((dir) => path.join(dir, exe));
-  return [...new Set([...known, ...fromPath].map((p) => path.resolve(p)))];
-}
-
-const ollamaExes = candidates(
-  [path.join(localAppData, "Programs", "Ollama", "ollama.exe")],
-  "ollama.exe",
-);
-const lmsExes = candidates([path.join(home, ".lmstudio", "bin", "lms.exe")], "lms.exe");
-// llama.cpp installed with winget (`winget install ggml.llamacpp`) or anywhere on PATH.
-const wingetPackages = path.join(localAppData, "Microsoft", "WinGet", "Packages");
-const llamaServerExes = candidates(
-  [
-    path.join(localAppData, "Microsoft", "WinGet", "Links", llamaServerExe()),
-    // winget puts the package folder on the user's PATH, which a running shell doesn't see yet.
-    ...readdirSafe(wingetPackages)
-      .filter((d) => d.toLowerCase().startsWith("ggml.llamacpp_"))
-      .map((d) => path.join(wingetPackages, d, llamaServerExe())),
-  ],
-  llamaServerExe(),
-);
+// Everything that differs between Windows, Linux and macOS outside metrics and processes:
+// folders, where each Runtime is installed, process names, the words the web shows (ADR-0019).
+const platform = createPlatform({
+  platform: process.platform,
+  env: process.env,
+  home: os.homedir(),
+  tmp: os.tmpdir(),
+});
 
 // The user's choices, read by the llama.cpp Provider on every call (set by the server).
 let settings: Settings = DEFAULT_SETTINGS;
@@ -101,12 +73,13 @@ let settings: Settings = DEFAULT_SETTINGS;
 // user chose (checked to be one before it is saved).
 const runner = createNodeCommandRunner(
   [
-    ...ollamaExes,
-    ...ollamaExes.map((p) => path.join(path.dirname(p), "ollama app.exe")),
-    ...lmsExes,
-    ...llamaServerExes,
+    ...platform.ollama.executables,
+    ...platform.ollama.companions,
+    ...platform.lmstudio.executables,
+    ...platform.llamacpp.executables,
   ],
   () => (settings.llamacpp.serverPath ? [settings.llamacpp.serverPath] : []),
+  platform.logDir,
 );
 
 // Windows gets GPU/VRAM and per-process numbers; elsewhere only CPU and RAM.
@@ -115,8 +88,9 @@ const metrics = createMetricsMonitor({
   runtimeIds: ["ollama", "lmstudio", "llamacpp"],
 });
 
-// %LOCALAPPDATA%\\reator-llm-local (moved from the old llm-local folder on first run).
-const { dir: dataDir, migrated } = resolveDataDir(localAppData);
+// %LOCALAPPDATA%, ~/.local/share or ~/Library/Application Support, then reator-llm-local
+// (moved from the old llm-local folder on first run).
+const { dir: dataDir, migrated } = resolveDataDir(platform.dataBase);
 if (migrated) console.log(`Dados movidos para ${dataDir}`);
 
 // What changed in the Runtimes, kept across restarts (newest 200).
@@ -168,7 +142,7 @@ const estimateKey = (modelId: string, p: ExecutionProfile) =>
 // llama.cpp (ADR-0014): one llama-server per loaded model, started by the Reator.
 const llamacpp = new LlamaCppProvider({
   config: () => settings.llamacpp,
-  candidates: llamaServerExes,
+  candidates: platform.llamacpp.executables,
   runner,
   stateFile: path.join(dataDir, "llamacpp.json"),
   rememberedProfile: (model) => profileLog.lastChosen(keyOf(model), machineKeyNow()),
@@ -206,16 +180,17 @@ async function assistant(q: AssistantQuery) {
 }
 
 const ollama = new OllamaProvider({
-  exeCandidates: ollamaExes,
-  modelsDir: process.env.OLLAMA_MODELS ?? path.join(home, ".ollama", "models"),
+  exeCandidates: platform.ollama.executables,
+  images: { server: platform.ollama.serverImage, tray: platform.ollama.trayImage },
+  modelsDir: platform.ollama.modelsDir,
   runner,
   contextLimit: () => settings.context.ollama,
   stateFile: path.join(dataDir, "ollama.json"),
 });
 
 const lmstudio = new LmStudioProvider({
-  lmsCandidates: lmsExes,
-  modelsDir: path.join(home, ".lmstudio", "models"),
+  lmsCandidates: platform.lmstudio.executables,
+  modelsDir: platform.lmstudio.modelsDir,
   runner,
   contextLimit: () => settings.context.lmstudio,
 });
@@ -261,6 +236,7 @@ let supervisorStarted = false;
 async function main() {
   const app = await buildServer({
     supervisor,
+    host: platform.host,
     metrics,
     activity,
     servers,

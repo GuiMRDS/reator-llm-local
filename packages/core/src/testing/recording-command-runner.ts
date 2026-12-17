@@ -1,5 +1,10 @@
 import path from "node:path";
-import type { CommandRunner, RunResult, SpawnedProcess } from "../command-runner.ts";
+import {
+  runtimeLogFile,
+  type CommandRunner,
+  type RunResult,
+  type SpawnedProcess,
+} from "../command-runner.ts";
 import type { RecycledFile } from "../recycle-bin.ts";
 
 export interface RecordingCommandRunner extends CommandRunner {
@@ -33,6 +38,8 @@ export function createRecordingCommandRunner(): RecordingCommandRunner {
     onRun(prefix, result) {
       responders.unshift([prefix, result]);
     },
+    // Same files as the real runner's default folder, so a test can write a Runtime's log.
+    logFile: (file, logName) => runtimeLogFile(file, logName),
     async run(file, args): Promise<RunResult> {
       const line = [file, ...args].join(" ");
       runner.calls.push(`run ${line}`);

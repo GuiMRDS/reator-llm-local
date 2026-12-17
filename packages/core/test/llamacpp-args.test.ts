@@ -125,18 +125,34 @@ describe("defaultProfile", () => {
 });
 
 describe("formatCommand", () => {
-  it("quotes what PowerShell needs quoted", () => {
-    const cmd = formatCommand("C:\\Program Files\\llama\\llama-server.exe", [
-      "-m",
-      "D:\\Meus Modelos\\a.gguf",
-      "-c",
-      "8192",
-    ]);
+  it("quotes what PowerShell needs quoted, on Windows", () => {
+    const cmd = formatCommand(
+      "C:\\Program Files\\llama\\llama-server.exe",
+      ["-m", "D:\\Meus Modelos\\a.gguf", "-c", "8192"],
+      "win32",
+    );
     expect(cmd).toBe(
       '& "C:\\Program Files\\llama\\llama-server.exe" -m "D:\\Meus Modelos\\a.gguf" -c 8192',
     );
-    expect(formatCommand("C:\\l\\llama-server.exe", ["-m", "D:\\m\\a.gguf"])).toBe(
+    expect(formatCommand("C:\\l\\llama-server.exe", ["-m", "D:\\m\\a.gguf"], "win32")).toBe(
       '& "C:\\l\\llama-server.exe" -m D:\\m\\a.gguf',
+    );
+  });
+
+  it("quotes what a POSIX shell needs quoted, on Linux and macOS", () => {
+    for (const platform of ["linux", "darwin"] as const) {
+      expect(
+        formatCommand(
+          "/opt/homebrew/bin/llama-server",
+          ["-m", "/Users/ana/Meus Modelos/a.gguf", "-a", "gguf/it's.gguf", "-c", "8192"],
+          platform,
+        ),
+      ).toBe(
+        "/opt/homebrew/bin/llama-server -m '/Users/ana/Meus Modelos/a.gguf' -a 'gguf/it'\\''s.gguf' -c 8192",
+      );
+    }
+    expect(formatCommand("/a b/llama-server", ["--host", "127.0.0.1"], "linux")).toBe(
+      "'/a b/llama-server' --host 127.0.0.1",
     );
   });
 });

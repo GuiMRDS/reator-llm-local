@@ -14,6 +14,7 @@ import type {
 import type { ModelTest } from "../hooks/useModelTest.ts";
 import { agentsOn } from "../logic/agents.ts";
 import { assistantStatus, loadsWithoutAssistant } from "../logic/assistant.ts";
+import { hostOf } from "../logic/host.ts";
 import { isLoadChecked } from "../logic/context.ts";
 import { testTargetKey } from "../logic/model-test.ts";
 import { ContextSettings } from "./ContextSettings.tsx";
@@ -249,6 +250,7 @@ export function ControlView({
       {configuring === "llamacpp" && settings && (
         <LlamaCppSettings
           settings={settings.llamacpp}
+          host={hostOf(settings)}
           onSave={onLlamaCpp}
           onClose={() => setConfiguring(null)}
         />

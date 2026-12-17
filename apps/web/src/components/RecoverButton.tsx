@@ -1,4 +1,5 @@
-import type { Action, RemovedModel, Snapshot } from "@reator-llm-local/shared";
+import type { Action, HostInfo, RemovedModel, Snapshot } from "@reator-llm-local/shared";
+import { UNKNOWN_HOST } from "../logic/host.ts";
 import { recoverOption } from "../logic/storage.ts";
 
 /**
@@ -8,13 +9,16 @@ import { recoverOption } from "../logic/storage.ts";
 export function RecoverButton({
   entry,
   snapshot,
+  host = UNKNOWN_HOST,
   onAction,
 }: {
   entry: RemovedModel;
   snapshot: Snapshot | null;
+  /** The system's words: "Restaurar da Lixeira", "Restaurar do Lixo". */
+  host?: HostInfo;
   onAction: (action: Action) => void;
 }) {
-  const o = recoverOption(entry, snapshot);
+  const o = recoverOption(entry, snapshot, host);
   return (
     <span className="recover">
       {o.label && o.action && (

@@ -14,7 +14,7 @@ export interface RunResult {
 }
 
 export interface SpawnOptions {
-  /** Name of its log files in %TEMP%\reator-llm-local (default: the executable's name). */
+  /** Name of its log files in the log folder (default: the executable's name). */
   logName?: string;
   /** Variables added to the Runtime's environment (e.g. OLLAMA_CONTEXT_LENGTH, ADR-0017). */
   env?: Record<string, string>;
@@ -61,6 +61,8 @@ export interface CommandRunner {
   recycled(dirs: string[]): Promise<RecycledFile[]>;
   /** Puts recycled files back where they were; never over an existing file. */
   unrecycle(files: RecycledFile[]): Promise<void>;
+  /** Where a Runtime started by `spawn` writes its stderr (truncated on every start). */
+  logFile(file: string, logName?: string): string;
 }
 
 export class CommandNotAllowedError extends Error {
@@ -137,10 +139,17 @@ function tail(file: string): string {
   }
 }
 
-/** Where a launched Runtime's stderr goes (truncated on every start). */
-export function runtimeLogFile(file: string, logName?: string): string {
-  const dir = path.join(os.tmpdir(), "reator-llm-local");
-  mkdirSync(dir, { recursive: true });
+/**
+ * Where a launched Runtime's stderr goes (truncated on every start), in `dir` (the Platform's
+ * log folder, ADR-0019; default %TEMP%\reator-llm-local, as before 2.0). The folder is made
+ * private to the user where the system has modes: on Linux the temp folder is shared.
+ */
+export function runtimeLogFile(
+  file: string,
+  logName?: string,
+  dir = path.join(os.tmpdir(), "reator-llm-local"),
+): string {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
   const name = logName ?? path.basename(file, path.extname(file));
   return path.join(dir, `${name.replace(/[^\w.-]/g, "_")}.stderr.log`);
 }
@@ -153,7 +162,10 @@ export function runtimeLogFile(file: string, logName?: string): string {
 export function createNodeCommandRunner(
   allowedExecutables: string[],
   moreAllowed: () => string[] = () => [],
+  /** The Runtimes' log folder (Platform.logDir); default %TEMP%\reator-llm-local. */
+  logDir?: string,
 ): CommandRunner {
+  const logFile = (file: string, logName?: string) => runtimeLogFile(file, logName, logDir);
   // Compared as the system compares file names: without case on Windows and macOS only.
   const fixed = new Set(allowedExecutables.map((f) => pathKey(f)));
   const allowedNow = () => new Set([...fixed, ...moreAllowed().map((f) => pathKey(f))]);
@@ -196,7 +208,7 @@ export function createNodeCommandRunner(
     logName?: string,
     extraEnv?: Record<string, string>,
   ): Promise<SpawnedProcess> {
-    const log = runtimeLogFile(file, logName);
+    const log = logFile(file, logName);
     const out = await new Promise<string>((resolve) => {
       execFile(
         "powershell.exe",
@@ -251,6 +263,8 @@ export function createNodeCommandRunner(
   }
 
   return {
+    logFile,
+
     run(file, args, { timeoutMs, signal }) {
       check(file);
       return new Promise((resolve) => {
