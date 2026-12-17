@@ -17,6 +17,8 @@ import {
   createServerDirectory,
   resolveDataDir,
   createMetricsMonitor,
+  createLinuxMetricsSource,
+  createMacMetricsSource,
   createNodeMetricsSource,
   createWindowsMetricsSource,
   createNodeCommandRunner,
@@ -55,6 +57,14 @@ const env = (name: string) =>
   process.env[`REATOR_LLM_LOCAL_${name}`] ?? process.env[`LLM_LOCAL_${name}`];
 const port = Number(env("PORT") ?? DEFAULT_PORT);
 /** How long closing the server may take after the data is saved (forceCloseConnections). */
+/** Where this system's metrics come from (ADR-0019); plain Node anywhere else. */
+function metricsSourceFor(p: NodeJS.Platform) {
+  if (p === "win32") return createWindowsMetricsSource();
+  if (p === "linux") return createLinuxMetricsSource();
+  if (p === "darwin") return createMacMetricsSource();
+  return createNodeMetricsSource();
+}
+
 const SHUTDOWN_GRACE_MS = 3000;
 
 // Everything that differs between Windows, Linux and macOS outside metrics and processes:
@@ -82,9 +92,9 @@ const runner = createNodeCommandRunner(
   platform.logDir,
 );
 
-// Windows gets GPU/VRAM and per-process numbers; elsewhere only CPU and RAM.
+// GPU, disk, network and per-Runtime numbers on Windows, Linux and macOS; elsewhere only CPU and RAM.
 const metrics = createMetricsMonitor({
-  source: process.platform === "win32" ? createWindowsMetricsSource() : createNodeMetricsSource(),
+  source: metricsSourceFor(process.platform),
   runtimeIds: ["ollama", "lmstudio", "llamacpp"],
 });
 

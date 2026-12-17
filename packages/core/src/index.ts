@@ -27,6 +27,8 @@ export {
 } from "./command-runner.ts";
 export * from "./adapters/index.ts";
 export * from "./metrics.ts";
+export * from "./metrics-linux.ts";
+export * from "./metrics-macos.ts";
 export * from "./activity.ts";
 export * from "./data-dir.ts";
 export * from "./paths.ts";
