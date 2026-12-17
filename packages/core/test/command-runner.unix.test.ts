@@ -50,6 +50,11 @@ const waitRuns = async (pid: number, exe: string, ms = 5000) => {
   }
   throw new Error(`${pid} never ran ${exe}`);
 };
+/** What a Runtime that ended said, for a failed expectation. */
+const howItEnded = async (exited: Promise<{ code: number | null; stderrTail: string }>) =>
+  JSON.stringify(
+    await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))]),
+  );
 const waitGone = async (pid: number, ms = 8000) => {
   const end = Date.now() + ms;
   while (Date.now() < end && alive(pid)) await new Promise((r) => setTimeout(r, 50));
@@ -151,7 +156,7 @@ process.exit(0);`,
       await waitRuns(pid, fake);
       await runner.killPid(pid, node); // the pid runs fake-runtime, not node
       await new Promise((r) => setTimeout(r, 300));
-      expect(alive(pid)).toBe(true);
+      expect(alive(pid), await howItEnded(child.exited)).toBe(true);
       await runner.killPid(pid, fake);
       expect(await waitGone(pid)).toBe(true);
     });
