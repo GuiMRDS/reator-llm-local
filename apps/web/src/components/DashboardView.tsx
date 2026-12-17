@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type {
   LlamaCppSettings as LlamaCppSettingsValue,
-  OllamaLoadCheck,
+  LoadCheck,
+  LoadCheckRuntime,
   AssistantQuery,
   AssistantView,
   ExecutionProfile,
@@ -62,9 +63,13 @@ export interface DashboardViewProps {
     limit: number | null,
   ) => Promise<string | null>;
   /** Before an Ollama load (ADR-0017): whether it fits; null when unknown. */
-  ollamaLoadCheck?: (modelId: string) => Promise<OllamaLoadCheck | null>;
+  loadCheck?: (runtimeId: LoadCheckRuntime, modelId: string) => Promise<LoadCheck | null>;
   /** Saves Ollama's limit, restarts it and loads the model; the problem, or null. */
-  onLimitAndReload?: (limit: number, modelId: string) => Promise<string | null>;
+  onLimitAndReload?: (
+    runtimeId: LoadCheckRuntime,
+    limit: number,
+    modelId: string,
+  ) => Promise<string | null>;
   /** Assistente de memória (ADR-0015): the view of one llama.cpp model. */
   assistant?: (q: AssistantQuery) => Promise<AssistantView>;
   onLoadProfile?: (
@@ -111,7 +116,7 @@ export function DashboardView({
   onGateway = () => Promise.resolve(null),
   onLlamaCpp = () => Promise.resolve(null),
   onContextLimit = () => Promise.resolve(null),
-  ollamaLoadCheck,
+  loadCheck,
   onLimitAndReload = () => Promise.resolve(null),
   assistant,
   onLoadProfile = () => Promise.resolve(null),
@@ -253,7 +258,7 @@ export function DashboardView({
             usage={usage}
             onLlamaCpp={onLlamaCpp}
             onContextLimit={onContextLimit}
-            ollamaLoadCheck={ollamaLoadCheck}
+            loadCheck={loadCheck}
             onLimitAndReload={onLimitAndReload}
             assistant={assistant}
             onLoadProfile={onLoadProfile}

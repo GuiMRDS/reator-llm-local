@@ -4,8 +4,9 @@ import type {
   ActivityEvent,
   AssistantQuery,
   AssistantView,
-  OllamaLoadCheck,
   ExecutionProfile,
+  LoadCheck,
+  LoadCheckRuntime,
   LocalServer,
   Metrics,
   Notice,
@@ -19,6 +20,7 @@ import type {
   StorageView,
 } from "@reator-llm-local/shared";
 import { createDaemonClient, DaemonError, type DaemonClient } from "../api/daemon-client.ts";
+import { limitSteps } from "../logic/context.ts";
 import { useModelTest, type ModelTest } from "./useModelTest.ts";
 
 const MAX_NOTICES = 20;
@@ -72,13 +74,17 @@ export interface Dashboard {
   ) => Promise<string | null>;
   /** The Assistente de memória for a llama.cpp model; throws with the reason in pt-BR. */
   assistant: (q: AssistantQuery) => Promise<AssistantView>;
-  /** Before an Ollama load (ADR-0017): whether it fits; null when unknown. */
-  ollamaLoadCheck: (modelId: string) => Promise<OllamaLoadCheck | null>;
+  /** Before an Ollama or LM Studio load (ADR-0017): whether it fits; null when unknown. */
+  loadCheck: (runtimeId: LoadCheckRuntime, modelId: string) => Promise<LoadCheck | null>;
   /**
-   * Saves Ollama's context limit, restarts Ollama (the variable is read when it starts) and
-   * loads the model; resolves with the problem in pt-BR, or null.
+   * Saves the Runtime's context limit and loads the model (restarting Ollama first: it reads the
+   * variable when it starts); resolves with the problem in pt-BR, or null.
    */
-  limitAndReload: (limit: number, modelId: string) => Promise<string | null>;
+  limitAndReload: (
+    runtimeId: LoadCheckRuntime,
+    limit: number,
+    modelId: string,
+  ) => Promise<string | null>;
   /** Loads a llama.cpp model with a profile; resolves with the problem, or null. */
   loadWithProfile: (
     runtimeId: string,
@@ -280,23 +286,26 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     }
   }, []);
 
-  const ollamaLoadCheck = useCallback(
-    (modelId: string) => clientRef.current.ollamaLoadCheck?.(modelId) ?? Promise.resolve(null),
+  const loadCheck = useCallback(
+    (runtimeId: LoadCheckRuntime, modelId: string) =>
+      clientRef.current.loadCheck?.(runtimeId, modelId) ?? Promise.resolve(null),
     [],
   );
 
-  const limitAndReload = useCallback(async (limit: number, modelId: string) => {
-    const c = clientRef.current;
-    try {
-      await c.saveSettings({ context: { ollama: limit } });
-      await c.perform({ kind: "stop", runtimeId: "ollama" });
-      await c.perform({ kind: "start", runtimeId: "ollama" });
-      await c.perform({ kind: "load", runtimeId: "ollama", modelId });
-      return null;
-    } catch (err) {
-      return err instanceof Error ? err.message : String(err);
-    }
-  }, []);
+  const limitAndReload = useCallback(
+    async (runtimeId: LoadCheckRuntime, limit: number, modelId: string) => {
+      const c = clientRef.current;
+      const steps = limitSteps(runtimeId, limit, modelId);
+      try {
+        await c.saveSettings(steps.settings);
+        for (const a of steps.actions) await c.perform(a);
+        return null;
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      }
+    },
+    [],
+  );
 
   const setContextLimit = useCallback(
     async (runtimeId: "ollama" | "lmstudio", limit: number | null) => {
@@ -333,7 +342,7 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     settings,
     setLlamaCpp,
     setContextLimit,
-    ollamaLoadCheck,
+    loadCheck,
     limitAndReload,
     assistant,
     loadWithProfile,
