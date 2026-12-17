@@ -18,6 +18,8 @@ import { createNodeCommandRunner } from "../src/command-runner.ts";
 import { serviceFromCgroup } from "../src/unix-processes.ts";
 
 const node = process.execPath;
+/** Arguments that keep a Node copy running for a minute. */
+const WAIT = ["-e", "setTimeout(() => {}, 60_000)"];
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -65,13 +67,16 @@ describe.runIf(process.platform !== "win32")(
   "NodeCommandRunner on Linux/macOS (real processes)",
   () => {
     let dir: string;
-    /** A Runtime of our own: a copy of `sleep` at a path nothing else runs. */
+    /**
+     * A Runtime of our own: a copy of Node at a path nothing else runs. (Not `sleep`: on some
+     * systems it is one multi-call program that refuses to run under another name.)
+     */
     let fake: string;
 
     beforeAll(() => {
       dir = mkdtempSync(path.join(os.tmpdir(), "reator-runner-"));
       fake = path.join(dir, "fake-runtime");
-      copyFileSync("/bin/sleep", fake);
+      copyFileSync(node, fake);
       chmodSync(fake, 0o755);
     });
     afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -151,7 +156,7 @@ process.exit(0);`,
 
     it("killPid checks the full path: a pid running something else is left alone", async () => {
       const runner = createNodeCommandRunner([node, fake]);
-      const child = await runner.spawn(fake, ["60"]);
+      const child = await runner.spawn(fake, WAIT);
       const pid = child.pid!;
       await waitRuns(pid, fake);
       await runner.killPid(pid, node); // the pid runs fake-runtime, not node
@@ -163,8 +168,8 @@ process.exit(0);`,
 
     it("killAll ends every process of that executable, and nothing else", async () => {
       const runner = createNodeCommandRunner([fake]);
-      const a = (await runner.spawn(fake, ["60"])).pid!;
-      const b = (await runner.spawn(fake, ["60"])).pid!;
+      const a = (await runner.spawn(fake, WAIT)).pid!;
+      const b = (await runner.spawn(fake, WAIT)).pid!;
       await waitRuns(a, fake);
       await waitRuns(b, fake);
       await runner.killAll([fake]);
@@ -175,7 +180,7 @@ process.exit(0);`,
 
     it("a Runtime this test started is classified like the cgroup / launchd job it lives in", async () => {
       const runner = createNodeCommandRunner([fake]);
-      const pid = (await runner.spawn(fake, ["60"])).pid!;
+      const pid = (await runner.spawn(fake, WAIT)).pid!;
       await waitRuns(pid, fake);
       try {
         const service = await runner.serviceOf([fake]);
