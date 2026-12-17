@@ -5,7 +5,8 @@ import type {
   AssistantView,
   ExecutionProfile,
   LlamaCppSettings as LlamaCppSettingsValue,
-  OllamaLoadCheck,
+  LoadCheck,
+  LoadCheckRuntime,
   SettingsView,
   Snapshot,
   UsageView,
@@ -14,6 +15,7 @@ import type { ModelTest } from "../hooks/useModelTest.ts";
 import { agentsOn } from "../logic/agents.ts";
 import { assistantStatus, loadsWithoutAssistant } from "../logic/assistant.ts";
 import { hostOf } from "../logic/host.ts";
+import { isLoadChecked } from "../logic/context.ts";
 import { testTargetKey } from "../logic/model-test.ts";
 import { ContextSettings } from "./ContextSettings.tsx";
 import { LlamaCppSettings } from "./LlamaCppSettings.tsx";
@@ -33,8 +35,13 @@ export interface ControlViewProps {
     runtimeId: "ollama" | "lmstudio",
     limit: number | null,
   ) => Promise<string | null>;
-  ollamaLoadCheck?: ((modelId: string) => Promise<OllamaLoadCheck | null>) | undefined;
-  onLimitAndReload: (limit: number, modelId: string) => Promise<string | null>;
+  loadCheck?:
+    ((runtimeId: LoadCheckRuntime, modelId: string) => Promise<LoadCheck | null>) | undefined;
+  onLimitAndReload: (
+    runtimeId: LoadCheckRuntime,
+    limit: number,
+    modelId: string,
+  ) => Promise<string | null>;
   assistant?: ((q: AssistantQuery) => Promise<AssistantView>) | undefined;
   onLoadProfile: (
     runtimeId: string,
@@ -78,7 +85,7 @@ export function ControlView({
   usage,
   onLlamaCpp,
   onContextLimit,
-  ollamaLoadCheck,
+  loadCheck,
   onLimitAndReload,
   assistant,
   onLoadProfile,
@@ -86,11 +93,31 @@ export function ControlView({
   const [filter, setFilter] = useState<Filter>("all");
   /** The Runtime whose "Configurar" is open. */
   const [configuring, setConfiguring] = useState<string | null>(null);
-  /** An Ollama load that won't fit at full context, waiting for the user (ADR-0017). */
-  const [risk, setRisk] = useState<{ modelId: string; check: OllamaLoadCheck } | null>(null);
+  /** An Ollama or LM Studio load that won't fit, waiting for the user (ADR-0017). */
+  const [risk, setRisk] = useState<{
+    runtimeId: LoadCheckRuntime;
+    modelId: string;
+    check: LoadCheck;
+  } | null>(null);
   /** The model whose Assistente de memória is open (llama.cpp). */
   const [assisting, setAssisting] = useState<{ runtimeId: string; modelId: string } | null>(null);
   const openKey = modelTest?.target ? testTargetKey(modelTest.target) : null;
+  /** Load, asking first when it won't fit at the context the Runtime will use (ADR-0017). */
+  const checkedLoad =
+    (
+      check: (runtimeId: LoadCheckRuntime, modelId: string) => Promise<LoadCheck | null>,
+      runtimeId: LoadCheckRuntime,
+      modelId: string,
+    ) =>
+    () => {
+      void check(runtimeId, modelId)
+        .catch(() => null)
+        .then((c) =>
+          c && !c.fits
+            ? setRisk({ runtimeId, modelId, check: c })
+            : onAction({ kind: "load", runtimeId, modelId }),
+        );
+    };
   const total = snapshot.system.totalRamBytes;
   const models = snapshot.runtimes.flatMap((r) => r.models.map((m) => ({ r, m })));
   const visible = models.filter(
@@ -174,18 +201,8 @@ export function ControlView({
                   index={i}
                   onAction={onAction}
                   agentTraffic={trafficOn(r.id, m.id)}
-                  {...(r.id === "ollama" &&
-                    ollamaLoadCheck && {
-                      onLoad: () => {
-                        const load = () =>
-                          onAction({ kind: "load", runtimeId: r.id, modelId: m.id });
-                        void ollamaLoadCheck(m.id)
-                          .catch(() => null)
-                          .then((check) =>
-                            check && !check.fits ? setRisk({ modelId: m.id, check }) : load(),
-                          );
-                      },
-                    })}
+                  {...(isLoadChecked(r.id) &&
+                    loadCheck && { onLoad: checkedLoad(loadCheck, r.id, m.id) })}
                   {...(r.processPerModel &&
                     assistant && {
                       onAssistant: () => setAssisting({ runtimeId: r.id, modelId: m.id }),
@@ -250,12 +267,13 @@ export function ControlView({
         )}
       {risk && (
         <LoadRiskDialog
+          runtimeId={risk.runtimeId}
           modelId={risk.modelId}
           check={risk.check}
           onLoadAnyway={() =>
-            onAction({ kind: "load", runtimeId: "ollama", modelId: risk.modelId })
+            onAction({ kind: "load", runtimeId: risk.runtimeId, modelId: risk.modelId })
           }
-          onLimit={(limit) => onLimitAndReload(limit, risk.modelId)}
+          onLimit={(limit) => onLimitAndReload(risk.runtimeId, limit, risk.modelId)}
           onClose={() => setRisk(null)}
         />
       )}

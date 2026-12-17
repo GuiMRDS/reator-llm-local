@@ -17,6 +17,7 @@ const json = { ...HOST, "content-type": "application/json" };
 const GW_OFF = { enabled: false, allowLoad: false };
 const LC = { serverPath: null, modelDirs: [] };
 const CTX = { ollama: null, lmstudio: null };
+const UPD = { check: null, skipped: null };
 const EVIL = "C:/x/evil.exe";
 const DIR = "D:/Modelos";
 
@@ -46,6 +47,7 @@ describe("settings API (ADR-0011)", () => {
       gateway: { enabled: false, allowLoad: false, url: "http://127.0.0.1:4317/gateway" },
       llamacpp: LC,
       context: CTX,
+      updates: UPD,
     });
   });
 
@@ -77,6 +79,7 @@ describe("settings API (ADR-0011)", () => {
       gateway: GW_OFF,
       llamacpp: LC,
       context: CTX,
+      updates: UPD,
     });
   });
 
@@ -100,6 +103,7 @@ describe("settings API (ADR-0011)", () => {
       gateway: GW_OFF,
       llamacpp: LC,
       context: CTX,
+      updates: UPD,
     });
   });
 
@@ -125,7 +129,28 @@ describe("settings API (ADR-0011)", () => {
       gateway: { enabled: true, allowLoad: false },
       llamacpp: LC,
       context: CTX,
+      updates: UPD,
     });
+  });
+
+  it("keeps the update choice: unanswered by default, then auto or manual, and a skipped version (ADR-0018)", async () => {
+    const post = (payload: Record<string, unknown>) =>
+      app.inject({ method: "POST", url: "/api/settings", headers: json, payload });
+    expect(
+      (await app.inject({ method: "GET", url: "/api/settings", headers: json })).json().updates,
+    ).toEqual({ check: null, skipped: null });
+    expect((await post({ updates: { check: "auto" } })).json().updates).toEqual({
+      check: "auto",
+      skipped: null,
+    });
+    expect((await post({ updates: { skipped: "1.2.0" } })).json().updates).toEqual({
+      check: "auto",
+      skipped: "1.2.0",
+    });
+    expect((await store.load()).updates).toEqual({ check: "auto", skipped: "1.2.0" });
+    for (const bad of [{ check: "always" }, { skipped: "v1.2" }, { skipped: "../x" }]) {
+      expect((await post({ updates: bad })).statusCode).toBe(400);
+    }
   });
 
   it("keeps a context limit per Runtime, none by default (ADR-0017)", async () => {

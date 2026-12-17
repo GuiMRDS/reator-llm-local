@@ -1,0 +1,80 @@
+# The in-app update end to end (ADR-0018) on a fresh Windows runner: two builds of this branch
+# (99.0.0 and 99.0.1) whose feed is a local server on 127.0.0.1, never the public release. The
+# old one is installed, the real buttons are clicked through the debugging port, and the test
+# checks that nothing is asked before consent, the new version opens, and the Histórico, the
+# choice and a running Ollama are kept. Not a required check: it downloads Ollama.
+name: Update end to end
+
+on:
+  pull_request:
+    paths:
+      - "apps/desktop/**"
+      - "apps/web/src/**/*update*"
+      - "apps/web/src/**/Updates.tsx"
+      - "scripts/update-e2e.mjs"
+      - ".github/workflows/update-e2e.yml"
+  workflow_dispatch:
+    inputs:
+      with_ollama:
+        description: "Install Ollama and check it stays on through the update"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Update end to end
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      FEED: http://127.0.0.1:8765
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # Web + Daemon, then the Electron shell (dist/main.cjs, dist/preload.cjs).
+      - run: npm run build && npm run build -w @reator-llm-local/desktop
+      - name: Build 99.0.0 (old) and 99.0.1 (new) with the local feed
+        shell: bash
+        run: |
+          node scripts/update-e2e.mjs config e2e-builder.yml "$FEED"
+          cd apps/desktop
+          for v in 99.0.0 99.0.1; do
+            npx electron-builder --win nsis --publish never --config ../../e2e-builder.yml \
+              -c.extraMetadata.version=$v -c.directories.output=../../e2e/$v
+          done
+      - name: The new build's feed matches it
+        shell: bash
+        run: |
+          node scripts/check-update-feed.mjs e2e/99.0.1 99.0.1
+          grep -q "url: $FEED" e2e/99.0.0/win-unpacked/resources/app-update.yml
+      - name: Install Ollama
+        if: github.event_name != 'workflow_dispatch' || inputs.with_ollama
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:TEMP "OllamaSetup.exe"
+          curl.exe -fsSL --max-time 600 -o $setup "https://ollama.com/download/OllamaSetup.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Ollama download failed" }
+          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -PassThru
+          if (-not $p.WaitForExit(600000)) { throw "Ollama installer still running" }
+          if ($p.ExitCode -ne 0) { throw "Ollama installer exit code $($p.ExitCode)" }
+      - name: Update 99.0.0 → 99.0.1 by clicking
+        shell: bash
+        run: |
+          runtime=""
+          if [ "${{ github.event_name != 'workflow_dispatch' || inputs.with_ollama }}" = "true" ]; then
+            runtime="--runtime ollama"
+          fi
+          node scripts/update-e2e.mjs run --old e2e/99.0.0/Reator-LLM-Local-Setup-99.0.0.exe \
+            --feed e2e/99.0.1 --version 99.0.1 --out update-e2e-out $runtime
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: update-e2e
+          path: update-e2e-out/
+          retention-days: 14

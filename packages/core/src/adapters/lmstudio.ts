@@ -4,6 +4,9 @@ import path from "node:path";
 import { pathKey, samePath } from "../paths.ts";
 import type { ModelKind, ModelTestEvent, ModelTestResult } from "@reator-llm-local/shared";
 import type { CommandRunner } from "../command-runner.ts";
+import { kvBytes } from "../assistant/plan.ts";
+import type { ContextCost } from "../assistant/load-check.ts";
+import { readGgufSummary, splitParts } from "../gguf/summary.ts";
 import { answers, getJson, waitFor } from "../http.ts";
 import {
   openAiChatTest,
@@ -48,6 +51,8 @@ interface V1Models {
     quantization?: { name?: string } | string;
     loaded_instances?: { id: string }[];
     max_context_length?: number;
+    /** "gguf" | "mlx" | null */
+    format?: string | null;
   }[];
 }
 
@@ -60,6 +65,8 @@ interface V0Models {
     quantization?: string;
     state?: string;
     max_context_length?: number;
+    /** "gguf" | "mlx" */
+    compatibility_type?: string;
   }[];
 }
 
@@ -95,6 +102,8 @@ export class LmStudioProvider implements RuntimeProvider {
   private lmsPath: string | null = null;
   /** Each model's own maximum context, from LM Studio's listing. */
   private readonly maxContext = new Map<string, number>();
+  /** What the API says of each model it lists: its size and file format (no path). */
+  private readonly listed = new Map<string, { sizeBytes: number | null; format: string | null }>();
 
   constructor(private readonly opts: LmStudioProviderOptions) {
     this.base = (opts.baseUrl ?? "http://127.0.0.1:1234").replace(/\/$/, "");
@@ -124,15 +133,64 @@ export class LmStudioProvider implements RuntimeProvider {
     if (typeof max === "number" && max > 0) this.maxContext.set(id, max);
   }
 
+  /** The context `lms load` asks for; null = none given (LM Studio's own default). */
+  private loadContext(modelId: string): number | null {
+    const max = this.maxContext.get(modelId) ?? null;
+    const limit = this.opts.contextLimit?.() ?? null;
+    return limit === null ? max : max === null ? limit : Math.min(limit, max);
+  }
+
   /**
    * `--context-length` (ADR-0017): the user's limit (never above the model's maximum), else the
    * model's maximum; nothing when neither is known (LM Studio's own default).
    */
   contextArgs(modelId: string): string[] {
-    const max = this.maxContext.get(modelId) ?? null;
-    const limit = this.opts.contextLimit?.() ?? null;
-    const ctx = limit === null ? max : max === null ? limit : Math.min(limit, max);
+    const ctx = this.loadContext(modelId);
     return ctx === null ? [] : ["--context-length", String(ctx)];
+  }
+
+  /**
+   * What a load costs at the context `lms load` will ask for (ADR-0017): the GGUF's weights and
+   * its KV cache (f16, LM Studio's default). Null when unknown: an MLX model, no context to
+   * ask for, or no single GGUF that is surely this model's.
+   */
+  async contextEstimate(modelId: string): Promise<ContextCost | null> {
+    const ctx = this.loadContext(modelId);
+    if (ctx === null) return null;
+    const parts = await this.ggufOf(modelId);
+    if (!parts) return null;
+    const s = await readGgufSummary(parts[0]!).catch(() => null);
+    if (!s?.contextLength) return null;
+    let weightsBytes = 0;
+    for (const p of parts) weightsBytes += (await stat(p).catch(() => null))?.size ?? 0;
+    const contextLength = Math.min(ctx, s.contextLength);
+    return { contextLength, weightsBytes, kvBytes: kvBytes(s, contextLength, "f16") };
+  }
+
+  /**
+   * The parts of the one GGUF a model loads. A model listed from the disk is its own file; one
+   * listed by the API (a key, without its path) is the only GGUF in the models folder of
+   * exactly the size the API gives. Anything less certain is null.
+   */
+  private async ggufOf(modelId: string): Promise<string[] | null> {
+    const one = (files: string[]) => {
+      const sets = new Map(files.map((f) => [(splitParts(f) ?? [f])[0]!, splitParts(f) ?? [f]]));
+      return sets.size === 1 ? [...sets.values()][0]! : null;
+    };
+    const own = await this.filesOf(modelId);
+    if (own.length > 0) return one(own);
+    const api = this.listed.get(modelId);
+    if (!api || api.format?.toLowerCase() === "mlx" || !api.sizeBytes) return null;
+    const bySet = new Map<string, { parts: string[]; size: number }>();
+    for (const m of await this.listFromDisk()) {
+      const file = path.join(this.opts.modelsDir, ...m.id.split("/"));
+      const parts = splitParts(file) ?? [file];
+      const set = bySet.get(parts[0]!) ?? { parts, size: 0 };
+      set.size += m.sizeBytes ?? 0;
+      bySet.set(parts[0]!, set);
+    }
+    const same = [...bySet.values()].filter((v) => v.size === api.sizeBytes);
+    return same.length === 1 ? same[0]!.parts : null;
   }
 
   private isUp = () => answers(`${this.base}/v1/models`, this.t.probeMs);
@@ -142,7 +200,10 @@ export class LmStudioProvider implements RuntimeProvider {
     try {
       const v1 = await getJson<V1Models>(`${this.base}/api/v1/models`, 5000);
       if (Array.isArray(v1?.models)) {
-        for (const m of v1.models) this.rememberMax(m.key, m.max_context_length);
+        for (const m of v1.models) {
+          this.rememberMax(m.key, m.max_context_length);
+          this.listed.set(m.key, { sizeBytes: m.size_bytes ?? null, format: m.format ?? null });
+        }
         return {
           models: v1.models.map((m) => ({
             id: m.key,
@@ -162,7 +223,10 @@ export class LmStudioProvider implements RuntimeProvider {
     try {
       const v0 = await getJson<V0Models>(`${this.base}/api/v0/models`, 5000);
       if (Array.isArray(v0?.data)) {
-        for (const m of v0.data) this.rememberMax(m.id, m.max_context_length);
+        for (const m of v0.data) {
+          this.rememberMax(m.id, m.max_context_length);
+          this.listed.set(m.id, { sizeBytes: null, format: m.compatibility_type ?? null });
+        }
         return {
           models: v0.data.map((m) => ({
             id: m.id,

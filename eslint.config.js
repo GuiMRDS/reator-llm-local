@@ -14,6 +14,8 @@ const nodeFiles = [
   // Electron main process runs on Node.
   "apps/desktop/**/*.{ts,mts,cts,js,mjs,cjs}",
   "*.{ts,js,mjs,cjs}",
+  // Release and test tooling run by CI.
+  "scripts/**/*.{js,mjs,cjs}",
   "apps/web/vite.config.ts",
 ];
 

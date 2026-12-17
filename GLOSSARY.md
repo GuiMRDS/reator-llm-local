@@ -135,3 +135,9 @@ _Avoid_: custo, consumo de API
 **Consulta via MCP** (_queried_):
 O Evento de atividade de um agente que leu o Reator pelo MCP: o nome do agente, as ferramentas usadas e quantas chamadas, nunca os parâmetros. Chamadas seguidas do mesmo agente (até 10 min entre elas) viram um evento só. Não aparece no menu Atividade: não muda nada.
 _Avoid_: acesso, log de chamadas
+
+## O app
+
+**Atualização** (_update_):
+Trocar o app desktop por uma versão nova publicada no GitHub Releases, sempre com o usuário: ele escolhe na primeira abertura se o Reator verifica **automaticamente** (ao abrir e a cada 6 h) ou **só quando pedir**, e cada etapa é um clique (**Baixar**, **Reiniciar e atualizar**). Espera Ações e Testes de modelo em andamento, nunca desliga um Runtime e mantém a pasta de dados. A versão portátil só salva a nova em Downloads.
+_Avoid_: auto-update, atualização automática (nada é instalado sozinho)

@@ -1,0 +1,26 @@
+/**
+ * The only thing the desktop window gets beyond the web page (ADR-0018, amends ADR-0009): the
+ * update's state and its buttons. Sandboxed preload: only `electron`'s renderer modules, no
+ * Node. A browser tab on the same address has none of this, so updates show only in the app.
+ */
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+
+const call = (name: string) => () => ipcRenderer.invoke(`updates:${name}`) as Promise<unknown>;
+
+contextBridge.exposeInMainWorld("reatorUpdates", {
+  status: call("status"),
+  check: call("check"),
+  download: call("download"),
+  cancel: call("cancel"),
+  skip: call("skip"),
+  later: call("later"),
+  install: call("install"),
+  openFolder: call("openFolder"),
+  /** The user answered or changed "Verificar automaticamente": read the settings again. */
+  policyChanged: call("policyChanged"),
+  subscribe(listener: (status: unknown) => void): () => void {
+    const handler = (_e: IpcRendererEvent, status: unknown) => listener(status);
+    ipcRenderer.on("updates:status", handler);
+    return () => ipcRenderer.removeListener("updates:status", handler);
+  },
+});

@@ -500,7 +500,7 @@ describe("Servidores (hook and rules)", () => {
   it("limitAndReload: saves Ollama's limit, restarts it, then loads (ADR-0017)", async () => {
     const f = fakeClient();
     const { result } = renderHook(() => useDashboard(f.client));
-    expect(await result.current.limitAndReload(32768, "qwen3:30b")).toBeNull();
+    expect(await result.current.limitAndReload("ollama", 32768, "qwen3:30b")).toBeNull();
     expect(f.saved).toEqual([{ context: { ollama: 32768 } }]);
     expect(f.performed).toEqual([
       { kind: "stop", runtimeId: "ollama" },
@@ -508,7 +508,19 @@ describe("Servidores (hook and rules)", () => {
       { kind: "load", runtimeId: "ollama", modelId: "qwen3:30b" },
     ]);
     f.failNext(new DaemonError("conflict", "Ollama está ocupado."));
-    expect(await result.current.limitAndReload(8192, "qwen3:30b")).toBe("Ollama está ocupado.");
+    expect(await result.current.limitAndReload("ollama", 8192, "qwen3:30b")).toBe(
+      "Ollama está ocupado.",
+    );
+  });
+
+  it("limitAndReload: LM Studio saves its limit and loads, nothing switched off", async () => {
+    const f = fakeClient();
+    const { result } = renderHook(() => useDashboard(f.client));
+    expect(await result.current.limitAndReload("lmstudio", 16384, "qwen/qwen3-30b")).toBeNull();
+    expect(f.saved).toEqual([{ context: { lmstudio: 16384 } }]);
+    expect(f.performed).toEqual([
+      { kind: "load", runtimeId: "lmstudio", modelId: "qwen/qwen3-30b" },
+    ]);
   });
 
   it("addServer returns the Daemon's message for an invalid address, null when added", async () => {
