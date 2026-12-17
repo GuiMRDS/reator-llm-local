@@ -10,6 +10,7 @@ directories:
   buildResources: build
 files:
   - dist/main.cjs
+  - dist/preload.cjs
   - assets/**
   - package.json
 extraResources:

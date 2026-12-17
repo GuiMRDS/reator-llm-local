@@ -257,7 +257,9 @@ Numbers are written in Brazilian Portuguese everywhere through one formatter (`f
 
 `main.ts`: `GET /api/health`; if it's our Daemon, adopt it; otherwise start the bundled Daemon in an Electron utility process (`utilityProcess.fork`, ADR-0009) and wait for health; open a `BrowserWindow` on `http://127.0.0.1:4317/?shell=desktop`. On quit, kill the Daemon only if it started it (Runtimes start outside its tree and keep running). The installer turns the `RunAsNode` fuse and other Node entry points off (ADR-0009).
 
-The window uses the Reator look: `assets/icon.ico|png|svg`, graphite background (no white flash), hidden title bar with tinted native buttons (`titleBarOverlay`); with `?shell=desktop` the UI makes its top bar the drag region. Sandbox, context isolation, no permissions, external links go to the OS browser.
+The window uses the Reator look: `assets/icon.ico|png|svg`, graphite background (no white flash), hidden title bar with tinted native buttons (`titleBarOverlay`); with `?shell=desktop` the UI makes its top bar the drag region. Sandbox, context isolation, no permissions, external links go to the OS browser. A preload (`preload.ts`) exposes only `window.reatorUpdates` to pages served by the Daemon.
+
+Updates (ADR-0018): `updates.ts` is the step machine (`UpdateController`: check → available → downloading → ready → waiting/blocked; portable: saved), tested without Electron; `updater-electron.ts` wires it to electron-updater (`autoDownload` and `autoInstallOnAppQuit` off), the portable saver (SHA-256 against `SHA256SUMS.txt`), the Daemon (`/api/settings` for the choice, `/api/snapshot` `pendingAction` for "busy") and IPC. The web reads it through `api/desktop-updates.ts` and `hooks/useUpdates.ts`; nothing is checked while `settings.updates.check` is `null`.
 
 Tray (ADR-0007): closing the window hides it and the app stays in the tray ("Abrir Reator LLM Local", "Sair"), so the Daemon keeps measuring; a second launch shows the window. Packaging is decided in ADR-0007 and deferred.
 

@@ -38,6 +38,7 @@ const view = (over: Partial<SettingsView["mcp"]> = {}): SettingsView => ({
   gateway: { enabled: false, allowLoad: false, url: "http://127.0.0.1:4317/gateway" },
   llamacpp: { serverPath: null, modelDirs: [] },
   context: { ollama: null, lmstudio: null },
+  updates: { check: null, skipped: null },
 });
 
 describe("clientConfigs", () => {

@@ -224,6 +224,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     gateway: { ...settings.gateway, url: `http://127.0.0.1:${opts.port}${GATEWAY_PATH}` },
     llamacpp: settings.llamacpp,
     context: settings.context,
+    updates: settings.updates,
   });
 
   // The Gateway (ADR-0013): agents use the Runtimes' models through the Reator, measured.
@@ -313,6 +314,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       gateway: { ...settings.gateway, ...parsed.data.gateway },
       llamacpp: { ...settings.llamacpp, ...parsed.data.llamacpp },
       context: { ...settings.context, ...parsed.data.context },
+      updates: { ...settings.updates, ...parsed.data.updates },
     };
     if (parsed.data.llamacpp) {
       const problem = await opts.checkLlamaCpp?.(next.llamacpp);
