@@ -5,7 +5,7 @@
   "desktopName": "reator-llm-local.desktop",
   "description": "Painel local para ver e controlar os Runtimes de IA da máquina.",
   "author": "Guilherme Marinho",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",

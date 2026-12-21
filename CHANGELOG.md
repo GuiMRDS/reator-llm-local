@@ -2,6 +2,24 @@
 
 Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Cada função aponta para a decisão (ADR) que a explica.
 
+## [2.0.0] - 2026-12-21
+
+O Reator agora roda também no **Linux** e no **macOS**, com as mesmas garantias do Windows: fechar o app nunca desliga um runtime, nada liga ou apaga sem você, modelos apagados vão para a lixeira do sistema, e tudo responde só em `127.0.0.1`.
+
+### Adicionado
+
+- **Pacotes para Linux e macOS**: `.deb` (recomendado no Ubuntu) e AppImage, x64; `.dmg` para Apple Silicon e para Intel. No macOS o Reator fica na barra de menus; no Linux, na bandeja, ou minimizado quando a área de trabalho não tem uma ([ADR-0022](docs/adr/0022-linux-and-macos-packages.md)).
+- **Runtimes que rodam como serviço do sistema** (o Ollama instalado no Linux, por exemplo): o Reator mostra, mede e carrega modelos, mas não desliga o serviço, e a tela explica por quê. Ele nunca pede senha de administrador ([ADR-0019](docs/adr/0019-platform-seam.md)).
+- **Desempenho no Linux e no macOS**: CPU, memória, disco, rede, GPU (NVIDIA e AMD no Linux, Apple no macOS) e quanto cada runtime usa.
+- **Memória unificada nos Macs com Apple Silicon**: CPU e GPU usam a mesma memória, então o Assistente faz uma conta só. As velocidades previstas ainda não foram conferidas num Mac real; os Testes de modelo as corrigem ([ADR-0020](docs/adr/0020-unified-memory.md)).
+- **Lixeira do Linux e Lixo do macOS**: apagar e recuperar arquivos GGUF como no Windows ([ADR-0021](docs/adr/0021-trash-on-every-system.md)).
+
+### Limites conhecidos
+
+- **No Linux e no macOS, versão nova só avisa**: o botão abre a página do release.
+- **O app ainda não é assinado.** No macOS é preciso autorizar a primeira abertura em Ajustes do Sistema: veja "Baixar" no README.
+- **O AppImage não abre no Ubuntu 24.04 ou mais novo**, que não deixa um AppImage usar o sandbox: use o `.deb`.
+
 ## [1.1.0] - 2026-12-16
 
 ### Adicionado
@@ -47,6 +65,7 @@ A primeira versão para baixar: um painel local para ver e controlar o Ollama, o
 - **Servidor MCP** para agentes (Claude Code, Claude Desktop, OpenCode, Cursor, VS Code), desligado por padrão, em três níveis: desligado, só leitura e controle. No nível controle, cada pedido de um agente aparece na tela e no Histórico ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md), [ADR-0012](docs/adr/0012-mcp-permission-levels-and-control.md)).
 - **Gateway** para agentes de código usarem os modelos locais pelo Reator, com tokens e velocidade medidos por agente e por modelo. Vem desligado, nunca liga um runtime e nunca guarda o texto ([ADR-0013](docs/adr/0013-gateway-for-agents.md)).
 
+[2.0.0]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v2.0.0
 [1.1.0]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v1.1.0
 [1.0.1]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v1.0.1
 [1.0.0]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v1.0.0

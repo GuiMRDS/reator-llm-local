@@ -1,6 +1,6 @@
 # AGENTS.md — Reator LLM Local
 
-Local panel (web + Electron desktop) to watch and control the AI **Runtimes** on this machine (Ollama, LM Studio). Windows 11 only for now; Linux/macOS and network access come at the end, with the installer (ADR-0007, ADR-0008).
+Local panel (web + Electron desktop) to watch and control the AI **Runtimes** on this machine (Ollama, LM Studio, llama.cpp), on Windows 11, Linux and macOS. Network access is still to come (ADR-0008).
 
 **One name, never renamed again:** the product is "Reator LLM Local"; everything machine-facing is `reator-llm-local` (repository `GuiMRDS/reator-llm-local`, npm scope `@reator-llm-local/*`, `APP_ID`, data folder `%LOCALAPPDATA%\reator-llm-local`, Windows app id `local.reator-llm-local`). Changing any of them needs a data migration and breaks the Desktop ↔ Daemon handshake.
 
@@ -33,7 +33,9 @@ These hold the security and the user's promises. A change that bends one is an A
 - **A Teste de modelo never loads a model** and holds the Runtime's lock like an Ação; the Histórico keeps its numbers, never the question or the answer (ADR-0010).
 - **The MCP only changes state at the Controle level, always through the Supervisor** (ADR-0011, ADR-0012): the read tools get a `ReatorReadView` (getters) and the control tools only `perform` and `test`, with the same locks as the buttons; never the ServerDirectory. It is off by default, every agent request becomes an Aviso and a Histórico event, and calls reach the Histórico without their arguments.
 - **The Gateway forwards a closed list of routes, never starts a Runtime, loads a model only if the user allows it, and never stores the text of requests or answers** (ADR-0013). It takes no Runtime lock; the agent's "API key" is only its name and is never forwarded.
-- **Windows specifics live behind two seams**, `MetricsSource` and `CommandRunner`, so the shared schemas, the Supervisor and the web stay portable (ADR-0008).
+- **What is specific to a system lives behind `Platform`, `MetricsSource`, `CommandRunner` and its `Trash`** (ADR-0019, ADR-0021), so the shared schemas, the Supervisor and the web stay portable. The web never asks which system it is: it shows the words of `settings.host`.
+- **Never `sudo`, never an administrator password.** A Runtime run by a system service is shown, measured and used, never switched on or off (ADR-0019). Only CI scripts use the runner's `sudo`.
+- **Never `--no-sandbox`** in the desktop app (ADR-0022).
 
 ## Web UI
 
@@ -64,4 +66,5 @@ These hold the security and the user's promises. A change that bends one is an A
 - **The user may be using the app while you work**: a Runtime switched on or a history cleared that you didn't cause is theirs. Leave Runtimes in the state you found them; switch off only what you switched on.
 - **Ollama's first start takes ~40 s** (GPU discovery); loading `qwen3:8b` cold ~45 s. **LM Studio's `lms server start` fails on the reference machine** (stale `llmster-pid.lock` of LM Studio itself; leave it alone).
 - **PowerShell 5.1 reads `.ps1` files as ANSI**: keep scripts ASCII. `Set-Content -Encoding utf8` writes a BOM; the Daemon's JSON loaders strip it, other readers may not.
-- **Data the app writes**: `%LOCALAPPDATA%\reator-llm-local\` (`activity.json`, `cache.json`, `llamacpp.json`, `ollama.json`, `profiles.json`, `removed.json`, `servers.json`, `settings.json`, `usage.json`) and `%TEMP%\reator-llm-local\` (Runtime stdout/stderr logs). The desktop updater caches its download in `%LOCALAPPDATA%\@reator-llm-localdesktop-updater\` (ADR-0018). Deleting `cache.json` makes model kinds show "—" until the Runtime runs once.
+- **Linux and macOS are proven in CI**, not on the reference machine: `test.yml` and `typecheck.yml` run on the three systems, `packages.yml` installs and opens the packages. On a branch whose PR isn't based on `main`, start them with `gh workflow run <file> --ref <branch>`. A macOS job cancelled after 15 min with no steps never got a runner: run it again.
+- **Data the app writes** (Windows; the other systems are in README → "Arquivos que o app grava"): `%LOCALAPPDATA%\reator-llm-local\` (`activity.json`, `cache.json`, `llamacpp.json`, `ollama.json`, `profiles.json`, `removed.json`, `servers.json`, `settings.json`, `usage.json`) and `%TEMP%\reator-llm-local\` (Runtime stdout/stderr logs). The desktop updater caches its download in `%LOCALAPPDATA%\@reator-llm-localdesktop-updater\` (ADR-0018). Deleting `cache.json` makes model kinds show "—" until the Runtime runs once.
