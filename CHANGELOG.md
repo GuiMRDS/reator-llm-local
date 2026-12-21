@@ -14,6 +14,10 @@ O Reator agora roda também no **Linux** e no **macOS**, com as mesmas garantias
 - **Memória unificada nos Macs com Apple Silicon**: CPU e GPU usam a mesma memória, então o Assistente faz uma conta só. As velocidades previstas ainda não foram conferidas num Mac real; os Testes de modelo as corrigem ([ADR-0020](docs/adr/0020-unified-memory.md)).
 - **Lixeira do Linux e Lixo do macOS**: apagar e recuperar arquivos GGUF como no Windows ([ADR-0021](docs/adr/0021-trash-on-every-system.md)).
 
+### Corrigido
+
+- **Janelas estreitas:** entre 900 e 1.100 px as duas partes do Desempenho apareciam uma sobre a outra; agora rolam numa coluna. O botão **Atividade** não some mais no navegador em janelas de até ~1.380 px, e "2 modelos" não aparece mais cortado no cartão do runtime.
+
 ### Limites conhecidos
 
 - **No Linux e no macOS, versão nova só avisa**: o botão abre a página do release.
