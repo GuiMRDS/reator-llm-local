@@ -42,6 +42,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: npm run dist
+        env:
+          # electron-builder skips signing on pull requests to keep certificates safe. There is
+          # none here: the signature is ad-hoc, and Apple Silicon runs nothing without it.
+          CSC_FOR_PULL_REQUEST: "true"
       - uses: actions/upload-artifact@v7
         with:
           name: packages-macos
