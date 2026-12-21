@@ -29,6 +29,7 @@ import type {
 import { buildLlamaServerArgs, defaultProfile, formatCommand } from "./args.ts";
 import { splitParts, type GgufSummary } from "../../gguf/summary.ts";
 import { downloadFromHf } from "../../hf-download.ts";
+import { inTrash, LIXEIRA, type TrashWords } from "../../trash/index.ts";
 import type { RecycledFile } from "../../recycle-bin.ts";
 import { ggufReinstall } from "../../reinstall.ts";
 import {
@@ -65,6 +66,8 @@ export interface LlamaCppProviderOptions {
   }>;
   pollIntervalMs?: number;
   testClock?: TestClock;
+  /** What the system calls its trash; default "Lixeira". */
+  trash?: TrashWords;
   /** Tests replace the free-port check. */
   isPortFree?: (port: number) => Promise<boolean>;
   /**
@@ -432,7 +435,7 @@ export class LlamaCppProvider implements RuntimeProvider {
     const missing = files.filter((f) => !inBin.has(f));
     if (missing.length > 0 && !o.repo) {
       throw new Error(
-        "Os arquivos não estão na Lixeira e não há repositório do Hugging Face para baixar.",
+        `Os arquivos não estão ${inTrash(this.opts.trash ?? LIXEIRA)} e não há repositório do Hugging Face para baixar.`,
       );
     }
     // Download first: if it fails or is cancelled, nothing came out of the Recycle Bin.

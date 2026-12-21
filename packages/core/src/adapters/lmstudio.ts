@@ -15,6 +15,7 @@ import {
   type EmbedTestOptions,
   type TestClock,
 } from "../model-test.ts";
+import { inTrash, LIXEIRA, type TrashWords } from "../trash/index.ts";
 import type {
   Detection,
   LoadedInstanceInfo,
@@ -38,6 +39,8 @@ export interface LmStudioProviderOptions {
   testClock?: TestClock;
   /** The user's context limit (ADR-0017): null = each model its own maximum. */
   contextLimit?: () => number | null;
+  /** What the system calls its trash; default "Lixeira". */
+  trash?: TrashWords;
 }
 
 /** REST v1 (LM Studio ≥ 0.4). Parsed defensively: fields may be missing. */
@@ -353,7 +356,9 @@ export class LmStudioProvider implements RuntimeProvider {
   async recoverModel(modelId: string): Promise<"recycle"> {
     const files = await this.recycledOf(modelId);
     if (files.length === 0) {
-      throw new Error("Os arquivos não estão na Lixeira. Use o comando para baixar de novo.");
+      throw new Error(
+        `Os arquivos não estão ${inTrash(this.opts.trash ?? LIXEIRA)}. Use o comando para baixar de novo.`,
+      );
     }
     await this.opts.runner.unrecycle(files);
     return "recycle";
