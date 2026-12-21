@@ -9,6 +9,7 @@ import {
   plan,
   SLOW_WARNING,
   speedClass,
+  unifiedBandwidth,
   type Machine,
 } from "../src/assistant/index.ts";
 import type { GgufSummary } from "../src/gguf/summary.ts";
@@ -386,5 +387,72 @@ describe("disk type (no benchmark)", () => {
     expect(diskKindFrom("SATA", "SSD")).toBe("ssd");
     expect(diskKindFrom("SATA", "HDD")).toBe("hdd");
     expect(diskKindFrom("USB", "Unspecified")).toBeNull();
+  });
+});
+
+describe("Assistente de memória: unified memory (ADR-0020)", () => {
+  /** An Apple chip: the GPU may take `limitGb` of the RAM and takes `inUseGb` now. */
+  const mac = (
+    ramFreeGb: number,
+    limitGb: number,
+    inUseGb = 0,
+    chip = "Apple M2 Pro",
+  ): Machine => ({
+    gpuName: chip,
+    vramFreeBytes: (limitGb - inUseGb) * GB,
+    vramTotalBytes: limitGb * GB,
+    ramFreeBytes: ramFreeGb * GB,
+    ramTotalBytes: 32 * GB,
+    disk: "nvme",
+    unified: true,
+  });
+
+  it("one budget, the smaller of free RAM less 2 GB and what the GPU may still take", () => {
+    expect(budgets(mac(10, 21)).total / GB).toBeCloseTo(8);
+    expect(budgets(mac(28, 21, 5)).total / GB).toBeCloseTo(16);
+    expect(budgets({ ...mac(10, 21), vramFreeBytes: null }).total / GB).toBeCloseTo(8);
+    expect(budgets(mac(1, 21)).total).toBe(0);
+    // A card of its own still adds up.
+    const pc = budgets(machine(7.5, 10));
+    expect(pc.total).toBe(pc.vram + pc.ram);
+  });
+
+  it("fits: only Tudo na GPU, its bytes counted once", () => {
+    const p = plan(dense8b, mac(12, 21), opts);
+    expect(p.profiles.map((x) => x.kind)).toEqual(["gpu"]);
+    const x = p.profiles[0]!;
+    expect(x.profile).toEqual({ ...opts, gpuLayers: "all", cpuMoeLayers: 0 });
+    expect(x.vramBytes).toBe(0);
+    expect(x.ramBytes).toBe(dense8b.bytes.total + p.kvBytes + 1 * GB);
+    expect(x.ramBytes).toBeLessThanOrEqual(p.ramBudgetBytes);
+    expect(x.needsConfirm).toBe(false);
+  });
+
+  it("a dense model that doesn't fit gets no Parcial: moving layers frees nothing", () => {
+    const p = plan(dense8b, mac(6, 21), opts);
+    expect(p.profiles).toEqual([]);
+    expect(p.verdict).toContain("memória unificada");
+  });
+
+  it("a MoE that doesn't fit: Experts no disco, never Experts na RAM", () => {
+    const p = plan(moe30b, mac(12, 21), opts);
+    expect(p.profiles.map((x) => x.kind)).toEqual(["experts_disk"]);
+    const x = p.profiles[0]!;
+    expect(x.profile).toMatchObject({ gpuLayers: "all", cpuMoeLayers: 48 });
+    expect(x.diskBytes).toBeGreaterThan(0);
+    expect(x.ramBytes).toBeLessThanOrEqual(p.ramBudgetBytes);
+    expect(x.warnings).toEqual([SLOW_WARNING]);
+    expect(x.needsConfirm).toBe(true);
+  });
+
+  it("the speed follows the chip; an unknown one counts as 100 GB/s", () => {
+    expect(unifiedBandwidth("Apple M2 Pro")).toBe(200e9);
+    expect(unifiedBandwidth("Apple M4")).toBe(120e9);
+    expect(unifiedBandwidth("Apple M99 Max")).toBe(100e9);
+    expect(unifiedBandwidth("Apple Paravirtual device")).toBe(100e9);
+    expect(unifiedBandwidth(null)).toBe(100e9);
+    const tps = (chip: string) =>
+      plan(dense8b, mac(12, 21, 0, chip), opts).profiles[0]!.tokensPerSecond;
+    expect(tps("Apple M2 Max")).toBeGreaterThan(tps("Apple M2"));
   });
 });

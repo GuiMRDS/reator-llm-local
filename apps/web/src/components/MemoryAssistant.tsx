@@ -186,7 +186,7 @@ export function MemoryAssistant({
                     </span>
                     <span>{p.placement}</span>
                     <span className="asst-dim">
-                      {memoryLine(p)} · {estimateLine(p)}
+                      {memoryLine(p, view.machine.unified)} · {estimateLine(p)}
                     </span>
                     {measured && (
                       <span className={p.measured?.outcome === "failed" ? "asst-bad" : "asst-good"}>

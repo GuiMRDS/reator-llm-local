@@ -177,6 +177,10 @@ export function getResources(view: ReatorReadView): McpResourcesOutput {
   }
   const vramTotal = m.gpu.vramTotalBytes;
   const vramUsed = m.gpu.vramUsedBytes;
+  const vramFree =
+    vramTotal !== null && vramUsed !== null ? Math.max(0, vramTotal - vramUsed) : null;
+  const ramFree = Math.max(0, m.ram.totalBytes - m.ram.usedBytes);
+  const unified = m.gpu.unifiedMemory ?? false;
   const gpuSum = sumKnown(m.runtimes.map((u) => u.gpuPercent));
   return {
     available: true,
@@ -185,13 +189,14 @@ export function getResources(view: ReatorReadView): McpResourcesOutput {
     ram: {
       totalBytes: m.ram.totalBytes,
       usedBytes: m.ram.usedBytes,
-      freeBytes: Math.max(0, m.ram.totalBytes - m.ram.usedBytes),
+      freeBytes: ramFree,
     },
-    gpu: { name: m.gpu.name, percent: m.gpu.percent },
+    gpu: { name: m.gpu.name, percent: m.gpu.percent, unifiedMemory: unified },
     vram: {
       totalBytes: vramTotal,
       usedBytes: vramUsed,
-      freeBytes: vramTotal !== null && vramUsed !== null ? Math.max(0, vramTotal - vramUsed) : null,
+      // On unified memory the GPU can't take more than the RAM has free.
+      freeBytes: vramFree === null ? null : unified ? Math.min(vramFree, ramFree) : vramFree,
     },
     localAi: {
       cpuPercent: Math.min(

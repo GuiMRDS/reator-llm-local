@@ -87,7 +87,15 @@ export const McpResourcesOutput = z.object({
   ram: z
     .object({ totalBytes: z.number(), usedBytes: z.number(), freeBytes: z.number() })
     .nullable(),
-  gpu: z.object({ name: z.string().nullable(), percent: pct }).nullable(),
+  gpu: z
+    .object({
+      name: z.string().nullable(),
+      percent: pct,
+      unifiedMemory: z
+        .boolean()
+        .describe("True when the GPU uses the RAM: vram is then a part of ram, never add them"),
+    })
+    .nullable(),
   vram: z.object({ totalBytes: bytes, usedBytes: bytes, freeBytes: bytes }).nullable(),
   localAi: z
     .object({

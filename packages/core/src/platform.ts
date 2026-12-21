@@ -26,11 +26,15 @@ export interface Platform {
   };
   lmstudio: { executables: string[]; modelsDir: string };
   llamacpp: { executables: string[] };
+  /** CPU and GPU share one memory (Apple Silicon): there is no VRAM apart (ADR-0020). */
+  unifiedMemory: boolean;
   host: HostInfo;
 }
 
 export interface PlatformInputs {
   platform: NodeJS.Platform;
+  /** process.arch; tests may leave it out. */
+  arch?: string;
   env: Record<string, string | undefined>;
   home: string;
   /** The system's temp folder (os.tmpdir()). */
@@ -140,6 +144,7 @@ export function createPlatform(i: PlatformInputs): Platform {
           "llama-server",
         ),
       },
+      unifiedMemory: false,
       host: WINDOWS_HOST,
     };
   }
@@ -184,6 +189,7 @@ export function createPlatform(i: PlatformInputs): Platform {
           "llama-server",
         ),
       },
+      unifiedMemory: i.arch === "arm64",
       host: MACOS_HOST,
     };
   }
@@ -217,6 +223,7 @@ export function createPlatform(i: PlatformInputs): Platform {
         "llama-server",
       ),
     },
+    unifiedMemory: false,
     host: LINUX_HOST,
   };
 }

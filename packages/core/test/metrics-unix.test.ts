@@ -16,6 +16,7 @@ import {
 import {
   deviceFromDf,
   diskKindFromDiskutil,
+  metalLimitBytes,
   parseIoregGpu,
   parseIoregStorage,
   parseNetstat,
@@ -233,6 +234,14 @@ describe("macOS metrics parsers (real outputs)", () => {
     ].join("\n");
     expect(parseIoregGpu(text)).toEqual({ name: "Apple M2 Pro", percent: 37, usedBytes: 4 * GiB });
     expect(parseIoregGpu("no accelerator here")).toBeNull();
+  });
+
+  it("Metal's limit: 2/3 of the RAM up to 36 GB, 3/4 above, or what the user set", () => {
+    expect(metalLimitBytes(24 * GiB, "0\n")).toBe(16 * GiB);
+    expect(metalLimitBytes(36 * GiB, null)).toBe(24 * GiB);
+    expect(metalLimitBytes(64 * GiB, "0")).toBe(48 * GiB);
+    expect(metalLimitBytes(64 * GiB, "57344\n")).toBe(56 * GiB);
+    expect(metalLimitBytes(16 * GiB, "999999")).toBe(16 * GiB);
   });
 
   it("diskutil: Apple Fabric and PCIe are NVMe, else SolidState decides", () => {

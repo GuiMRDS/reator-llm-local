@@ -61,13 +61,22 @@ export function fitLine(view: AssistantView): string | null {
   return `Com ${at} tokens de contexto o modelo não cabe inteiro na GPU: o cache do contexto ocupa ${formatBytes(
     view.model.kvBytes,
   )}. O maior contexto que cabe é ${fmtNum(view.largestFit)} tokens${
-    view.profiles.length > 0 ? "; ou escolha abaixo um perfil que usa a RAM" : ""
+    view.profiles.length === 0
+      ? ""
+      : view.machine.unified
+        ? "; ou escolha abaixo o perfil que lê parte do modelo do disco"
+        : "; ou escolha abaixo um perfil que usa a RAM"
   }.`;
 }
 
-/** "VRAM 4,6 GB · RAM 1,0 GB · 13 GB no disco". */
-export function memoryLine(p: AssistantProfile): string {
-  const parts = [`VRAM ${formatBytes(p.vramBytes)}`, `RAM ${formatBytes(p.ramBytes)}`];
+/**
+ * "VRAM 4,6 GB · RAM 1,0 GB · 13 GB lidos do disco"; "Memória unificada 5,6 GB" where CPU and
+ * GPU share one memory (ADR-0020).
+ */
+export function memoryLine(p: AssistantProfile, unified = false): string {
+  const parts = unified
+    ? [`Memória unificada ${formatBytes(p.vramBytes + p.ramBytes)}`]
+    : [`VRAM ${formatBytes(p.vramBytes)}`, `RAM ${formatBytes(p.ramBytes)}`];
   if (p.diskBytes > 0) parts.push(`${formatBytes(p.diskBytes)} lidos do disco`);
   return parts.join(" · ");
 }
@@ -90,7 +99,9 @@ export function measuredLine(p: AssistantProfile): string | null {
 
 /** The confirmation a heavy profile asks for before loading. */
 export function confirmText(p: AssistantProfile, view: AssistantView): string {
-  return `Entendo que este perfil vai usar ${formatBytes(p.ramBytes)} de RAM (de ${formatBytes(
+  return `Entendo que este perfil vai usar ${formatBytes(p.ramBytes)} de ${
+    view.machine.unified ? "memória" : "RAM"
+  } (de ${formatBytes(
     view.machine.ramFreeBytes,
   )} livres)${p.diskBytes > 0 ? " e ler parte do modelo do disco" : ""}.`;
 }
@@ -98,15 +109,24 @@ export function confirmText(p: AssistantProfile, view: AssistantView): string {
 /** The machine in one line: free memory, what may be used, the disk. */
 export function machineLine(view: AssistantView): string {
   const m = view.machine;
+  const disk = m.disk ? ` · disco ${DISK_LABEL[m.disk]}` : "";
+  if (m.unified) {
+    const limit =
+      m.vramTotalBytes === null ? "" : ` · a GPU usa até ${formatBytes(m.vramTotalBytes)}`;
+    return `Memória unificada livre ${formatBytes(m.ramFreeBytes)} de ${formatBytes(m.ramTotalBytes)}${limit}${disk}`;
+  }
   const vram =
     m.vramFreeBytes === null || m.vramTotalBytes === null
       ? "sem GPU dedicada"
       : `VRAM livre ${formatBytes(m.vramFreeBytes)} de ${formatBytes(m.vramTotalBytes)}`;
-  const disk = m.disk ? ` · disco ${DISK_LABEL[m.disk]}` : "";
   return `${vram} · RAM livre ${formatBytes(m.ramFreeBytes)} de ${formatBytes(m.ramTotalBytes)}${disk}`;
 }
 
 export function budgetLine(view: AssistantView): string {
+  if (view.machine.unified)
+    return `Com a margem de segurança, o Assistente usa no máximo ${formatBytes(
+      view.machine.ramBudgetBytes,
+    )}: a CPU e a GPU dividem a mesma memória.`;
   return `Com a margem de segurança, o Assistente usa no máximo ${formatBytes(
     view.machine.vramBudgetBytes,
   )} de VRAM e ${formatBytes(view.machine.ramBudgetBytes)} de RAM.`;

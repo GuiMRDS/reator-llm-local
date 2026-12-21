@@ -83,5 +83,7 @@ export function limitButton(runtimeId: LoadCheckRuntime, limit: number): string 
 export function loadRiskText(check: LoadCheck, modelId: string): string {
   return `Com ${fmtNum(check.contextLength)} tokens de contexto, ${modelId} deve ocupar cerca de ${formatBytes(
     check.needBytes,
-  )}; há ${formatBytes(check.freeBytes)} livres (VRAM + RAM, já descontada a margem). Carregar assim pode deixar o computador lento, usando a memória virtual.`;
+  )}; há ${formatBytes(check.freeBytes)} livres (${
+    check.unified ? "memória unificada" : "VRAM + RAM"
+  }, já descontada a margem). Carregar assim pode deixar o computador lento, usando a memória virtual.`;
 }

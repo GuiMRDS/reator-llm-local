@@ -30,6 +30,11 @@ export interface RawSample {
   gpuName: string | null;
   vramUsedBytes: Num;
   vramTotalBytes: Num;
+  /**
+   * The GPU works in the machine's RAM (ADR-0020): vramTotalBytes is the part of the RAM it may
+   * take and vramUsedBytes what it takes now, neither of them extra memory.
+   */
+  unifiedMemory?: boolean;
   gpuSharedBytes: Num;
   /** cpuPercent is the OS "% processor time": 100 per fully used core. */
   processes: {
@@ -457,6 +462,7 @@ export function createMetricsMonitor(opts: MetricsMonitorOptions): MetricsMonito
         vramTotalBytes: raw.vramTotalBytes,
         vramUsedBytes: raw.vramUsedBytes,
         sharedUsedBytes: raw.gpuSharedBytes,
+        ...(raw.unifiedMemory && { unifiedMemory: true }),
       },
       runtimes: [...usage.values()].map((u) => ({
         ...u,

@@ -71,6 +71,7 @@ const SHUTDOWN_GRACE_MS = 3000;
 // folders, where each Runtime is installed, process names, the words the web shows (ADR-0019).
 const platform = createPlatform({
   platform: process.platform,
+  arch: process.arch,
   env: process.env,
   home: os.homedir(),
   tmp: os.tmpdir(),
@@ -132,6 +133,7 @@ async function machineNow(file: string | null): Promise<Machine> {
     ramTotalBytes: ramTotal,
     ramFreeBytes: m ? ramTotal - m.ram.usedBytes : os.freemem(),
     disk: file ? await metrics.diskKindOf(file) : null,
+    unified: m?.gpu.unifiedMemory ?? platform.unifiedMemory,
   };
 }
 const machineKeyNow = () => {
@@ -195,6 +197,7 @@ const ollama = new OllamaProvider({
   modelsDir: platform.ollama.modelsDir,
   runner,
   contextLimit: () => settings.context.ollama,
+  unifiedMemory: platform.unifiedMemory,
   stateFile: path.join(dataDir, "ollama.json"),
 });
 

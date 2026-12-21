@@ -118,11 +118,21 @@ describe("MCP tools (ADR-0011)", () => {
         available: true,
         cpu: { percent: 30, cores: 16 },
         ram: { totalBytes: 32 * GB, usedBytes: 20 * GB, freeBytes: 12 * GB },
-        gpu: { name: "RTX", percent: 60 },
+        gpu: { name: "RTX", percent: 60, unifiedMemory: false },
         vram: { totalBytes: 12 * GB, usedBytes: 8 * GB, freeBytes: 4 * GB },
         localAi: { cpuPercent: 10, memoryBytes: 1 * GB, gpuPercent: 55, vramBytes: 6 * GB },
       });
       expect(out.localAi!.runtimes).toHaveLength(2);
+    });
+
+    it("unified memory: says so, and never offers the GPU more than the RAM has free", () => {
+      const m = w.metrics.latest!;
+      w.metrics.latest = { ...m, gpu: { ...m.gpu, vramTotalBytes: 24 * GB, unifiedMemory: true } };
+      expect(McpResourcesOutput.parse(getResources(w.view))).toMatchObject({
+        gpu: { unifiedMemory: true },
+        ram: { freeBytes: 12 * GB },
+        vram: { totalBytes: 24 * GB, usedBytes: 8 * GB, freeBytes: 12 * GB },
+      });
     });
 
     it("says there is no sample yet right after start", () => {

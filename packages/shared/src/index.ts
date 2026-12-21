@@ -346,6 +346,11 @@ export const Metrics = z.object({
     vramTotalBytes: n,
     vramUsedBytes: n,
     sharedUsedBytes: n,
+    /**
+     * True when the GPU works in the machine's RAM (ADR-0020): the VRAM figures are then the part
+     * of the RAM it may take and takes, not extra memory.
+     */
+    unifiedMemory: z.boolean().optional(),
   }),
   runtimes: z.array(RuntimeUsage),
 });
@@ -499,6 +504,8 @@ export const LoadCheck = z.object({
   freeBytes: z.number(),
   fits: z.boolean(),
   suggestedLimit: z.number().nullable(),
+  /** CPU and GPU share one memory: `freeBytes` is that pool. */
+  unified: z.boolean().optional(),
 });
 export type LoadCheck = z.infer<typeof LoadCheck>;
 
@@ -815,6 +822,8 @@ export const AssistantView = z.object({
     /** What the Assistente may use: free minus the margin. */
     vramBudgetBytes: z.number(),
     ramBudgetBytes: z.number(),
+    /** CPU and GPU share one memory (ADR-0020): both budgets are the same bytes. */
+    unified: z.boolean().optional(),
   }),
   contextSize: z.number(),
   kvCache: KvCacheType,

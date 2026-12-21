@@ -9,7 +9,15 @@ import type {
   Snapshot,
 } from "@reator-llm-local/shared";
 import { DashboardView, type DashboardViewProps } from "../src/components/DashboardView.tsx";
-import { contextChoices, estimateLine, measuredLine, memoryLine } from "../src/logic/assistant.ts";
+import {
+  budgetLine,
+  contextChoices,
+  estimateLine,
+  machineLine,
+  measuredLine,
+  memoryLine,
+} from "../src/logic/assistant.ts";
+import { loadRiskText } from "../src/logic/context.ts";
 
 afterEach(cleanup);
 
@@ -334,6 +342,26 @@ describe("Assistente de memória: screen", () => {
 });
 
 describe("Assistente de memória: words", () => {
+  it("unified memory is one figure, never VRAM + RAM (ADR-0020)", () => {
+    const p = profile({ vramBytes: 0, ramBytes: 5.6 * GB });
+    expect(memoryLine(p, true)).toBe("Memória unificada 5,6 GB");
+    const v = view();
+    const mac = { ...v, machine: { ...v.machine, vramTotalBytes: 11 * GB, unified: true } };
+    expect(machineLine(mac)).toBe(
+      "Memória unificada livre 10 GB de 16 GB · a GPU usa até 11 GB · disco SSD NVMe",
+    );
+    expect(budgetLine(mac)).toContain("a CPU e a GPU dividem a mesma memória");
+    const check = {
+      contextLength: 8192,
+      needBytes: 9 * GB,
+      freeBytes: 8 * GB,
+      fits: false,
+      suggestedLimit: null,
+    };
+    expect(loadRiskText({ ...check, unified: true }, "m")).toContain("(memória unificada, já");
+    expect(loadRiskText(check, "m")).toContain("(VRAM + RAM, já");
+  });
+
   it("formats memory, estimate and what was measured in pt-BR", () => {
     const p = view().profiles[1]!;
     expect(memoryLine(p)).toBe("VRAM 6,0 GB · RAM 8,0 GB · 9,0 GB lidos do disco");

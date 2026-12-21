@@ -260,6 +260,36 @@ export function perfResources(metrics: Metrics[], runtimes: RuntimeView[]): Perf
   }
 
   const vramTotal = m.gpu.vramTotalBytes;
+  // One memory for CPU and GPU (ADR-0020): the Runtimes are measured by the RAM they hold, and
+  // the system doesn't say how much of the GPU each one uses.
+  const unified = m.gpu.unifiedMemory ?? false;
+  /** The Runtimes' memory next to the machine's: VRAM, or the one memory there is. */
+  const memoryGraph = (
+    own: { label: string; pick: (x: Metrics) => number },
+    withMachine: boolean,
+  ): PerfGraph | null => {
+    const max = unified ? total : vramTotal;
+    if (max === null) return null;
+    return {
+      title: unified ? "Memória unificada" : "Memória dedicada da GPU (VRAM)",
+      maxLabel: formatBytes(max),
+      max,
+      series: [
+        line(ms, own.label, own.pick),
+        ...(withMachine
+          ? [
+              line(
+                ms,
+                "Máquina toda",
+                (x) => (unified ? x.ram.usedBytes : x.gpu.vramUsedBytes),
+                true,
+              ),
+            ]
+          : []),
+      ],
+      format: formatBytes,
+    };
+  };
   if (m.gpu.percent !== null || m.gpu.vramUsedBytes !== null) {
     out.push({
       key: "gpu",
@@ -270,29 +300,38 @@ export function perfResources(metrics: Metrics[], runtimes: RuntimeView[]): Perf
       level: m.gpu.percent,
       readout: {
         value: pct(m.gpu.percent),
-        caption: `utilização · VRAM ${formatBytes(m.gpu.vramUsedBytes)} de ${formatBytes(vramTotal)}`,
+        caption: `utilização · ${unified ? "memória" : "VRAM"} ${formatBytes(m.gpu.vramUsedBytes)} de ${formatBytes(vramTotal)}`,
       },
       graph: percentGraph("Utilização", [line(ms, "GPU", (x) => x.gpu.percent)]),
       extra:
         vramTotal === null
           ? null
           : {
-              title: "Uso de memória dedicada da GPU",
+              title: unified
+                ? "Memória unificada em uso pela GPU"
+                : "Uso de memória dedicada da GPU",
               maxLabel: formatBytes(vramTotal),
               max: vramTotal,
-              series: [line(ms, "Memória dedicada", (x) => x.gpu.vramUsedBytes)],
+              series: [line(ms, unified ? "GPU" : "Memória dedicada", (x) => x.gpu.vramUsedBytes)],
               format: formatBytes,
             },
       bar: null,
       stats: [
         { label: "Utilização", value: pct(m.gpu.percent) },
         {
-          label: "Memória dedicada da GPU",
+          label: unified ? "Memória em uso pela GPU" : "Memória dedicada da GPU",
           value: `${formatBytes(m.gpu.vramUsedBytes)}/${formatBytes(vramTotal)}`,
         },
-        { label: "Memória compartilhada da GPU", value: formatBytes(m.gpu.sharedUsedBytes) },
+        ...(unified
+          ? []
+          : [
+              {
+                label: "Memória compartilhada da GPU",
+                value: formatBytes(m.gpu.sharedUsedBytes),
+              },
+            ]),
       ],
-      specs: [["Memória dedicada", formatBytes(vramTotal)]],
+      specs: [[unified ? "Limite da GPU na memória" : "Memória dedicada", formatBytes(vramTotal)]],
     });
   }
 
@@ -319,37 +358,32 @@ export function perfResources(metrics: Metrics[], runtimes: RuntimeView[]): Perf
       device: on.length
         ? `${on.length} servidor${on.length === 1 ? "" : "es"} ligado${on.length === 1 ? "" : "s"}`
         : "nenhum servidor de IA ligado",
-      level: live ? aiGpu(m) : null,
+      level: live ? (unified ? (aiMem(m) / total) * 100 : aiGpu(m)) : null,
       readout: live
-        ? {
-            value: pct(aiGpu(m)),
-            caption: `da GPU · máquina toda ${pct(m.gpu.percent)} · VRAM ${formatBytes(aiVram(m))}`,
-          }
+        ? unified
+          ? {
+              value: formatBytes(aiMem(m)),
+              caption: `da memória · GPU da máquina toda ${pct(m.gpu.percent)}`,
+            }
+          : {
+              value: pct(aiGpu(m)),
+              caption: `da GPU · máquina toda ${pct(m.gpu.percent)} · VRAM ${formatBytes(aiVram(m))}`,
+            }
         : { value: "—", caption: "ligue um servidor no Controle" },
-      summary: live ? `GPU ${pct(aiGpu(m))}  CPU ${fmtNum(aiCpu(m), 1)}%` : "nada ligado",
+      summary: live
+        ? `${unified ? formatBytes(aiMem(m)) : `GPU ${pct(aiGpu(m))}`}  CPU ${fmtNum(aiCpu(m), 1)}%`
+        : "nada ligado",
       // The AI's share next to the whole machine, same % axis.
       graph: percentGraph("% de utilização da GPU", [
-        line(ms, "IA", aiGpu),
+        ...(unified ? [] : [line(ms, "IA", aiGpu)]),
         line(ms, "Máquina toda", (x) => x.gpu.percent, true),
       ]),
-      extra:
-        vramTotal === null
-          ? null
-          : {
-              title: "Memória dedicada da GPU (VRAM)",
-              maxLabel: formatBytes(vramTotal),
-              max: vramTotal,
-              series: [
-                line(ms, "IA", aiVram),
-                line(ms, "Máquina toda", (x) => x.gpu.vramUsedBytes, true),
-              ],
-              format: formatBytes,
-            },
+      extra: memoryGraph({ label: "IA", pick: unified ? aiMem : aiVram }, true),
       bar: null,
       stats: [
-        { label: "GPU da IA", value: live ? pct(aiGpu(m)) : "—" },
+        ...(unified ? [] : [{ label: "GPU da IA", value: live ? pct(aiGpu(m)) : "—" }]),
         { label: "CPU da IA", value: live ? `${fmtNum(aiCpu(m), 1)}%` : "—" },
-        { label: "VRAM da IA", value: live ? formatBytes(aiVram(m)) : "—" },
+        ...(unified ? [] : [{ label: "VRAM da IA", value: live ? formatBytes(aiVram(m)) : "—" }]),
         { label: "Memória da IA", value: live ? formatBytes(aiMem(m)) : "—" },
         { label: "Servidores ligados", value: String(on.length) },
         {
@@ -374,10 +408,15 @@ export function perfResources(metrics: Metrics[], runtimes: RuntimeView[]): Perf
       device: stateLabel[r.state],
       level: live ? (u?.gpuPercent ?? u?.cpuPercent ?? 0) : null,
       readout: live
-        ? {
-            value: pct(u?.gpuPercent ?? null),
-            caption: `GPU · CPU ${fmtNum(u?.cpuPercent ?? 0, 1)}% · VRAM ${formatBytes(u?.vramBytes ?? 0)}`,
-          }
+        ? unified
+          ? {
+              value: formatBytes(u?.memoryBytes ?? 0),
+              caption: `na memória · CPU ${fmtNum(u?.cpuPercent ?? 0, 1)}%`,
+            }
+          : {
+              value: pct(u?.gpuPercent ?? null),
+              caption: `GPU · CPU ${fmtNum(u?.cpuPercent ?? 0, 1)}% · VRAM ${formatBytes(u?.vramBytes ?? 0)}`,
+            }
         : {
             value: "—",
             caption: inMemory.length ? "modelo na memória, processo não visto" : "sem processos",
@@ -387,25 +426,27 @@ export function perfResources(metrics: Metrics[], runtimes: RuntimeView[]): Perf
         : "sem processos",
       // Inference runs mostly on the GPU: GPU solid, CPU dashed, same % axis.
       graph: percentGraph("% de utilização", [
-        line(ms, "GPU", (x) => (usage(x)?.processes ? (usage(x)?.gpuPercent ?? 0) : 0)),
-        line(ms, "CPU", (x) => usage(x)?.cpuPercent ?? 0, true),
+        ...(unified
+          ? []
+          : [line(ms, "GPU", (x) => (usage(x)?.processes ? (usage(x)?.gpuPercent ?? 0) : 0))]),
+        line(ms, "CPU", (x) => usage(x)?.cpuPercent ?? 0, !unified),
       ]),
-      extra:
-        vramTotal === null
-          ? null
-          : {
-              title: "Memória dedicada da GPU (VRAM)",
-              maxLabel: formatBytes(vramTotal),
-              max: vramTotal,
-              series: [line(ms, "VRAM", (x) => usage(x)?.vramBytes ?? 0)],
-              format: formatBytes,
-            },
+      extra: memoryGraph(
+        unified
+          ? { label: "Memória", pick: (x) => usage(x)?.memoryBytes ?? 0 }
+          : { label: "VRAM", pick: (x) => usage(x)?.vramBytes ?? 0 },
+        false,
+      ),
       bar: null,
       stats: [
         { label: "CPU", value: live ? `${fmtNum(u?.cpuPercent ?? 0, 1)}%` : "—" },
         { label: "Memória (processo)", value: live ? formatBytes(u?.memoryBytes ?? 0) : "—" },
-        { label: "GPU", value: live ? pct(u?.gpuPercent ?? 0) : "—" },
-        { label: "VRAM", value: live ? formatBytes(u?.vramBytes ?? 0) : "—" },
+        ...(unified
+          ? []
+          : [
+              { label: "GPU", value: live ? pct(u?.gpuPercent ?? 0) : "—" },
+              { label: "VRAM", value: live ? formatBytes(u?.vramBytes ?? 0) : "—" },
+            ]),
         { label: "Processos", value: String(u?.processes ?? 0) },
         {
           label: "Modelos na memória",
