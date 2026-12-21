@@ -29,6 +29,8 @@ export interface UpdateDeps {
   portable: boolean;
   feed: UpdateFeed;
   saver: PortableSaver;
+  /** Set where the app can't replace itself: opens the release's page instead of downloading. */
+  openPage?: (version: string) => Promise<void>;
   /** The user's choice, read from the Daemon's settings each time. */
   policy(): Promise<UpdateSettings>;
   /** "Agora não": this version is set aside until a newer one. */
@@ -119,7 +121,12 @@ export class UpdateController {
   constructor(private readonly d: UpdateDeps) {}
 
   status(): UpdateStatus {
-    return { current: this.d.current, portable: this.d.portable, state: this.step };
+    return {
+      current: this.d.current,
+      portable: this.d.portable,
+      ...(this.d.openPage && { pageOnly: true }),
+      state: this.step,
+    };
   }
 
   private set(step: UpdateStep) {
@@ -177,6 +184,11 @@ export class UpdateController {
     const s = this.step;
     const version = s.step === "available" || s.step === "error" ? s.version : null;
     if (!version) return;
+    if (this.d.openPage) {
+      await this.d.openPage(version);
+      this.set({ step: "idle" });
+      return;
+    }
     const gen = ++this.generation;
     this.set({ step: "downloading", version, percent: null });
     const progress = (percent: number | null) => {

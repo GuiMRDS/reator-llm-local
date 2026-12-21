@@ -2572,6 +2572,16 @@ html.desktop .top {
   background: rgba(7, 8, 10, 0.85);
   backdrop-filter: blur(12px);
 }
+/* macOS: the buttons sit on the left. */
+html.desktop.frame-left .top {
+  padding-right: 0;
+  padding-left: 84px;
+}
+/* Linux: the desktop's own title bar above the page. */
+html.desktop.frame-native .top {
+  -webkit-app-region: no-drag;
+  padding-right: 0;
+}
 html.desktop .top button,
 html.desktop .top .live {
   -webkit-app-region: no-drag;

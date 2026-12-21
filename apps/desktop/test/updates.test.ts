@@ -217,6 +217,21 @@ describe("downloading and installing", () => {
   });
 });
 
+describe("Linux and macOS (ADR-0022)", () => {
+  it("'Baixar' opens the release's page: nothing is downloaded, installed or closed", async () => {
+    const openPage = vi.fn(async () => {});
+    const t = setup({ openPage });
+    await t.c.checkNow();
+    expect(t.c.status()).toMatchObject({ pageOnly: true, state: { step: "available" } });
+    await t.c.download();
+    expect(openPage).toHaveBeenCalledWith("1.2.0");
+    expect(t.m.download).not.toHaveBeenCalled();
+    expect(t.m.launch).not.toHaveBeenCalled();
+    expect(t.m.quit).not.toHaveBeenCalled();
+    expect(t.c.status().state.step).toBe("idle");
+  });
+});
+
 describe("words", () => {
   it("turns GitHub's HTML notes into lines", () => {
     expect(

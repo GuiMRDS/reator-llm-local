@@ -11,10 +11,13 @@ import path from "node:path";
 import { app, ipcMain, net, shell, type IpcMainInvokeEvent } from "electron";
 import { autoUpdater, CancellationToken, type ProgressInfo } from "electron-updater";
 import type { UpdateSettings, UpdateStatus } from "@reator-llm-local/shared";
+import { isNewer } from "./system.ts";
 import { CHECK_EVERY_MS, notesText, UpdateController, type PortableSaver } from "./updates.ts";
 
 /** Where releases are published (electron-builder.yml `publish`). */
 const RELEASES = "https://github.com/GuiMRDS/reator-llm-local/releases/download";
+const LATEST = "https://api.github.com/repos/GuiMRDS/reator-llm-local/releases/latest";
+const PAGE = "https://github.com/GuiMRDS/reator-llm-local/releases/tag";
 /** The first timer check waits for the window and the Daemon to settle. */
 const FIRST_CHECK_MS = 10_000;
 
@@ -109,6 +112,19 @@ function portableSaver(): PortableSaver {
   };
 }
 
+/**
+ * Linux and macOS (ADR-0022): asks GitHub for the newest release and nothing more. Replacing an
+ * unsigned app in place isn't possible on macOS, and a .deb needs the administrator.
+ */
+async function newestRelease(current: string) {
+  const res = await net.fetch(LATEST, { headers: { accept: "application/vnd.github.html+json" } });
+  if (!res.ok) throw new Error(`GitHub respondeu ${res.status}.`);
+  const r = (await res.json()) as { tag_name?: unknown; body_html?: unknown };
+  const version = typeof r.tag_name === "string" ? r.tag_name.replace(/^v/, "") : "";
+  if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version)) throw new Error("O release não diz a versão.");
+  return isNewer(version, current) ? { version, notes: notesText(r.body_html) } : null;
+}
+
 /** Opens the installer as an update (silent, then reopens the app); resolves once it runs. */
 function launchInstaller(file: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -125,10 +141,13 @@ function launchInstaller(file: string): Promise<void> {
 }
 
 export function startUpdates({ urlBase, onStatus }: Options): UpdateController {
-  autoUpdater.autoDownload = false;
-  autoUpdater.autoInstallOnAppQuit = false;
-  autoUpdater.disableWebInstaller = true;
-  autoUpdater.logger = { info() {}, debug() {}, warn: console.warn, error: console.error };
+  const pageOnly = process.platform !== "win32";
+  if (!pageOnly) {
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = false;
+    autoUpdater.disableWebInstaller = true;
+    autoUpdater.logger = { info() {}, debug() {}, warn: console.warn, error: console.error };
+  }
   let token: CancellationToken | null = null;
 
   const controller = new UpdateController({
@@ -136,6 +155,7 @@ export function startUpdates({ urlBase, onStatus }: Options): UpdateController {
     portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE),
     feed: {
       async check() {
+        if (pageOnly) return newestRelease(app.getVersion());
         const r = await autoUpdater.checkForUpdates();
         if (!r?.isUpdateAvailable) return null;
         return { version: r.updateInfo.version, notes: notesText(r.updateInfo.releaseNotes) };
@@ -158,6 +178,9 @@ export function startUpdates({ urlBase, onStatus }: Options): UpdateController {
       },
     },
     saver: portableSaver(),
+    ...(pageOnly && {
+      openPage: (version: string) => shell.openExternal(`${PAGE}/v${version}`),
+    }),
     policy: async () =>
       (await daemonJson<{ updates?: UpdateSettings }>(urlBase, "/api/settings")).updates ?? {
         check: null,

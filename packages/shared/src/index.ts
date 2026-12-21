@@ -674,6 +674,8 @@ export const UpdateStatus = z.object({
   current: AppVersion,
   /** The portable exe: it never replaces itself, the new one is saved to Downloads. */
   portable: z.boolean(),
+  /** Linux and macOS: the app only tells; "Baixar" opens the release's page (ADR-0022). */
+  pageOnly: z.boolean().optional(),
   state: UpdateStep,
 });
 export type UpdateStatus = z.infer<typeof UpdateStatus>;

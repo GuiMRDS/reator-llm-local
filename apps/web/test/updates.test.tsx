@@ -68,6 +68,17 @@ function Screen({
   );
 }
 
+describe("where the app can't replace itself (ADR-0022)", () => {
+  it("offers the release's page, never a download", () => {
+    const card = updateCard({
+      ...status({ step: "available", version: "2.1.0", notes: null }),
+      pageOnly: true,
+    });
+    expect(card?.actions[0]?.label).toBe("Abrir a página do release");
+    expect(card?.body).toContain("não baixa nem instala nada sozinho");
+  });
+});
+
 describe("the first question", () => {
   it("asks once in the desktop app, says what is sent, and saves the answer", async () => {
     const f = fakeBridge(status({ step: "idle" }));
