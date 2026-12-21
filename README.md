@@ -7,7 +7,7 @@
 [![Build](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/build.yml/badge.svg)](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/build.yml)
 [![Licença](https://img.shields.io/github/license/GuiMRDS/reator-llm-local)](LICENSE)
 
-**In English:** Reator LLM Local is a local dashboard (web and Windows desktop app) to watch and control the AI runtimes on your machine — Ollama, LM Studio and llama.cpp — without a terminal. Start and stop runtimes, load and unload models, test a loaded model in one click (first token, tokens per second), plan how a GGUF model fits in your GPU and RAM, see how much disk your models use and remove or recover them, and let coding agents use your local models through an MCP server and a metering gateway. It only listens on 127.0.0.1 and nothing leaves your machine; it only connects out when you ask (recovering a model from Hugging Face) or allow it (checking for a new version). The interface is in Brazilian Portuguese. Licensed under Apache-2.0.
+**In English:** Reator LLM Local is a local dashboard (web and desktop app for Windows, Linux and macOS) to watch and control the AI runtimes on your machine — Ollama, LM Studio and llama.cpp — without a terminal. Start and stop runtimes, load and unload models, test a loaded model in one click (first token, tokens per second), plan how a GGUF model fits in your GPU and RAM, see how much disk your models use and remove or recover them, and let coding agents use your local models through an MCP server and a metering gateway. It only listens on 127.0.0.1 and nothing leaves your machine; it only connects out when you ask (recovering a model from Hugging Face) or allow it (checking for a new version). The interface is in Brazilian Portuguese. Licensed under Apache-2.0.
 
 Painel local (web + desktop) para ver e controlar os runtimes de IA instalados na máquina: Ollama, LM Studio e llama.cpp (este gerenciado pelo próprio Reator, um processo por modelo). Tudo roda na sua máquina: nenhum dado sai dela. O Reator só se conecta para fora quando você pede (recuperar um modelo do Hugging Face) ou permite (verificar se há versão nova: veja [Atualizações](#atualizações)).
 
@@ -23,26 +23,38 @@ Painel local (web + desktop) para ver e controlar os runtimes de IA instalados n
 
 ## Baixar
 
-**[Última versão](https://github.com/GuiMRDS/reator-llm-local/releases/latest)** (a partir da 1.0.1), com dois arquivos:
+**[Última versão](https://github.com/GuiMRDS/reator-llm-local/releases/latest)** (Linux e macOS a partir da 2.0.0). Escolha o arquivo do seu sistema:
 
-- **Instalador** (`Reator-LLM-Local-Setup-<versão>.exe`): instala só para o seu usuário, sem pedir administrador, com atalhos no menu Iniciar e na área de trabalho.
-- **Portátil** (`Reator-LLM-Local-<versão>-portatil.exe`): roda sem instalar. Usa a mesma pasta de dados do instalado, então os dois veem o mesmo histórico.
+| Sistema                                    | Arquivo                                        | Como usar                                                                                                                                             |
+| ------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Windows** (recomendado)                  | `Reator-LLM-Local-Setup-<versão>.exe`          | Instala só para o seu usuário, sem pedir administrador, com atalhos no menu Iniciar e na área de trabalho.                                            |
+| Windows, sem instalar                      | `Reator-LLM-Local-<versão>-portatil.exe`       | Roda direto. Usa a mesma pasta de dados do instalado, então os dois veem o mesmo histórico.                                                           |
+| **Ubuntu e Debian**                        | `Reator-LLM-Local-<versão>-linux-x64.deb`      | Abra com a Central de Programas, ou `sudo apt install ./<arquivo>.deb`. Só o instalador do sistema pede a senha; o Reator nunca pede.                 |
+| Outros Linux                               | `Reator-LLM-Local-<versão>-linux-x64.AppImage` | `chmod +x <arquivo>` e abra. No Ubuntu 24.04 ou mais novo, use o `.deb`: o sistema não deixa um AppImage usar o sandbox, e o Reator não abre sem ele. |
+| **macOS, Apple Silicon** (M1 ou mais novo) | `Reator-LLM-Local-<versão>-mac-arm64.dmg`      | Arraste o Reator para Aplicativos.                                                                                                                    |
+| **macOS, Intel**                           | `Reator-LLM-Local-<versão>-mac-x64.dmg`        | Arraste o Reator para Aplicativos.                                                                                                                    |
 
-**Desinstalar:** em Configurações → Aplicativos → Aplicativos instalados → Reator LLM Local. Seu histórico e suas configurações ficam guardados para uma próxima instalação, a não ser que você marque **Apagar também meu histórico**. Modelos e runtimes nunca são apagados.
+**Desinstalar no Linux e no macOS:** remova o pacote (`sudo apt remove reator-llm-local`), apague o AppImage, ou mova o app para o Lixo. Seus dados ficam: para apagá-los também, apague a pasta de [Arquivos que o app grava](#arquivos-que-o-app-grava).
+
+**Desinstalar no Windows:** em Configurações → Aplicativos → Aplicativos instalados → Reator LLM Local. Seu histórico e suas configurações ficam guardados para uma próxima instalação, a não ser que você marque **Apagar também meu histórico**. Modelos e runtimes nunca são apagados.
 
 **Atualizações:** na primeira abertura o app pergunta se pode verificar se há versão nova. Veja [Atualizações](#atualizações).
 
-Cada release traz o `SHA256SUMS.txt`. Para conferir o arquivo baixado: `Get-FileHash .\Reator-LLM-Local-Setup-<versão>.exe` no PowerShell deve dar o mesmo hash.
+Cada release traz o `SHA256SUMS.txt`. Para conferir o arquivo baixado: `Get-FileHash .\Reator-LLM-Local-Setup-<versão>.exe` no PowerShell, `sha256sum <arquivo>` no Linux ou `shasum -a 256 <arquivo>` no macOS deve dar o mesmo hash.
 
 **Requisitos**
 
 - **Windows 11**, 64 bits (x64). No Windows 10 64 bits deve funcionar, mas ainda não foi testado.
+- **Linux** de 64 bits (x64). Testado no Ubuntu 24.04, no CI.
+- **macOS** com Apple Silicon, testado no CI. O pacote para Intel é gerado e conferido, mas ainda não foi aberto num Mac Intel.
 - Pelo menos um runtime instalado: **[Ollama](https://ollama.com)**, **[LM Studio](https://lmstudio.ai)** ou o **[llama.cpp](https://github.com/ggml-org/llama.cpp)** (`llama-server`). O Reator não instala nem baixa runtimes.
 
 > [!WARNING]
-> **O executável ainda não é assinado.** Na primeira vez, o SmartScreen pode mostrar "O Windows protegeu o computador": clique em **Mais informações → Executar assim mesmo**.
+> **O app ainda não é assinado.** No Windows, na primeira vez, o SmartScreen pode mostrar "O Windows protegeu o computador": clique em **Mais informações → Executar assim mesmo**.
 >
 > Com o **Controle Inteligente de Aplicativos** ligado (Segurança do Windows → Controle de aplicativos e navegador), o Windows decide pela reputação de cada arquivo e **pode bloquear** um executável sem assinatura sem opção de abrir ("Uma política de Controle de Aplicativo bloqueou este arquivo"). Na máquina de referência, com essa proteção ligada, o Reator baixado abriu normalmente, mas o Electron usado por `npm run desktop` é bloqueado. Se o Reator for bloqueado, rode pelo código-fonte e use o navegador: com o [Node 24](https://nodejs.org), `npm install` e `npm start`, e abra http://127.0.0.1:4317 (a mesma interface, só sem a bandeja). Não desligue essa proteção por causa do Reator: ela só volta reinstalando o Windows.
+>
+> No macOS, na primeira vez, o sistema diz que não conseguiu verificar o app. Tente abrir, vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**. É uma vez só.
 >
 > A assinatura do executável está a caminho: veja o [ROADMAP](docs/ROADMAP.md).
 
@@ -55,6 +67,7 @@ A partir da 1.1.0, o app desktop pergunta na primeira abertura: **Verificar se h
 - **Nada é baixado nem instalado sem um clique seu.** Quando há versão nova aparecem **Baixar** e **Agora não** (pula essa versão). Baixado e conferido (SHA-512), aparecem **Reiniciar e atualizar** e **Depois**. O Reator espera terminar um carregamento ou um Teste de modelo antes de reiniciar, nunca desliga um runtime e mantém seu histórico e suas configurações.
 - **Versão portátil:** ela não pode se substituir enquanto roda. **Baixar** salva a nova em Downloads, conferida pelo `SHA256SUMS.txt`, e abre a pasta; feche esta e abra a nova.
 - **Controle Inteligente de Aplicativos:** como o instalador ainda não é assinado, o Windows pode bloquear a atualização. O Reator continua aberto na versão atual e explica o que houve; baixe a versão nova quando ela for assinada, ou rode pelo código-fonte. Não desligue essa proteção.
+- **No Linux e no macOS** o Reator só avisa: o botão abre a página do release, e você instala por cima. Seus dados continuam.
 - O navegador (`npm start`) não tem atualização: atualize com `git pull` e `npm install`.
 
 ## Funções
@@ -122,7 +135,7 @@ A mesma interface, abaixo de 900 px de largura. Por enquanto o Reator só respon
 
 ## Rodar pelo código-fonte
 
-Requer o Node 24 e o Windows 11 (as métricas de GPU, disco e processos usam contadores do Windows; em outros sistemas, só CPU e RAM). Rodar em qualquer máquina, como Linux, macOS e servidores, com acesso pela rede opcional, está decidido no [ADR-0008](docs/adr/0008-any-machine-server-optional.md) e está no [ROADMAP](docs/ROADMAP.md).
+Requer o Node 24, no Windows 11, no Linux ou no macOS. O acesso pela rede, opcional, está decidido no [ADR-0008](docs/adr/0008-any-machine-server-optional.md) e está no [ROADMAP](docs/ROADMAP.md).
 
 ```sh
 npm install
@@ -131,6 +144,10 @@ npm run desktop    # app Electron: usa o daemon se já estiver rodando, senão i
 ```
 
 **Desktop e bandeja.** Fechar a janela só a esconde: o app fica na bandeja do Windows (ícone do Reator) e segue medindo métricas e histórico. Clique no ícone para abrir de novo; **Sair**, no menu da bandeja, encerra o app e o daemon que ele iniciou.
+
+No macOS o ícone fica na barra de menus, e clicar no Dock também reabre a janela. No Linux, se a sua área de trabalho não mostra ícones de bandeja (o GNOME precisa de uma extensão), fechar minimiza em vez de esconder, e **Sair** fica no menu **Reator** da janela.
+
+**Runtime que roda como serviço do sistema.** O instalador do Ollama no Linux o deixa como serviço do `systemd`. O Reator mostra, mede e carrega modelos nele, mas não o desliga, porque isso pediria a senha de administrador, que ele nunca pede; a tela explica. O mesmo vale para serviços do `launchd` no macOS ([ADR-0019](docs/adr/0019-platform-seam.md)).
 
 **Nada de janelas de terminal.** Ligar um runtime, carregar ou descarregar modelos roda tudo em segundo plano: o daemon dá ao runtime um console oculto, herdado por tudo que ele inicia.
 
@@ -161,9 +178,9 @@ O **Gateway** deixa agentes de código (Claude Code, OpenCode, Aider, Continue, 
 
 O Reator liga o `llama-server` do llama.cpp ele mesmo, um processo por modelo carregado, para você escolher como o modelo ocupa a memória ([ADR-0014](docs/adr/0014-llamacpp-managed-runtime.md), [ADR-0015](docs/adr/0015-memory-assistant.md)).
 
-1. **Tenha um llama-server.** O Reator não baixa programas: instale com `winget install ggml.llamacpp` ou aponte um que você já tenha. Com o **Controle Inteligente de Aplicativos** do Windows ligado, o build oficial (não assinado) é bloqueado; aponte então o build assinado que vem com o LM Studio: `%USERPROFILE%\.lmstudio\extensions\backends\llama.cpp-win-x86_64-vulkan-avx2-<versão>\llama-server.exe`.
-2. **Configurar**, no cartão do llama.cpp na aba Controle: o caminho do `llama-server` (vazio = procurar no PATH e na pasta do winget) e as pastas com seus arquivos `.gguf`.
-3. **Assistente de memória** (o ícone de camadas ao lado de Testar): lê o arquivo GGUF e a memória livre e propõe **perfis de execução**, do mais rápido ao mais econômico — **Tudo na GPU**, **Experts na RAM** (modelos MoE: a atenção na GPU, os experts na RAM), **Parcial** (parte das camadas na GPU) e **Experts no disco** (roda com pouca RAM, mas muito devagar) — com a VRAM e a RAM estimadas, a velocidade esperada (alta, média, baixa) e o comando exato do `llama-server` para ver e copiar. O contexto começa no **máximo do modelo**; se não couber inteiro na GPU, o Assistente explica e oferece **o maior contexto que cabe** (ou escolha 32k a 4k). Se quiser, o cache KV menor (q8_0). Nunca propõe passar da memória livre menos uma margem (0,5 GB + 5% da VRAM, 2 GB de RAM); se nada couber, diz quanto falta. Perfis que ocupam mais da metade da RAM livre pedem confirmação.
+1. **Tenha um llama-server.** O Reator não baixa programas: instale com `winget install ggml.llamacpp` (no Linux e no macOS, `brew install llama.cpp`) ou aponte um que você já tenha. Com o **Controle Inteligente de Aplicativos** do Windows ligado, o build oficial (não assinado) é bloqueado; aponte então o build assinado que vem com o LM Studio: `%USERPROFILE%\.lmstudio\extensions\backends\llama.cpp-win-x86_64-vulkan-avx2-<versão>\llama-server.exe`.
+2. **Configurar**, no cartão do llama.cpp na aba Controle: o caminho do `llama-server` (vazio = procurar no PATH e na pasta do winget ou do Homebrew) e as pastas com seus arquivos `.gguf`.
+3. **Assistente de memória** (o ícone de camadas ao lado de Testar): lê o arquivo GGUF e a memória livre e propõe **perfis de execução**, do mais rápido ao mais econômico — **Tudo na GPU**, **Experts na RAM** (modelos MoE: a atenção na GPU, os experts na RAM), **Parcial** (parte das camadas na GPU) e **Experts no disco** (roda com pouca RAM, mas muito devagar) — com a VRAM e a RAM estimadas, a velocidade esperada (alta, média, baixa) e o comando exato do `llama-server` para ver e copiar. O contexto começa no **máximo do modelo**; se não couber inteiro na GPU, o Assistente explica e oferece **o maior contexto que cabe** (ou escolha 32k a 4k). Se quiser, o cache KV menor (q8_0). Nunca propõe passar da memória livre menos uma margem (0,5 GB + 5% da VRAM, 2 GB de RAM); se nada couber, diz quanto falta. Perfis que ocupam mais da metade da RAM livre pedem confirmação. Nos Macs com Apple Silicon, CPU e GPU usam a mesma memória: o Assistente faz uma conta só e não propõe dividir o modelo ([ADR-0020](docs/adr/0020-unified-memory.md)).
 4. **Carregar com este perfil** inicia o processo do modelo (não há "Ligar"); **Testar agora** mede os tokens/s reais, que aparecem ao lado do estimado da próxima vez e corrigem as estimativas desta máquina. O **Carregar** da lista usa o último perfil que você escolheu; sem nenhum, carrega no contexto máximo se o modelo couber inteiro na GPU, senão abre o Assistente. **Descarregar** encerra o processo; **Desligar** encerra todos. Fechar o app não desliga nada.
 
 **Contexto sem limite por padrão** ([ADR-0017](docs/adr/0017-full-context-by-default.md)): o Reator não corta o contexto dos modelos. No Ollama (quando o Reator o liga) e no LM Studio, cada modelo usa o contexto máximo dele; para limitar, use **Configurar** no cartão do Runtime → "Contexto" (até 32k, 16k, 8k ou 4k tokens). Um contexto grande ocupa mais memória.
@@ -199,6 +216,15 @@ Ferramentas de leitura: `get_status`, `list_models`, `get_resources`, `list_serv
 
 ### Arquivos que o app grava
 
+Os caminhos abaixo são do Windows. Nos outros sistemas:
+
+|                                                | Linux                                   | macOS                                                                                                                                    |
+| ---------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Dados (`%LOCALAPPDATA%\reator-llm-local\`)     | `~/.local/share/reator-llm-local/`      | `~/Library/Application Support/reator-llm-local/`, com um `trash.json` a mais: onde foi parar cada modelo que o Reator moveu para o Lixo |
+| Logs dos runtimes (`%TEMP%\reator-llm-local\`) | `~/.local/state/reator-llm-local/logs/` | `~/Library/Logs/reator-llm-local/`                                                                                                       |
+
+No Linux valem também `XDG_DATA_HOME` e `XDG_STATE_HOME`.
+
 | Onde                                               | O quê                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `%LOCALAPPDATA%\reator-llm-local\`                 | `cache.json` (última lista de modelos de cada runtime), `activity.json` (histórico, últimos 200 eventos), `servers.json` (endereços de servidores que você adicionou), `settings.json` (o nível do MCP, o Gateway, o llama.cpp: caminho e pastas, o limite de contexto e a escolha das atualizações), `usage.json` (os números dos pedidos pelo Gateway, nunca o texto), `removed.json` (os Removidos: modelos que saíram do disco, com o comando para baixar de novo), `llamacpp.json` (os `llama-server` que o Reator iniciou: modelo, porta, perfil) e `profiles.json` (o que cada perfil do Assistente de memória fez nesta máquina: carregou ou falhou, e os tokens/s medidos). |
@@ -207,7 +233,7 @@ Ferramentas de leitura: `get_status`, `list_models`, `get_resources`, `list_serv
 
 O projeto se chamava **LLM Local**: na primeira execução depois da troca de nome, a pasta antiga `%LOCALAPPDATA%\llm-local` é movida para a nova, sem perder histórico nem cache.
 
-Apagar `activity.json` ou usar **Limpar histórico** zera o histórico. Nenhum arquivo dos seus modelos ou dos runtimes é tocado: só o botão **Apagar** da aba Armazenamento apaga um modelo, depois que você confirma (Ollama pela própria API; arquivos GGUF vão para a Lixeira).
+Apagar `activity.json` ou usar **Limpar histórico** zera o histórico. Nenhum arquivo dos seus modelos ou dos runtimes é tocado: só o botão **Apagar** da aba Armazenamento apaga um modelo, depois que você confirma (Ollama pela própria API; arquivos GGUF vão para a Lixeira do sistema, ou o Lixo no macOS).
 
 ### Se algo der errado
 
@@ -218,6 +244,9 @@ Apagar `activity.json` ou usar **Limpar histórico** zera o histórico. Nenhum a
 - **Atualização: "A versão X não foi instalada"** — o Controle Inteligente de Aplicativos bloqueou o instalador novo, que ainda não é assinado. Abrir pela pasta também é recusado, porque o Windows decide pelo arquivo. Continue na versão atual, que segue funcionando; a próxima pode passar.
 - **llama.cpp: "O Windows bloqueou este llama-server"** — o Controle Inteligente de Aplicativos recusa executáveis não assinados, como os builds oficiais do llama.cpp. Em **Configurar**, aponte o `llama-server.exe` assinado do LM Studio (caminho acima). Desligar essa proteção também resolve, mas ela só volta reinstalando o Windows.
 - **llama.cpp: "Sem memória para este perfil"** — o modelo não coube como o perfil previa: abra o Assistente de memória e escolha um perfil mais econômico (a falha fica registrada ao lado do perfil). O que o `llama-server` escreveu está em `%TEMP%\reator-llm-local\llama-server-<porta>.stderr.log`.
+- **Linux: o Reator em AppImage diz para instalar o `.deb`** — o Ubuntu 24.04 ou mais novo não deixa um AppImage usar o sandbox do Chromium. O `.deb` registra essa permissão.
+- **macOS: o llama.cpp é bloqueado** — um `llama-server` baixado pelo navegador fica em quarentena. Instale com `brew install llama.cpp`.
+- **macOS: "não deixou o Reator tirar o arquivo do Lixo"** — abra o Lixo no Finder e use **Colocar de volta**.
 - **LM Studio não liga** — na máquina de referência, `lms server start` falha por um `llmster-pid.lock` antigo do próprio LM Studio (o app não mexe nele). Enquanto isso, ligue o servidor pelo próprio LM Studio: o painel detecta o servidor ligado e mostra os modelos.
 
 ## Desenvolvimento
@@ -225,21 +254,22 @@ Apagar `activity.json` ou usar **Limpar histórico** zera o histórico. Nenhum a
 ```sh
 npm run dev:daemon        # daemon com reload (tsx watch)
 npm run dev:web           # Vite em http://localhost:5173, com proxy de /api para o daemon
-npm test                  # testes: lógica, daemon, telas e, no Windows, processos e métricas reais
+npm test                  # testes: lógica, daemon, telas processos e métricas reais do sistema em que rodam
 npm run test:integration  # contra o Ollama real: liga, carrega, descarrega, desliga
 npm run typecheck
 npm run lint
 npm run format            # Prettier (format:check só confere)
 npm run build             # web + daemon (o desktop compila no npm run desktop)
-npm run dist              # instalador e versão portátil em release/ (electron-builder)
+npm run dist              # os pacotes do sistema em que roda, em release/ (electron-builder)
 ```
 
-**Testes:** regras de apresentação e o hook da web; Supervisor, Providers (contra HTTP falso com respostas reais gravadas), métricas e histórico no core; API do daemon e o MCP (com o cliente oficial do SDK); **testes de tela** que renderizam os componentes e os usam como um usuário; e, só no Windows, testes com **processos reais** (runtime fora da árvore do daemon) e o **laço real de métricas**.
+**Testes:** regras de apresentação e o hook da web; Supervisor, Providers (contra HTTP falso com respostas reais gravadas), métricas e histórico no core; API do daemon e o MCP (com o cliente oficial do SDK); **testes de tela** que renderizam os componentes e os usam como um usuário; e, em cada sistema, testes com **processos reais** (runtime fora da árvore do daemon) e as **métricas reais**.
 
 **Qualidade automática:**
 
 - a cada commit, Husky + lint-staged rodam ESLint (`--max-warnings=0`) e Prettier nos arquivos alterados;
-- a cada pull request, o [GitHub Actions](.github/workflows/) roda no Windows (Node 24), um workflow por verificação: tipos, lint, formatação, testes e build.
+- a cada pull request, o [GitHub Actions](.github/workflows/) roda no Windows, no Ubuntu e no macOS (Node 24), um workflow por verificação: tipos, lint, formatação, testes e build;
+- PRs que mexem nos pacotes também os instalam e abrem numa máquina limpa de cada sistema.
 
 Variáveis: `REATOR_LLM_LOCAL_PORT` (padrão 4317), `OLLAMA_MODELS`, `REATOR_LLM_LOCAL_WEB_DIR`, `REATOR_LLM_LOCAL_DAEMON` (desktop), `INTEGRATION=1` (testes contra o Ollama real). Os nomes antigos `LLM_LOCAL_*` continuam aceitos.
 

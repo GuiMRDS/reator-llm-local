@@ -55,3 +55,7 @@ The user asked to get deleted models back from the Histórico, not only to copy 
 - **Windows stays behind the seam:** `CommandRunner.recycled(dirs)` and `unrecycle(files)`; the fake runner keeps an in-memory bin.
 
 This replaces "Downloading GGUFs from Hugging Face in the Reator" under Considered Options: the repository is now read from the GGUF header or confirmed by the user before deleting, so it is known in most cases; the download manager is small (one file at a time, `.part` + rename), and gated models simply fail with the reason.
+
+## Amendment: the trash on Linux and macOS (2.0)
+
+"Recycle Bin" here means the system's own trash: the freedesktop trash on Linux, the Trash on macOS (ADR-0021). The promises are the same: never deleted for good, never over an existing file, only by the user.
