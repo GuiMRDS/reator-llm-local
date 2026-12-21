@@ -1,9 +1,9 @@
-# On a v* tag: the five checks, the installer and the portable exe, the clean-machine test
-# (without Ollama, so a download outside this repository can't hold a release back), SHA-256 of
-# each file, then a published GitHub Release with the files, the update feed (latest.yml and the
+# On a v* tag, all or nothing for the three systems: each one runs the checks, builds its
+# packages and tests them on a clean machine (without Ollama, so a download outside this
+# repository can't hold a release back). Only when the three pass, one job writes the SHA-256 of
+# every file, creates a draft with the files, the Windows update feed (latest.yml and the
 # installer's .blockmap, ADR-0018), SHA256SUMS.txt and the notes from CHANGELOG.md (ADR-0007),
-# checked by downloading them back before the draft goes public.
-# Nothing is published if any step fails. No code signing yet.
+# downloads them back to check, and makes the release public. No code signing yet.
 name: Release
 
 on:
@@ -11,15 +11,15 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Release
+  windows:
+    name: Release (Windows)
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -50,12 +50,111 @@ jobs:
             -Setup "release/Reator-LLM-Local-Setup-$env:VERSION.exe" `
             -Portable "release/Reator-LLM-Local-$env:VERSION-portatil.exe" `
             -OutDir smoke-out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-windows
+          path: smoke-out/
+          retention-days: 30
+
+  linux:
+    name: Release (Ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist
+      - name: Virtual screen
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb xauth openbox wmctrl imagemagick dbus-x11
+      - name: Clean-machine test
+        run: ./scripts/on-virtual-screen.sh node scripts/packages-smoke.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux
+          path: |
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-linux
+          path: smoke-out/
+          retention-days: 30
+
+  macos:
+    name: Release (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist
+      - name: Clean-machine test
+        run: node scripts/packages-smoke.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-macos
+          path: |
+            release/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-macos
+          path: smoke-out/
+          retention-days: 30
+
+  publish:
+    name: Publish
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
       - name: Hashes and notes
         shell: bash
         run: |
           cd release
-          sha256sum "Reator-LLM-Local-Setup-$VERSION.exe" "Reator-LLM-Local-$VERSION-portatil.exe" \
-            "Reator-LLM-Local-Setup-$VERSION.exe.blockmap" latest.yml > SHA256SUMS.txt
+          files=(
+            "Reator-LLM-Local-Setup-$VERSION.exe"
+            "Reator-LLM-Local-$VERSION-portatil.exe"
+            "Reator-LLM-Local-$VERSION-linux-x64.deb"
+            "Reator-LLM-Local-$VERSION-linux-x64.AppImage"
+            "Reator-LLM-Local-$VERSION-mac-arm64.dmg"
+            "Reator-LLM-Local-$VERSION-mac-x64.dmg"
+            "Reator-LLM-Local-Setup-$VERSION.exe.blockmap"
+            latest.yml
+          )
+          ls -l
+          # Exactly these, no more and no fewer.
+          test "$(ls | wc -l)" -eq "${#files[@]}"
+          sha256sum "${files[@]}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
           cd ..
           node -e '
@@ -73,7 +172,7 @@ jobs:
               body, "",
               "### SHA-256", "",
               "| Arquivo | SHA-256 |", "| --- | --- |", ...sums, "",
-              "Confira com `Get-FileHash <arquivo>` no PowerShell. O executável ainda não é assinado: veja \"Baixar\" no README.",
+              "Confira com `Get-FileHash <arquivo>` no PowerShell, `sha256sum <arquivo>` no Linux ou `shasum -a 256 <arquivo>` no macOS. O app ainda não é assinado: veja \"Baixar\" no README.",
             ].join("\n"));
           '
           cat release-notes.md
@@ -84,12 +183,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            "release/Reator-LLM-Local-Setup-$VERSION.exe" \
-            "release/Reator-LLM-Local-$VERSION-portatil.exe" \
-            "release/Reator-LLM-Local-Setup-$VERSION.exe.blockmap" \
-            release/latest.yml \
-            release/SHA256SUMS.txt \
+          gh release create "$GITHUB_REF_NAME" release/* \
             --title "Reator LLM Local $VERSION" \
             --notes-file release-notes.md \
             --verify-tag \
@@ -103,9 +197,7 @@ jobs:
           gh release download "$GITHUB_REF_NAME" --dir downloaded
           cd downloaded
           ls -l
-          test -f "Reator-LLM-Local-Setup-$VERSION.exe"
-          test -f "Reator-LLM-Local-$VERSION-portatil.exe"
-          test "$(wc -l < SHA256SUMS.txt)" -eq 4
+          cmp SHA256SUMS.txt ../release/SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           # What an installed app will download: latest.yml still names this installer and its
           # SHA-512 after the round trip through the Release.
@@ -115,9 +207,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: installer-smoke
-          path: smoke-out/
-          retention-days: 30

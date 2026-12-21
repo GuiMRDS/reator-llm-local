@@ -12,6 +12,7 @@ on:
       - "apps/web/src/**/*update*"
       - "apps/web/src/**/Updates.tsx"
       - "scripts/update-e2e.mjs"
+      - "scripts/lib/**"
       - ".github/workflows/update-e2e.yml"
   workflow_dispatch:
     inputs:

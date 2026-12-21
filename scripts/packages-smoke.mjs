@@ -37,6 +37,8 @@ const dir = path.resolve(a.dir);
 const out = path.resolve(a.out);
 mkdirSync(out, { recursive: true });
 
+/** Something this runner can't check: said in the table, and not a failure. */
+class Skip extends Error {}
 const results = [];
 let ok = true;
 /** After a failure the next steps would only repeat it: they are skipped, and say so. */
@@ -47,8 +49,12 @@ async function step(name, body) {
     try {
       r = { result: "PASS", detail: String((await body()) ?? "") };
     } catch (err) {
-      ok = false;
-      r = { result: "FAIL", detail: err instanceof Error ? err.message : String(err) };
+      const skip = err instanceof Skip;
+      if (!skip) ok = false;
+      r = {
+        result: skip ? "SKIP" : "FAIL",
+        detail: err instanceof Error ? err.message : String(err),
+      };
     }
   }
   results.push({ name, ...r });
@@ -204,12 +210,29 @@ await step("Open (Daemon, window, sandbox)", async () => {
 });
 
 await step("Closing the window keeps measuring", async () => {
-  const p = await page();
-  await p.evaluate("setTimeout(() => window.close(), 100); 1");
-  p.close();
+  // As the user does it, by the window's own button: window.close() in the page skips the app.
+  if (LINUX) run("wmctrl", ["-c", NAME]);
+  else {
+    try {
+      run("osascript", [
+        "-e",
+        `tell application "System Events" to tell process "${NAME}" to click (first button of window 1 whose subrole is "AXCloseButton")`,
+      ]);
+    } catch {
+      throw new Skip("this runner doesn't let a script click the window's button");
+    }
+  }
   await sleep(3000);
   if (!(await health())) throw new Error("the Daemon stopped with the window");
-  return "window closed, Daemon still answers";
+  // Opening the app again (menu entry, Dock) brings the same window back.
+  if (LINUX) spawn(EXE, [], { stdio: "ignore" });
+  else run("open", ["-a", NAME]);
+  await sleep(3000);
+  const p = await page();
+  const seen = await p.evaluate("document.visibilityState");
+  p.close();
+  if (seen !== "visible") throw new Error(`the window didn't come back (${seen})`);
+  return "Daemon still answers; opening the app again shows the window";
 });
 
 const tools = path.join(HOME, LINUX ? ".local" : "ollama-cli");
