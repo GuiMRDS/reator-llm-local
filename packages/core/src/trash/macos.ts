@@ -30,37 +30,33 @@ type Entry = z.infer<typeof Entry>;
 
 const MAX_ENTRIES = 500;
 
-/** Trashes one file (argv, never the script's text) and prints where it went, as JSON. */
-const SCRIPT = `
-ObjC.import("Foundation");
-function run(argv) {
-  const url = $.NSURL.fileURLWithPath(argv[0]);
-  const went = Ref();
-  const error = Ref();
-  const ok = $.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError(url, went, error);
-  return JSON.stringify(
-    ok
-      ? { path: ObjC.unwrap(went[0].path) }
-      : { error: ObjC.unwrap(error[0].localizedDescription) || "erro desconhecido" },
-  );
-}`;
+/**
+ * Trashes one file (argv, never the script's text) and prints where it went. AppleScript and
+ * not JavaScript: osascript's JavaScript crashes on methods that answer through two objects.
+ */
+const SCRIPT = `use framework "Foundation"
+use scripting additions
+on run argv
+  set theURL to current application's NSURL's fileURLWithPath:(item 1 of argv)
+  set theManager to current application's NSFileManager's defaultManager()
+  set {ok, went, problem} to theManager's trashItemAtURL:theURL resultingItemURL:(reference) |error|:(reference)
+  if ok as boolean then return (went's |path|()) as text
+  error (problem's localizedDescription()) as text
+end run`;
 
 /** Moves one file to the Trash and answers its new path. */
 export function trashItem(file: string): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
       "/usr/bin/osascript",
-      ["-l", "JavaScript", "-e", SCRIPT, file],
+      ["-e", SCRIPT, file],
       { timeout: 30_000 },
       (err, stdout, stderr) => {
-        try {
-          const r = JSON.parse(String(stdout)) as { path?: string; error?: string };
-          if (r.path) return resolve(r.path);
-          reject(new Error(`Não foi possível mover para o Lixo: ${r.error}`));
-        } catch {
-          const why = String(stderr).trim() || err?.message || "o sistema não respondeu";
-          reject(new Error(`Não foi possível mover para o Lixo: ${why}`));
-        }
+        const went = stdout.replace(/\n$/, "");
+        if (!err && went.startsWith("/")) return resolve(went);
+        const why =
+          stderr.trim() || (err?.signal ? `osascript: ${err.signal}` : "o sistema não respondeu");
+        reject(new Error(`Não foi possível mover para o Lixo: ${why}`));
       },
     );
   });
