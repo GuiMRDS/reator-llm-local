@@ -3666,3 +3666,111 @@ p.intg-ro[data-level="control"] svg {
     min-width: 120px;
   }
 }
+
+/* The same in a browser tab, which keeps no room for native buttons and so runs out later. */
+@media (min-width: 901px) and (max-width: 1380px) {
+  .brand small,
+  .ram .label {
+    display: none;
+  }
+  .ram {
+    min-width: 150px;
+  }
+  .activity {
+    min-width: 120px;
+  }
+}
+/* Towards the smallest window (900 px) the memory bar goes too: it is in Desempenho. */
+@media (min-width: 901px) and (max-width: 1200px) {
+  .top {
+    gap: 12px;
+  }
+  .ram {
+    display: none;
+  }
+  .activity-last {
+    display: none;
+  }
+  .tabs .chip {
+    padding: 6px 9px;
+  }
+  html.desktop .activity {
+    min-width: 0;
+    flex: none;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1020px) {
+  html.desktop .top {
+    gap: 8px;
+  }
+  html.desktop .tabs {
+    margin-left: 0;
+  }
+  html.desktop .tabs .chip {
+    padding: 6px;
+  }
+}
+
+/* Desempenho in one column: the two parts keep their height and scroll in the panel, instead
+   of being squeezed over each other. */
+@media (max-width: 1100px) {
+  .perf2 {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-2) transparent;
+  }
+  .perf-col {
+    flex: none;
+  }
+  .perf-col + .perf-col {
+    padding-left: 0;
+  }
+  .perf-col .stage,
+  .perf-col .stage-graphs {
+    flex: none;
+  }
+  .perf-col .pc-plot {
+    height: 150px;
+    min-height: 150px;
+    flex: none;
+  }
+}
+
+.activity-last {
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* Runtime card: the note keeps clear of the buttons, and the count of models is never cut. */
+.core-foot {
+  padding-top: 10px;
+}
+.view-control .core-foot .btn {
+  padding: 0 13px;
+  gap: 7px;
+}
+.view-control .core-foot {
+  gap: 8px;
+}
+.core-meta {
+  white-space: nowrap;
+}
+.core[data-s="not_installed"] .core-meta {
+  white-space: normal;
+}
+/* Short windows: the note takes the gauge's room, so the list of models keeps its own. */
+@media (max-height: 800px) {
+  .view-control .core:has(.core-service) .gauge {
+    width: 84px;
+    height: 84px;
+  }
+  .view-control .core:has(.core-service) .gauge-center b {
+    font-size: 18px;
+  }
+  .view-control .core:has(.core-service) .gauge-center span {
+    font-size: 7px;
+    letter-spacing: 0.04em;
+  }
+}
