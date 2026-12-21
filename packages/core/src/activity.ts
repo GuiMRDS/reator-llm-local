@@ -10,6 +10,7 @@ import {
   type RuntimeUsage,
   type RuntimeView,
 } from "@reator-llm-local/shared";
+import { LIXEIRA, ofTrash, type TrashWords } from "./trash/index.ts";
 
 /** A file saved by Notepad or PowerShell 5.1 starts with a BOM, which JSON.parse rejects. */
 const stripBom = (text: string) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
@@ -157,12 +158,15 @@ export interface DiskRecord {
  * "qwen3:8b apagado do disco · 5,2 GB", "qwen3:8b baixado de novo · 5,2 GB",
  * "x.gguf recuperado da Lixeira · 18,6 GB", "x.gguf baixado de novo do Hugging Face · 4,7 GB".
  */
-export function diskChange(r: DiskRecord): Omit<ActivityEvent, "id" | "at"> {
+export function diskChange(
+  r: DiskRecord,
+  trash: TrashWords = LIXEIRA,
+): Omit<ActivityEvent, "id" | "at"> {
   const what =
     r.kind === "deleted"
       ? "apagado do disco"
       : r.kind === "recovered" && r.how === "recycle"
-        ? "recuperado da Lixeira"
+        ? `recuperado ${ofTrash(trash)}`
         : r.kind === "recovered" && r.how === "download"
           ? "baixado de novo do Hugging Face"
           : "baixado de novo";
@@ -305,6 +309,8 @@ export interface ActivityLogOptions {
   /** Oldest events beyond this are dropped. */
   max?: number;
   now?: () => Date;
+  /** What the system calls its trash; default "Lixeira". */
+  trash?: TrashWords;
 }
 
 /** A Runtime counts as busy above these (GPU for inference, CPU for CPU-only setups). */
@@ -491,7 +497,7 @@ export function createActivityLog(opts: ActivityLogOptions = {}): ActivityLog {
     },
     recordDisk(record) {
       const at = now().toISOString();
-      events = [{ ...diskChange(record), id: ++seq, at }, ...events].slice(0, max);
+      events = [{ ...diskChange(record, opts.trash), id: ++seq, at }, ...events].slice(0, max);
       publish();
     },
     recordAgentAction(record) {

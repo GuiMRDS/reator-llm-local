@@ -25,6 +25,7 @@ export {
   type SpawnOptions,
   runtimeLogFile,
 } from "./command-runner.ts";
+export { systemTrash, type SystemTrashOptions, type Trash } from "./trash/index.ts";
 export * from "./adapters/index.ts";
 export * from "./metrics.ts";
 export * from "./metrics-linux.ts";

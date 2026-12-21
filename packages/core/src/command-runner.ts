@@ -4,7 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { nameKey, pathKey } from "./paths.ts";
 import type { RuntimeService } from "@reator-llm-local/shared";
-import { listRecycled, restoreRecycled, type RecycledFile } from "./recycle-bin.ts";
+import type { RecycledFile } from "./recycle-bin.ts";
+import { systemTrash, type Trash } from "./trash/index.ts";
 import { exeOfPid, listProcesses, serviceOfPid } from "./unix-processes.ts";
 
 export interface RunResult {
@@ -63,13 +64,13 @@ export interface CommandRunner {
    */
   serviceOf(exes: string[]): Promise<RuntimeService | null>;
   /**
-   * Moves files to the Recycle Bin (ADR-0016), never deleting them for good. Only `.gguf`
-   * files; throws when one can't be moved, or where there is no Recycle Bin yet.
+   * Moves files to the system's trash (ADR-0016, ADR-0021), never deleting them for good. Only
+   * `.gguf` files; throws when one can't be moved.
    */
   recycle(files: string[]): Promise<void>;
   /**
-   * The `.gguf` files in the Recycle Bin that came from inside `dirs`, newest deletion first
-   * (ADR-0016, recovering a model). Empty where there is no Recycle Bin.
+   * The `.gguf` files in the trash that came from inside `dirs`, newest deletion first
+   * (ADR-0016, recovering a model).
    */
   recycled(dirs: string[]): Promise<RecycledFile[]>;
   /** Puts recycled files back where they were; never over an existing file. */
@@ -120,21 +121,6 @@ try {
   @{ error = $_.Exception.Message } | ConvertTo-Json -Compress
 }`;
 const LAUNCHER_ENCODED = Buffer.from(LAUNCHER, "utf16le").toString("base64");
-
-/** Sends each file in $env:REATOR_RECYCLE (JSON array) to the Recycle Bin; prints errors. */
-const RECYCLER = String.raw`
-$ErrorActionPreference = 'Stop'
-try {
-  Add-Type -AssemblyName Microsoft.VisualBasic
-  $files = @(($env:REATOR_RECYCLE | ConvertFrom-Json) | ForEach-Object { $_ })
-  foreach ($f in $files) {
-    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f, 'OnlyErrorDialogs', 'SendToRecycleBin')
-  }
-  @{ ok = $true } | ConvertTo-Json -Compress
-} catch {
-  @{ error = $_.Exception.Message } | ConvertTo-Json -Compress
-}`;
-const RECYCLER_ENCODED = Buffer.from(RECYCLER, "utf16le").toString("base64");
 
 function isAlive(pid: number): boolean {
   try {
@@ -210,6 +196,8 @@ export function createNodeCommandRunner(
   moreAllowed: () => string[] = () => [],
   /** The Runtimes' log folder (Platform.logDir); default %TEMP%\reator-llm-local. */
   logDir?: string,
+  /** The system's trash (ADR-0021). */
+  trash: Trash = systemTrash(),
 ): CommandRunner {
   const logFile = (file: string, logName?: string) => runtimeLogFile(file, logName, logDir);
   // Compared as the system compares file names: without case on Windows and macOS only.
@@ -409,52 +397,18 @@ export function createNodeCommandRunner(
       if (files.length === 0) return;
       for (const f of files) {
         if (!path.isAbsolute(f) || !f.toLowerCase().endsWith(".gguf")) {
-          throw new Error(`Só arquivos .gguf vão para a Lixeira: ${f}`);
+          throw new Error(`Só arquivos .gguf podem ser apagados: ${f}`);
         }
       }
-      if (process.platform !== "win32") {
-        throw new Error("A Lixeira só é usada no Windows por enquanto.");
-      }
-      const out = await new Promise<string>((resolve) => {
-        execFile(
-          "powershell.exe",
-          [
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-EncodedCommand",
-            RECYCLER_ENCODED,
-          ],
-          {
-            windowsHide: true,
-            timeout: 120_000,
-            env: { ...process.env, REATOR_RECYCLE: JSON.stringify(files) },
-          },
-          (err, stdout) =>
-            resolve(err ? JSON.stringify({ error: err.message }) : String(stdout).trim()),
-        );
-      });
-      let parsed: { ok?: boolean; error?: string } = {};
-      try {
-        parsed = JSON.parse(out) as typeof parsed;
-      } catch {
-        parsed = { error: out || "a Lixeira não respondeu" };
-      }
-      if (!parsed.ok) throw new Error(`Não foi possível mover para a Lixeira: ${parsed.error}`);
+      await trash.recycle(files);
     },
 
     async recycled(dirs) {
-      if (process.platform !== "win32" || dirs.length === 0) return [];
-      return listRecycled(dirs);
+      return dirs.length === 0 ? [] : trash.recycled(dirs);
     },
 
     async unrecycle(files) {
-      if (files.length === 0) return;
-      if (process.platform !== "win32") {
-        throw new Error("A Lixeira só é usada no Windows por enquanto.");
-      }
-      await restoreRecycled(files);
+      if (files.length > 0) await trash.unrecycle(files);
     },
 
     async killPid(pid, exe) {
