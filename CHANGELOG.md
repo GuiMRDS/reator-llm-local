@@ -16,7 +16,7 @@ O Reator agora roda também no **Linux** e no **macOS**, com as mesmas garantias
 
 ### Corrigido
 
-- **Janelas estreitas:** entre 900 e 1.100 px as duas partes do Desempenho apareciam uma sobre a outra; agora rolam numa coluna. O botão **Atividade** não some mais no navegador em janelas de até ~1.380 px, e "2 modelos" não aparece mais cortado no cartão do runtime.
+- **Janelas estreitas:** entre 900 e 1.100 px as duas partes do Desempenho apareciam uma sobre a outra; agora rolam numa coluna. No Controle, abaixo de ~1.060 px, o título ficava escondido atrás da barra do topo; agora os três runtimes continuam lado a lado. O botão **Atividade** não some mais no navegador em janelas de até ~1.380 px, e "2 modelos" não aparece mais cortado no cartão do runtime.
 
 ### Limites conhecidos
 
