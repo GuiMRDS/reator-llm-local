@@ -2,7 +2,7 @@
 
 Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Cada função aponta para a decisão (ADR) que a explica.
 
-## [2.0.0] - 2026-12-21
+## [2.0.0] - 2026-12-22
 
 O Reator agora roda também no **Linux** e no **macOS**, com as mesmas garantias do Windows: fechar o app nunca desliga um runtime, nada liga ou apaga sem você, modelos apagados vão para a lixeira do sistema, e tudo responde só em `127.0.0.1`.
 
