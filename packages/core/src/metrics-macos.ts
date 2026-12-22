@@ -103,7 +103,7 @@ export function parseIoregStorage(text: string): {
 
 /**
  * `ioreg -r -d 1 -c IOAccelerator`: the GPU's name, how busy it is and the memory it uses.
- * On Apple Silicon that memory is the shared RAM; its limit comes with unified memory (ADR-0020).
+ * On Apple Silicon that memory is part of the RAM; its limit is metalLimitBytes (ADR-0020).
  */
 export function parseIoregGpu(
   text: string,
@@ -117,6 +117,17 @@ export function parseIoregGpu(
     percent: Math.min(100, Number(util[1])),
     usedBytes: used ? Number(used[1]) : null,
   };
+}
+
+/**
+ * How much of the RAM Metal lets the GPU take: the limit the user set
+ * (`iogpu.wired_limit_mb`), else the system's own, which Apple doesn't document: measured by
+ * others as 2/3 of the RAM up to 36 GB and 3/4 above.
+ */
+export function metalLimitBytes(ramBytes: number, wiredLimitMb: string | null): number {
+  const mb = Number(wiredLimitMb?.trim());
+  if (Number.isFinite(mb) && mb > 0) return Math.min(ramBytes, mb * 1024 ** 2);
+  return Math.floor(ramBytes <= 36 * 1024 ** 3 ? (ramBytes * 2) / 3 : (ramBytes * 3) / 4);
 }
 
 /** `diskutil info -plist <device>`: NVMe for PCIe/Apple Fabric/NVMe, else SSD or HDD. */
@@ -171,15 +182,19 @@ export function createMacMetricsSource(intervalMs = 2500): MetricsSource {
     start(onSample) {
       stopped = false;
       const fixed = (async () => {
-        const [phys, hz] = await Promise.all([
+        const [phys, hz, wired] = await Promise.all([
           run("/usr/sbin/sysctl", ["-n", "hw.physicalcpu"]),
           appleSilicon ? Promise.resolve(null) : run("/usr/sbin/sysctl", ["-n", "hw.cpufrequency"]),
+          appleSilicon
+            ? run("/usr/sbin/sysctl", ["-n", "iogpu.wired_limit_mb"])
+            : Promise.resolve(null),
         ]);
         const p = Number(phys?.trim());
         const f = Number(hz?.trim());
         return {
           physicalCores: Number.isFinite(p) && p > 0 ? p : null,
           baseGhz: Number.isFinite(f) && f > 0 ? f / 1e9 : null,
+          gpuLimitBytes: appleSilicon ? metalLimitBytes(os.totalmem(), wired) : null,
         };
       })();
 
@@ -237,6 +252,8 @@ export function createMacMetricsSource(intervalMs = 2500): MetricsSource {
           gpuName: gpu?.name ?? null,
           gpuPercent: gpu?.percent ?? null,
           vramUsedBytes: gpu?.usedBytes ?? null,
+          vramTotalBytes: f.gpuLimitBytes,
+          ...(appleSilicon && { unifiedMemory: true }),
           processes: all
             .filter((p) => runtimeOfProcess(p.name) !== null)
             .map((p) => ({

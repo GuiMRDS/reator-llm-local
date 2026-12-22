@@ -24,6 +24,7 @@ import {
   createNodeCommandRunner,
   createPlatform,
   createSupervisor,
+  systemTrash,
   buildAssistantView,
   loadCheck,
   checkLlamaCppSettings,
@@ -71,6 +72,7 @@ const SHUTDOWN_GRACE_MS = 3000;
 // folders, where each Runtime is installed, process names, the words the web shows (ADR-0019).
 const platform = createPlatform({
   platform: process.platform,
+  arch: process.arch,
   env: process.env,
   home: os.homedir(),
   tmp: os.tmpdir(),
@@ -78,6 +80,11 @@ const platform = createPlatform({
 
 // The user's choices, read by the llama.cpp Provider on every call (set by the server).
 let settings: Settings = DEFAULT_SETTINGS;
+
+// %LOCALAPPDATA%, ~/.local/share or ~/Library/Application Support, then reator-llm-local
+// (moved from the old llm-local folder on first run).
+const { dir: dataDir, migrated } = resolveDataDir(platform.dataBase);
+if (migrated) console.log(`Dados movidos para ${dataDir}`);
 
 // The fixed set of executables the Daemon may ever run or kill, plus the llama-server the
 // user chose (checked to be one before it is saved).
@@ -90,6 +97,7 @@ const runner = createNodeCommandRunner(
   ],
   () => (settings.llamacpp.serverPath ? [settings.llamacpp.serverPath] : []),
   platform.logDir,
+  systemTrash({ dataHome: platform.dataBase, stateFile: path.join(dataDir, "trash.json") }),
 );
 
 // GPU, disk, network and per-Runtime numbers on Windows, Linux and macOS; elsewhere only CPU and RAM.
@@ -98,14 +106,10 @@ const metrics = createMetricsMonitor({
   runtimeIds: ["ollama", "lmstudio", "llamacpp"],
 });
 
-// %LOCALAPPDATA%, ~/.local/share or ~/Library/Application Support, then reator-llm-local
-// (moved from the old llm-local folder on first run).
-const { dir: dataDir, migrated } = resolveDataDir(platform.dataBase);
-if (migrated) console.log(`Dados movidos para ${dataDir}`);
-
 // What changed in the Runtimes, kept across restarts (newest 200).
 const activity = createActivityLog({
   store: createFileActivityStore(path.join(dataDir, "activity.json")),
+  trash: platform.host.trash,
 });
 
 // What agents spent through the Gateway (ADR-0013): numbers only, 7 days of requests.
@@ -132,6 +136,7 @@ async function machineNow(file: string | null): Promise<Machine> {
     ramTotalBytes: ramTotal,
     ramFreeBytes: m ? ramTotal - m.ram.usedBytes : os.freemem(),
     disk: file ? await metrics.diskKindOf(file) : null,
+    unified: m?.gpu.unifiedMemory ?? platform.unifiedMemory,
   };
 }
 const machineKeyNow = () => {
@@ -155,6 +160,7 @@ const llamacpp = new LlamaCppProvider({
   candidates: platform.llamacpp.executables,
   runner,
   stateFile: path.join(dataDir, "llamacpp.json"),
+  trash: platform.host.trash,
   rememberedProfile: (model) => profileLog.lastChosen(keyOf(model), machineKeyNow()),
   onLoadResult: ({ modelId, model, profile, error, chosen }) => {
     void profileLog.recordLoad(
@@ -195,12 +201,14 @@ const ollama = new OllamaProvider({
   modelsDir: platform.ollama.modelsDir,
   runner,
   contextLimit: () => settings.context.ollama,
+  unifiedMemory: platform.unifiedMemory,
   stateFile: path.join(dataDir, "ollama.json"),
 });
 
 const lmstudio = new LmStudioProvider({
   lmsCandidates: platform.lmstudio.executables,
   modelsDir: platform.lmstudio.modelsDir,
+  trash: platform.host.trash,
   runner,
   contextLimit: () => settings.context.lmstudio,
 });

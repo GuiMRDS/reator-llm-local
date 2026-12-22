@@ -22,6 +22,11 @@ export interface Machine {
   ramFreeBytes: number;
   ramTotalBytes: number;
   disk: DiskKind | null;
+  /**
+   * CPU and GPU share the RAM (Apple Silicon, ADR-0020): the VRAM figures are the part of the
+   * RAM the GPU may take, and a model's bytes are spent once.
+   */
+  unified?: boolean;
 }
 
 export interface PlanOptions {
@@ -70,6 +75,32 @@ export const BANDWIDTH = {
   disk: { nvme: 2e9, ssd: 0.5e9, hdd: 0.1e9 } satisfies Record<DiskKind, number>,
 };
 
+/** Published memory bandwidth of each Apple chip, GB/s; where a chip has two, the lower one. */
+const APPLE_GBPS: Record<string, number> = {
+  M1: 68,
+  "M1 Pro": 200,
+  "M1 Max": 400,
+  "M1 Ultra": 800,
+  M2: 100,
+  "M2 Pro": 200,
+  "M2 Max": 400,
+  "M2 Ultra": 800,
+  M3: 100,
+  "M3 Pro": 150,
+  "M3 Max": 300,
+  "M3 Ultra": 800,
+  M4: 120,
+  "M4 Pro": 273,
+  "M4 Max": 410,
+};
+const UNKNOWN_APPLE_GBPS = 100;
+
+/** Unified memory bandwidth in bytes/s, by the GPU's name; 100 GB/s for a chip not listed. */
+export function unifiedBandwidth(gpuName: string | null): number {
+  const chip = /\bM\d+(?: (?:Pro|Max|Ultra))?\b/.exec(gpuName ?? "")?.[0];
+  return ((chip && APPLE_GBPS[chip]) || UNKNOWN_APPLE_GBPS) * 1e9;
+}
+
 /** Fixed cost of each token besides reading weights (kernel launches, sampling). */
 const PER_TOKEN_OVERHEAD_S = 0.0025;
 
@@ -85,12 +116,22 @@ const DISK_MIN_RAM = 1 * GB;
 
 export const SLOW_WARNING = "Muito lento: pode levar segundos por palavra.";
 
-export function budgets(m: Machine): { vram: number; ram: number } {
+/**
+ * What a load may take. `total` is what both places hold together: their sum, except on
+ * unified memory, where both are the same bytes: the smaller of the free RAM less its margin and
+ * what the GPU may still take.
+ */
+export function budgets(m: Machine): { vram: number; ram: number; total: number } {
+  const ram = Math.max(0, m.ramFreeBytes - RAM_MARGIN_BYTES);
+  if (m.unified) {
+    const pool = Math.max(0, Math.min(ram, m.vramFreeBytes ?? Infinity));
+    return { vram: pool, ram: pool, total: pool };
+  }
   const vram =
     m.vramFreeBytes === null || m.vramTotalBytes === null
       ? 0
       : Math.max(0, m.vramFreeBytes - (VRAM_MARGIN_BYTES + VRAM_MARGIN_SHARE * m.vramTotalBytes));
-  return { vram, ram: Math.max(0, m.ramFreeBytes - RAM_MARGIN_BYTES) };
+  return { vram, ram, total: vram + ram };
 }
 
 /** KV cache bytes of one layer for `ctx` tokens. */
@@ -156,10 +197,11 @@ function estimateTps(
 ): number {
   const share = activeShare(s);
   const disk = BANDWIDTH.disk[m.disk ?? "ssd"];
+  const shared = m.unified ? unifiedBandwidth(m.gpuName) : null;
   const seconds =
     PER_TOKEN_OVERHEAD_S +
-    (place.gpuDense + place.expertsGpu * share) / BANDWIDTH.vram +
-    (place.ramDense + place.expertsRam * share) / BANDWIDTH.ram +
+    (place.gpuDense + place.expertsGpu * share) / (shared ?? BANDWIDTH.vram) +
+    (place.ramDense + place.expertsRam * share) / (shared ?? BANDWIDTH.ram) +
     (place.expertsDisk * share) / disk;
   if (seconds <= 0) return 0;
   return Math.round((factor / seconds) * 10) / 10;
@@ -167,7 +209,84 @@ function estimateTps(
 
 const gb = (b: number) => `${(b / GB).toFixed(1).replace(".", ",")} GB`;
 
+/**
+ * Unified memory (ADR-0020): one pool, so moving layers or experts between "VRAM" and "RAM"
+ * frees nothing. Two profiles are left: everything on the GPU, or (MoE) the experts read from
+ * the file. `ramBytes` holds the whole cost and `vramBytes` is 0: the bytes are spent once.
+ */
+function unifiedPlan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
+  const { contextSize, kvCache } = opts;
+  const factor = opts.speedFactor && opts.speedFactor > 0 ? opts.speedFactor : 1;
+  const pool = budgets(m).total;
+  const kv = kvBytes(s, contextSize, kvCache);
+  const base = { contextSize, kvCache, gpuLayers: "all" as const };
+  const fixed = kv + COMPUTE_BYTES + RAM_OVERHEAD;
+  const all = s.bytes.total + fixed;
+  /** Everything but the experts, which mmap can leave in the file. */
+  const resident = all - s.bytes.experts;
+  const dense = s.bytes.total - s.bytes.embeddings - s.bytes.experts;
+  const moe = s.bytes.experts > 0;
+  const profiles: PlannedProfile[] = [];
+
+  if (all <= pool) {
+    const tps = estimateTps(
+      s,
+      m,
+      { gpuDense: dense, ramDense: 0, expertsGpu: s.bytes.experts, expertsRam: 0, expertsDisk: 0 },
+      factor,
+    );
+    profiles.push({
+      kind: "gpu",
+      title: "Tudo na GPU",
+      placement: `As ${s.layers} camadas e o cache na memória unificada, calculados pela GPU.`,
+      profile: { ...base, cpuMoeLayers: 0 },
+      vramBytes: 0,
+      ramBytes: all,
+      diskBytes: 0,
+      tokensPerSecond: tps,
+      speed: speedClass(tps),
+      warnings: [],
+      // Plain "Carregar" loads this one without asking (ADR-0017); the budget kept its margin.
+      needsConfirm: false,
+    });
+  } else if (moe && resident + DISK_MIN_RAM <= pool) {
+    const inRam = Math.min(s.bytes.experts, pool - resident);
+    const onDisk = s.bytes.experts - inRam;
+    const tps = estimateTps(
+      s,
+      m,
+      { gpuDense: dense, ramDense: 0, expertsGpu: 0, expertsRam: inRam, expertsDisk: onDisk },
+      factor,
+    );
+    profiles.push({
+      kind: "experts_disk",
+      title: "Experts no disco",
+      placement: `Atenção na GPU; experts lidos do disco quando a memória não basta (${gb(onDisk)} no disco).`,
+      // The CPU reads the experts from the mapped file; the GPU would need them all resident.
+      profile: { ...base, cpuMoeLayers: s.layers },
+      vramBytes: 0,
+      ramBytes: resident + inRam,
+      diskBytes: onDisk,
+      tokensPerSecond: tps,
+      speed: speedClass(tps),
+      warnings: [SLOW_WARNING],
+      needsConfirm: true,
+    });
+  }
+
+  const verdict =
+    profiles.length > 0
+      ? null
+      : `Não cabe nesta máquina: o modelo precisa de ${gb(all)} e há ${gb(pool)} de memória ` +
+        "unificada para ele (já descontada a margem e o limite da GPU). " +
+        (moe
+          ? "Feche outros programas ou escolha um contexto menor."
+          : "Escolha uma quantização menor, um contexto menor ou feche outros programas.");
+  return { vramBudgetBytes: pool, ramBudgetBytes: pool, kvBytes: kv, profiles, verdict };
+}
+
 export function plan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
+  if (m.unified) return unifiedPlan(s, m, opts);
   const { contextSize: ctx, kvCache } = opts;
   const factor = opts.speedFactor && opts.speedFactor > 0 ? opts.speedFactor : 1;
   const b = budgets(m);

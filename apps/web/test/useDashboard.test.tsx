@@ -325,6 +325,25 @@ describe("Desempenho (Task Manager view)", () => {
     expect(perfResources([], [])).toEqual([]);
   });
 
+  it("unified memory: Runtimes are measured by the RAM they hold, with no VRAM or 0% GPU (ADR-0020)", () => {
+    const s = sample(100, 30, 5);
+    const mac: Metrics = {
+      ...s,
+      gpu: { ...s.gpu, sharedUsedBytes: null, unifiedMemory: true },
+      runtimes: [{ ...s.runtimes[0]!, gpuPercent: null, vramBytes: null }],
+    };
+    const rs = perfResources([mac], [runtime()]);
+    const by = (key: string) => rs.find((r) => r.key === key)!;
+    expect(by("gpu").readout.caption).toBe("utilização · memória 1,9 GB de 7,5 GB");
+    expect(by("agent:all").readout).toEqual({
+      value: "954 MB",
+      caption: "da memória · GPU da máquina toda 7%",
+    });
+    expect(by("agent:ollama").extra).toMatchObject({ title: "Memória unificada", max: 16e9 });
+    const labels = rs.flatMap((r) => r.stats.map((x) => x.label));
+    expect(labels.filter((l) => /VRAM|dedicada|compartilhada/.test(l))).toEqual([]);
+  });
+
   it("useDashboard keeps the metrics history in order", () => {
     const f = fakeClient();
     const { result } = renderHook(() => useDashboard(f.client));

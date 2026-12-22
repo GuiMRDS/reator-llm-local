@@ -59,6 +59,11 @@ export interface OllamaProviderOptions {
    * restarted while Ollama runs still knows it is its own and stops only that process.
    */
   stateFile?: string;
+  /**
+   * CPU and GPU share one memory (ADR-0020): Ollama's "VRAM" is then plain memory, so the
+   * loaded models report only their total.
+   */
+  unifiedMemory?: boolean;
   /** Whether a pid still runs (tests replace it). */
   isAlive?: (pid: number) => boolean;
 }
@@ -266,7 +271,7 @@ export class OllamaProvider implements RuntimeProvider {
     try {
       const ps = await getJson<PsResponse>(`${this.base}/api/ps`, this.t.probeMs);
       instances = ps.models.map((m) => {
-        const vram = m.size_vram ?? null;
+        const vram = this.opts.unifiedMemory ? null : (m.size_vram ?? null);
         const expires =
           m.expires_at && new Date(m.expires_at).getFullYear() < NEVER_AFTER_YEAR
             ? m.expires_at

@@ -15,8 +15,7 @@ export interface ContextCost {
  * the budget is both memories together; beyond it the machine starts paging.
  */
 export function loadCheck(c: ContextCost, m: Machine): LoadCheck {
-  const b = budgets(m);
-  const freeBytes = b.vram + b.ram;
+  const freeBytes = budgets(m).total;
   const need = (ctx: number) =>
     c.weightsBytes + (c.kvBytes * ctx) / c.contextLength + COMPUTE_BYTES;
   const needBytes = need(c.contextLength);
@@ -24,5 +23,12 @@ export function loadCheck(c: ContextCost, m: Machine): LoadCheck {
   const suggestedLimit = fits
     ? null
     : (CONTEXT_LIMITS.find((l) => l < c.contextLength && need(l) <= freeBytes) ?? null);
-  return { contextLength: c.contextLength, needBytes, freeBytes, fits, suggestedLimit };
+  return {
+    contextLength: c.contextLength,
+    needBytes,
+    freeBytes,
+    fits,
+    suggestedLimit,
+    ...(m.unified && { unified: true }),
+  };
 }

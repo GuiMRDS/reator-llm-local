@@ -36,6 +36,16 @@ describe("Platform (ADR-0019)", () => {
     expect(osOf("freebsd")).toBe("linux");
   });
 
+  it("only Apple Silicon has one memory for CPU and GPU (ADR-0020)", () => {
+    const at = (platform: NodeJS.Platform, arch: string) =>
+      createPlatform({ platform, arch, env: {}, home: "/h", tmp: "/t", readdir: () => [] })
+        .unifiedMemory;
+    expect(at("darwin", "arm64")).toBe(true);
+    expect(at("darwin", "x64")).toBe(false);
+    expect(at("linux", "arm64")).toBe(false);
+    expect(at("win32", "x64")).toBe(false);
+  });
+
   it("keeps Windows exactly as before 2.0", () => {
     const w = windows({}, ["ggml.llamacpp_Microsoft.Winget.Source_8wekyb3d8bbwe", "other"]);
     expect(w.dataBase).toBe("C:\\Users\\Ana\\AppData\\Local");

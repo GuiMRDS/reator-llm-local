@@ -42,6 +42,16 @@ describe("loadCheck", () => {
     });
   });
 
+  it("unified memory: the pool counts once, not VRAM + RAM (ADR-0020)", () => {
+    // RAM 10 − 2 = 8 GB; the GPU could take 7.5: 7.5 GB, never 15.5.
+    expect(loadCheck(est, { ...machine, unified: true })).toMatchObject({
+      freeBytes: 7.5 * GB,
+      fits: false,
+      suggestedLimit: 16384,
+      unified: true,
+    });
+  });
+
   it("without a GPU only the RAM counts", () => {
     const cpu = { ...machine, vramFreeBytes: null, vramTotalBytes: null };
     // 8 GB of RAM: at 16.384 tokens 5 + 2 + 0.5 = 7.5 GB fits; at 32.768, 9.5 doesn't.
