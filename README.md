@@ -3,293 +3,298 @@
 [![ESLint](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/eslint.yml/badge.svg)](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/eslint.yml)
 [![Prettier](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/prettier.yml/badge.svg)](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/prettier.yml)
 [![Typecheck](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/typecheck.yml/badge.svg)](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/typecheck.yml)
-[![Testes](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/test.yml/badge.svg)](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/test.yml)
+[![Tests](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/test.yml/badge.svg)](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/test.yml)
 [![Build](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/build.yml/badge.svg)](https://github.com/GuiMRDS/reator-llm-local/actions/workflows/build.yml)
-[![Licença](https://img.shields.io/github/license/GuiMRDS/reator-llm-local)](LICENSE)
+[![License](https://img.shields.io/github/license/GuiMRDS/reator-llm-local)](LICENSE)
 
-**In English:** Reator LLM Local is a local dashboard (web and desktop app for Windows, Linux and macOS) to watch and control the AI runtimes on your machine — Ollama, LM Studio and llama.cpp — without a terminal. Start and stop runtimes, load and unload models, test a loaded model in one click (first token, tokens per second), plan how a GGUF model fits in your GPU and RAM, see how much disk your models use and remove or recover them, and let coding agents use your local models through an MCP server and a metering gateway. It only listens on 127.0.0.1 and nothing leaves your machine; it only connects out when you ask (recovering a model from Hugging Face) or allow it (checking for a new version). The interface is in Brazilian Portuguese. Licensed under Apache-2.0.
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-Painel local (web + desktop) para ver e controlar os runtimes de IA instalados na máquina: Ollama, LM Studio e llama.cpp (este gerenciado pelo próprio Reator, um processo por modelo). Tudo roda na sua máquina: nenhum dado sai dela. O Reator só se conecta para fora quando você pede (recuperar um modelo do Hugging Face) ou permite (verificar se há versão nova: veja [Atualizações](#atualizações)).
+A local dashboard (web and desktop) to watch and control the AI runtimes installed on your machine, without a terminal: Ollama, LM Studio and llama.cpp (the last one managed by the Reator itself, one process per model). Everything runs on your machine and none of your data leaves it. The Reator only connects out when you ask (recovering a model from Hugging Face) or allow it (checking for a new version: see [Updates](#updates)).
 
-![Carregar o qwen3:8b no Ollama e testá-lo: a resposta chega com o tempo até o primeiro token e os tokens por segundo](docs/images/demo.gif)
+![Loading qwen3:8b in Ollama and testing it: the answer arrives with the time to first token and the tokens per second](docs/images/demo.gif)
 
-<sub>Carregar um modelo e clicar em **Testar**. Gravado na máquina de referência (Ryzen 5 5600GT, RAM quase cheia, contexto de 40.960 tokens): a carga real levou 66 s e aparece acelerada no GIF, com o aviso na tela.</sub>
+<sub>Loading a model and clicking **Testar** (Test). Recorded on the reference machine (Ryzen 5 5600GT, RAM almost full, 40,960-token context): the real load took 66 s and is sped up in the GIF, with a note on screen.</sub>
 
-- Documentação: [docs/](docs/README.md) — arquitetura e decisões (ADRs)
-- Novidades: [CHANGELOG.md](CHANGELOG.md) · próximos passos: [docs/ROADMAP.md](docs/ROADMAP.md)
-- Vocabulário: [GLOSSARY.md](GLOSSARY.md)
-- Para agentes de código (Claude, Codex, Cursor…): [AGENTS.md](AGENTS.md) — regras, convenções e armadilhas
-- Design system (Reator): [design/reator/design-system.html](design/reator/design-system.html) — abra no navegador
+> [!NOTE]
+> **The app's interface is in Brazilian Portuguese.** This guide gives the names of tabs and buttons as they appear on screen, with the English in parentheses.
 
-## Baixar
+- Documentation: [docs/](docs/README.md) — architecture and decisions (ADRs)
+- What's new: [CHANGELOG.md](CHANGELOG.md) · what's next: [docs/ROADMAP.md](docs/ROADMAP.md)
+- Vocabulary: [GLOSSARY.md](GLOSSARY.md)
+- For coding agents (Claude, Codex, Cursor…): [AGENTS.md](AGENTS.md) — rules, conventions and gotchas
+- Design system (Reator): [design/reator/design-system.html](design/reator/design-system.html) — open it in a browser
 
-**[Última versão](https://github.com/GuiMRDS/reator-llm-local/releases/latest)** (Linux e macOS a partir da 2.0.0). Escolha o arquivo do seu sistema:
+## Download
 
-| Sistema                                    | Arquivo                                        | Como usar                                                                                                                                             |
-| ------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Windows** (recomendado)                  | `Reator-LLM-Local-Setup-<versão>.exe`          | Instala só para o seu usuário, sem pedir administrador, com atalhos no menu Iniciar e na área de trabalho.                                            |
-| Windows, sem instalar                      | `Reator-LLM-Local-<versão>-portatil.exe`       | Roda direto. Usa a mesma pasta de dados do instalado, então os dois veem o mesmo histórico.                                                           |
-| **Ubuntu e Debian**                        | `Reator-LLM-Local-<versão>-linux-x64.deb`      | Abra com a Central de Programas, ou `sudo apt install ./<arquivo>.deb`. Só o instalador do sistema pede a senha; o Reator nunca pede.                 |
-| Outros Linux                               | `Reator-LLM-Local-<versão>-linux-x64.AppImage` | `chmod +x <arquivo>` e abra. No Ubuntu 24.04 ou mais novo, use o `.deb`: o sistema não deixa um AppImage usar o sandbox, e o Reator não abre sem ele. |
-| **macOS, Apple Silicon** (M1 ou mais novo) | `Reator-LLM-Local-<versão>-mac-arm64.dmg`      | Arraste o Reator para Aplicativos.                                                                                                                    |
-| **macOS, Intel**                           | `Reator-LLM-Local-<versão>-mac-x64.dmg`        | Arraste o Reator para Aplicativos.                                                                                                                    |
+**[Latest version](https://github.com/GuiMRDS/reator-llm-local/releases/latest)** (Linux and macOS from 2.0.0 on). Pick the file for your system:
 
-**Desinstalar no Linux e no macOS:** remova o pacote (`sudo apt remove reator-llm-local`), apague o AppImage, ou mova o app para o Lixo. Seus dados ficam: para apagá-los também, apague a pasta de [Arquivos que o app grava](#arquivos-que-o-app-grava).
+| System                                 | File                                            | How to use it                                                                                                                                                     |
+| -------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Windows** (recommended)              | `Reator-LLM-Local-Setup-<version>.exe`          | Installs for your user only, without asking for an administrator, with Start menu and desktop shortcuts.                                                          |
+| Windows, no install                    | `Reator-LLM-Local-<version>-portatil.exe`       | Runs directly. It uses the same data folder as the installed one, so both see the same history.                                                                   |
+| **Ubuntu and Debian**                  | `Reator-LLM-Local-<version>-linux-x64.deb`      | Open it with the software center, or `sudo apt install ./<file>.deb`. Only the system's installer asks for your password; the Reator never does.                  |
+| Other Linux                            | `Reator-LLM-Local-<version>-linux-x64.AppImage` | `chmod +x <file>` and open it. On Ubuntu 24.04 or later use the `.deb`: the system doesn't let an AppImage use the sandbox, and the Reator won't open without it. |
+| **macOS, Apple Silicon** (M1 or later) | `Reator-LLM-Local-<version>-mac-arm64.dmg`      | Drag the Reator to Applications.                                                                                                                                  |
+| **macOS, Intel**                       | `Reator-LLM-Local-<version>-mac-x64.dmg`        | Drag the Reator to Applications.                                                                                                                                  |
 
-**Desinstalar no Windows:** em Configurações → Aplicativos → Aplicativos instalados → Reator LLM Local. Seu histórico e suas configurações ficam guardados para uma próxima instalação, a não ser que você marque **Apagar também meu histórico**. Modelos e runtimes nunca são apagados.
+**Uninstalling on Linux and macOS:** remove the package (`sudo apt remove reator-llm-local`), delete the AppImage, or move the app to the Trash. Your data stays: to delete it too, delete the folder in [Files the app writes](#files-the-app-writes).
 
-**Atualizações:** na primeira abertura o app pergunta se pode verificar se há versão nova. Veja [Atualizações](#atualizações).
+**Uninstalling on Windows:** Settings → Apps → Installed apps → Reator LLM Local. Your history and settings are kept for a future install, unless you tick **Apagar também meu histórico** (Also delete my history). Models and runtimes are never deleted.
 
-Cada release traz o `SHA256SUMS.txt`. Para conferir o arquivo baixado: `Get-FileHash .\Reator-LLM-Local-Setup-<versão>.exe` no PowerShell, `sha256sum <arquivo>` no Linux ou `shasum -a 256 <arquivo>` no macOS deve dar o mesmo hash.
+**Updates:** the first time it opens, the app asks whether it may check for a new version. See [Updates](#updates).
 
-**Requisitos**
+Every release comes with `SHA256SUMS.txt`. To check the file you downloaded, `Get-FileHash .\Reator-LLM-Local-Setup-<version>.exe` in PowerShell, `sha256sum <file>` on Linux or `shasum -a 256 <file>` on macOS must give the same hash.
 
-- **Windows 11**, 64 bits (x64). No Windows 10 64 bits deve funcionar, mas ainda não foi testado.
-- **Linux** de 64 bits (x64). Testado no Ubuntu 24.04, no CI.
-- **macOS** com Apple Silicon, testado no CI. O pacote para Intel é gerado e conferido, mas ainda não foi aberto num Mac Intel.
-- Pelo menos um runtime instalado: **[Ollama](https://ollama.com)**, **[LM Studio](https://lmstudio.ai)** ou o **[llama.cpp](https://github.com/ggml-org/llama.cpp)** (`llama-server`). O Reator não instala nem baixa runtimes.
+**Requirements**
+
+- **Windows 11**, 64-bit (x64). 64-bit Windows 10 should work, but hasn't been tested yet.
+- **Linux**, 64-bit (x64). Tested on Ubuntu 24.04, in CI.
+- **macOS** on Apple Silicon, tested in CI. The Intel package is built and checked, but hasn't been opened on an Intel Mac yet.
+- At least one runtime installed: **[Ollama](https://ollama.com)**, **[LM Studio](https://lmstudio.ai)** or **[llama.cpp](https://github.com/ggml-org/llama.cpp)** (`llama-server`). The Reator doesn't install or download runtimes.
 
 > [!WARNING]
-> **O app ainda não é assinado.** No Windows, na primeira vez, o SmartScreen pode mostrar "O Windows protegeu o computador": clique em **Mais informações → Executar assim mesmo**.
+> **The app isn't signed yet.** On Windows, SmartScreen may show "Windows protected your PC" the first time: click **More info → Run anyway**.
 >
-> Com o **Controle Inteligente de Aplicativos** ligado (Segurança do Windows → Controle de aplicativos e navegador), o Windows decide pela reputação de cada arquivo e **pode bloquear** um executável sem assinatura sem opção de abrir ("Uma política de Controle de Aplicativo bloqueou este arquivo"). Na máquina de referência, com essa proteção ligada, o Reator baixado abriu normalmente, mas o Electron usado por `npm run desktop` é bloqueado. Se o Reator for bloqueado, rode pelo código-fonte e use o navegador: com o [Node 24](https://nodejs.org), `npm install` e `npm start`, e abra http://127.0.0.1:4317 (a mesma interface, só sem a bandeja). Não desligue essa proteção por causa do Reator: ela só volta reinstalando o Windows.
+> With **Smart App Control** on (Windows Security → App & browser control), Windows decides by each file's reputation and **may block** an unsigned executable with no option to open it ("An Application Control policy has blocked this file"). On the reference machine, with that protection on, the downloaded Reator opened normally, but the Electron used by `npm run desktop` is blocked. If the Reator is blocked, run it from source and use the browser: with [Node 24](https://nodejs.org), `npm install` and `npm start`, then open http://127.0.0.1:4317 (the same interface, just without the tray). Don't turn that protection off because of the Reator: it only comes back by reinstalling Windows.
 >
-> No macOS, na primeira vez, o sistema diz que não conseguiu verificar o app. Tente abrir, vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**. É uma vez só.
+> On macOS, the first time, the system says it couldn't verify the app. Try to open it, go to **System Settings → Privacy & Security** and click **Open Anyway**. You only do this once.
 >
-> A assinatura do executável está a caminho: veja o [ROADMAP](docs/ROADMAP.md).
+> Signing is on its way: see the [ROADMAP](docs/ROADMAP.md).
 
-### Atualizações
+### Updates
 
-A partir da 1.1.0, o app desktop pergunta na primeira abertura: **Verificar se há versão nova do Reator?**
+From 1.1.0 on, the desktop app asks the first time it opens: **Verificar se há versão nova do Reator?** (Check for a new version of the Reator?)
 
-- **Verificar automaticamente**: ao abrir e a cada 6 horas. **Só quando eu pedir**: só pelo botão **Procurar atualização agora** (em **Atualizações**, no topo da tela, ou na bandeja). Até você responder, nada é verificado. Dá para trocar depois em **Atualizações**.
-- **O que sai da máquina:** um pedido ao GitHub Releases, que vê o seu endereço IP como qualquer site. Nada sobre seus modelos, seu histórico ou sua máquina é enviado.
-- **Nada é baixado nem instalado sem um clique seu.** Quando há versão nova aparecem **Baixar** e **Agora não** (pula essa versão). Baixado e conferido (SHA-512), aparecem **Reiniciar e atualizar** e **Depois**. O Reator espera terminar um carregamento ou um Teste de modelo antes de reiniciar, nunca desliga um runtime e mantém seu histórico e suas configurações.
-- **Versão portátil:** ela não pode se substituir enquanto roda. **Baixar** salva a nova em Downloads, conferida pelo `SHA256SUMS.txt`, e abre a pasta; feche esta e abra a nova.
-- **Controle Inteligente de Aplicativos:** como o instalador ainda não é assinado, o Windows pode bloquear a atualização. O Reator continua aberto na versão atual e explica o que houve; baixe a versão nova quando ela for assinada, ou rode pelo código-fonte. Não desligue essa proteção.
-- **No Linux e no macOS** o Reator só avisa: o botão abre a página do release, e você instala por cima. Seus dados continuam.
-- O navegador (`npm start`) não tem atualização: atualize com `git pull` e `npm install`.
+- **Verificar automaticamente** (Check automatically): when it opens and every 6 hours. **Só quando eu pedir** (Only when I ask): only through the **Procurar atualização agora** (Check for updates now) button, in **Atualizações** (Updates) at the top of the screen or in the tray. Nothing is checked until you answer. You can change it later in **Atualizações**.
+- **What leaves the machine:** a request to GitHub Releases, which sees your IP address like any website. Nothing about your models, your history or your machine is sent.
+- **Nothing is downloaded or installed without a click from you.** When there is a new version you get **Baixar** (Download) and **Agora não** (Not now, skips that version). Once it is downloaded and checked (SHA-512), you get **Reiniciar e atualizar** (Restart and update) and **Depois** (Later). The Reator waits for a load or a model test to finish before restarting, never switches a runtime off, and keeps your history and settings.
+- **Portable version:** it can't replace itself while running. **Baixar** saves the new one to Downloads, checked against `SHA256SUMS.txt`, and opens the folder; close this one and open the new one.
+- **Smart App Control:** as the installer isn't signed yet, Windows may block the update. The Reator stays open on the current version and explains what happened; download the new version once it is signed, or run it from source. Don't turn that protection off.
+- **On Linux and macOS** the Reator only tells you: the button opens the release page, and you install over the old one. Your data stays.
+- The browser version (`npm start`) has no updater: update it with `git pull` and `npm install`.
 
-## Funções
+## Features
 
-| Função                      | O que faz                                                                                                                                                                        | Decisões                                                                                                                                                                               |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Controle**                | Liga e desliga runtimes, carrega e descarrega modelos e cancela o que está ligando ou carregando, sem abrir janelas de terminal. Fechar o app nunca desliga um runtime.          | [0002](docs/adr/0002-standalone-daemon-on-fixed-localhost-port.md), [0003](docs/adr/0003-runtime-on-off-semantics.md), [0006](docs/adr/0006-runtimes-start-outside-the-daemon-tree.md) |
-| **Teste de modelo**         | Uma pergunta curta a um modelo que já está na memória: a resposta, o tempo até o primeiro token e os tokens por segundo. Nunca carrega um modelo.                                | [0010](docs/adr/0010-model-test-one-question.md)                                                                                                                                       |
-| **Assistente de memória**   | Lê o arquivo GGUF e a memória livre e propõe perfis para o llama.cpp (Tudo na GPU, Experts na RAM, Parcial, Experts no disco), com a memória, a velocidade esperada e o comando. | [0014](docs/adr/0014-llamacpp-managed-runtime.md), [0015](docs/adr/0015-memory-assistant.md), [0017](docs/adr/0017-full-context-by-default.md)                                         |
-| **Armazenamento**           | Quanto cada disco tem livre e quanto os modelos ocupam; apagar com confirmação (GGUF vai para a Lixeira) e recuperar os Removidos.                                               | [0016](docs/adr/0016-delete-and-download-models.md)                                                                                                                                    |
-| **Agentes (MCP e Gateway)** | Um servidor MCP em três níveis (desligado, só leitura, controle) e um Gateway pelo qual agentes de código usam os modelos locais, com os tokens medidos. Os dois vêm desligados. | [0011](docs/adr/0011-read-only-mcp-endpoint.md), [0012](docs/adr/0012-mcp-permission-levels-and-control.md), [0013](docs/adr/0013-gateway-for-agents.md)                               |
-| **Histórico**               | A linha do tempo do que aconteceu, o uso de cada modelo e os tokens gastos, guardados pelo Daemon. Só números, nunca o texto das perguntas e respostas.                          | [0004](docs/adr/0004-activity-history-kept-by-the-daemon.md)                                                                                                                           |
+| Feature                                      | What it does                                                                                                                                                                                 | Decisions                                                                                                                                                                              |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Controle** (Control)                       | Starts and stops runtimes, loads and unloads models and cancels what is starting or loading, without opening terminal windows. Closing the app never switches a runtime off.                 | [0002](docs/adr/0002-standalone-daemon-on-fixed-localhost-port.md), [0003](docs/adr/0003-runtime-on-off-semantics.md), [0006](docs/adr/0006-runtimes-start-outside-the-daemon-tree.md) |
+| **Teste de modelo** (Model test)             | One short question to a model that is already in memory: the answer, the time to first token and the tokens per second. Never loads a model.                                                 | [0010](docs/adr/0010-model-test-one-question.md)                                                                                                                                       |
+| **Assistente de memória** (Memory assistant) | Reads the GGUF file and the free memory and proposes profiles for llama.cpp (all on the GPU, experts in RAM, partial, experts on disk), with the memory, the expected speed and the command. | [0014](docs/adr/0014-llamacpp-managed-runtime.md), [0015](docs/adr/0015-memory-assistant.md), [0017](docs/adr/0017-full-context-by-default.md)                                         |
+| **Armazenamento** (Storage)                  | How much each disk has free and how much the models take; delete with a confirmation (GGUFs go to the Recycle Bin) and recover the removed ones.                                             | [0016](docs/adr/0016-delete-and-download-models.md)                                                                                                                                    |
+| **Agentes** (Agents: MCP and Gateway)        | An MCP server with three levels (off, read-only, control) and a Gateway through which coding agents use the local models, with their tokens measured. Both are off by default.               | [0011](docs/adr/0011-read-only-mcp-endpoint.md), [0012](docs/adr/0012-mcp-permission-levels-and-control.md), [0013](docs/adr/0013-gateway-for-agents.md)                               |
+| **Histórico** (History)                      | The timeline of what happened, the use of each model and the tokens spent, kept by the Daemon. Only numbers, never the text of questions and answers.                                        | [0004](docs/adr/0004-activity-history-kept-by-the-daemon.md)                                                                                                                           |
 
-## As abas
+## The tabs
 
-**Em todas as abas:** o último evento + **Atividade** (histórico rápido com contador de novos), conexão com o daemon e RAM.
+**On every tab:** the last event + **Atividade** (Activity: a quick history with a counter of new events), the connection to the daemon, and RAM.
 
-- **Tela inteira, sem rolagem** a partir de ~900×600; listas longas rolam dentro do próprio painel. Em telas menores (celular) a página rola normalmente.
-- **Números em pt-BR** em todo lugar: "5,2 GB", "3,92 GHz", "164.716".
-- **Acessível:** abas navegáveis pelo teclado (setas, Home, End) e anunciadas por leitores de tela, foco visível (anel amarelo), contraste de texto AA, gráficos com versão em tabela.
+- **Full screen, no scrolling** from ~900×600 up; long lists scroll inside their own panel. On smaller screens (phones) the page scrolls normally.
+- **Numbers in Brazilian format** everywhere: "5,2 GB", "3,92 GHz", "164.716".
+- **Accessible:** tabs you can move through with the keyboard (arrows, Home, End) and that screen readers announce, visible focus (yellow ring), AA text contrast, charts with a table version.
 
-Os caminhos das pastas do usuário aparecem desfocados nos prints.
+The paths of the user's folders are blurred in the screenshots.
 
-### Controle
+### Controle (Control)
 
-Cada runtime como um núcleo (anel de memória, estado ao vivo) com **Ligar/Desligar**, e a biblioteca de modelos com **Carregar/Descarregar**, filtros e uso de RAM/VRAM. Enquanto algo liga ou carrega, **Cancelar** interrompe e desfaz (sem tocar nos arquivos do modelo). **Testar** (em modelos na memória) faz uma pergunta curta e mostra a resposta chegando, o tempo até o primeiro token, tokens/s e o tempo total; em modelos de embedding, gera o embedding de uma frase fixa e mostra as dimensões.
+Each runtime as a core (memory ring, live state) with **Ligar/Desligar** (Start/Stop), and the model library with **Carregar/Descarregar** (Load/Unload), filters and RAM/VRAM use. While something is starting or loading, **Cancelar** (Cancel) interrupts and undoes it (without touching the model's files). **Testar** (Test, for models in memory) asks a short question and shows the answer arriving, the time to first token, tokens/s and the total time; for embedding models, it embeds a fixed sentence and shows the dimensions.
 
-![Aba Controle em 1440×900](docs/images/controle.png)
+![Controle tab at 1440×900](docs/images/controle.png)
 
-### Desempenho
+### Desempenho (Performance)
 
-Duas colunas lado a lado: **Computador** (CPU, Memória, Disco, Rede, GPU, no formato do Gerenciador de Tarefas) e **IA local** ("Toda a IA" — quanto da máquina a IA usa — e cada runtime: GPU, CPU, VRAM e memória dos processos dele). Gráficos dos últimos 60 s; cada um também pode ser visto como **Tabela**.
+Two columns side by side: **Computador** (Computer: CPU, memory, disk, network and GPU, laid out like the Task Manager) and **IA local** (Local AI: "Toda a IA", how much of the machine AI is using, and each runtime with the GPU, CPU, VRAM and memory of its processes). Charts of the last 60 s; each one can also be seen as a **Tabela** (Table).
 
-![Aba Desempenho em 1440×900](docs/images/desempenho.png)
+![Desempenho tab at 1440×900](docs/images/desempenho.png)
 
-### Armazenamento
+### Armazenamento (Storage)
 
-Cada disco com modelos (livre, ocupado por modelos, aviso abaixo de 10% ou 20 GB livres), os modelos do maior para o menor com **Apagar** (com confirmação: quanto libera e o comando para baixar de novo; recusa modelo carregado), e **Removidos**: o que saiu do disco, pelo Reator ou fora dele, com **Copiar comando**, **Recuperar** (da Lixeira, baixando do Hugging Face ou pelo Ollama, com progresso e Cancelar; também no Histórico) e **Esquecer**.
+Each disk with models (free, taken by models, a warning below 10% or 20 GB free), the models from largest to smallest with **Apagar** (Delete, with a confirmation: how much it frees and the command to download it again; refuses a loaded model), and **Removidos** (Removed): what left the disk, through the Reator or outside it, with **Copiar** (Copy, for the command), **Recuperar** (Recover: from the Recycle Bin, by downloading from Hugging Face or through Ollama, with progress and Cancel; also in the Histórico) and **Esquecer** (Forget).
 
-![Aba Armazenamento em 1440×900](docs/images/armazenamento.png)
+![Armazenamento tab at 1440×900](docs/images/armazenamento.png)
 
-### Servidores
+### Servidores (Servers)
 
-Todo servidor de IA que responde nesta máquina (portas conhecidas: Ollama, LM Studio, llama.cpp, vLLM, KoboldCpp, Jan…) e os endereços que você adicionar, inclusive de outras máquinas: endereço para copiar (API do Ollama e compatível com OpenAI) e modelos expostos. Nunca liga, desliga ou carrega nada; **Testar conexão** envia uma pergunta curta ao modelo escolhido.
+Every AI server answering on this machine (known ports: Ollama, LM Studio, llama.cpp, vLLM, KoboldCpp, Jan…) and the addresses you add, including other machines: the address to copy (Ollama API and OpenAI-compatible) and the models it exposes. It never starts, stops or loads anything; **Testar conexão** (Test connection) sends a short question to the model you choose.
 
-![Aba Servidores em 1440×900](docs/images/servidores.png)
+![Servidores tab at 1440×900](docs/images/servidores.png)
 
-### Histórico
+### Histórico (History)
 
-Uso por modelo (vezes carregado, tempo na memória, tempo em uso, velocidade do último teste) e a linha do tempo de tudo que aconteceu, com detalhes do modelo e durações. Botão **Limpar histórico** (com confirmação). Na visão **Tokens**: os tokens gastos por modelo (pedidos, entrada, saída, tempo, saída/s, agente que mais usou e Testes de modelo) em Hoje, 7, 30 ou 90 dias, com gráfico por dia e botão **Limpar uso**.
+Use per model (times loaded, time in memory, time in use, speed of the last test) and the timeline of everything that happened, with model details and durations. A **Limpar histórico** (Clear history) button, with a confirmation. In the **Tokens** view: the tokens spent per model (requests, input, output, time, output/s, the agent that used it most, and model tests) for today, 7, 30 or 90 days, with a chart per day and a **Limpar uso** (Clear usage) button.
 
-![Aba Histórico em 1440×900](docs/images/historico.png)
+![Histórico tab at 1440×900](docs/images/historico.png)
 
-### Agentes
+### Agentes (Agents)
 
-**Uso:** os pedidos que agentes de código fazem aos modelos locais pelo **Gateway**, ao vivo (agente, modelo, tokens/s), os **tokens gastos** hoje e nos últimos 7 dias por agente e por modelo, e os últimos pedidos. **Configuração:** o **Servidor MCP** (nível **Desligado / Só leitura / Controle**), o Gateway (liga/desliga, recusar ou carregar modelo fora da memória) e a configuração pronta de cada agente com **Copiar configuração**.
+**Uso** (Usage): the requests coding agents make to the local models through the **Gateway**, live (agent, model, tokens/s), the **tokens spent** today and in the last 7 days per agent and per model, and the latest requests. **Configuração** (Setup): the **Servidor MCP** (MCP server; level **Desligado / Só leitura / Controle**, that is, off, read-only or control), the Gateway (on/off, refuse or load a model that isn't in memory) and each agent's ready-made configuration with **Copiar configuração** (Copy configuration).
 
-![Aba Agentes em 1440×900](docs/images/agentes.png)
+![Agentes tab at 1440×900](docs/images/agentes.png)
 
-### No celular
+### On a phone
 
-A mesma interface, abaixo de 900 px de largura. Por enquanto o Reator só responde nesta máquina (127.0.0.1): o celular serve para telas pequenas, e o acesso pela rede está no [ROADMAP](docs/ROADMAP.md).
+The same interface, below 900 px wide. For now the Reator only answers on this machine (127.0.0.1): the phone layout is for small screens, and network access is on the [ROADMAP](docs/ROADMAP.md).
 
-<img src="docs/images/celular.png" alt="Aba Controle num celular (390×844)" width="390">
+<img src="docs/images/celular.png" alt="Controle tab on a phone (390×844)" width="390">
 
-## Rodar pelo código-fonte
+## Run from source
 
-Requer o Node 24, no Windows 11, no Linux ou no macOS. O acesso pela rede, opcional, está decidido no [ADR-0008](docs/adr/0008-any-machine-server-optional.md) e está no [ROADMAP](docs/ROADMAP.md).
+Needs Node 24, on Windows 11, Linux or macOS. Optional network access is decided in [ADR-0008](docs/adr/0008-any-machine-server-optional.md) and is on the [ROADMAP](docs/ROADMAP.md).
 
 ```sh
 npm install
-npm start          # compila e sobe o daemon em http://127.0.0.1:4317 (abra no navegador)
-npm run desktop    # app Electron: usa o daemon se já estiver rodando, senão inicia um
+npm start          # builds and starts the daemon at http://127.0.0.1:4317 (open it in a browser)
+npm run desktop    # Electron app: uses the daemon if one is already running, otherwise starts one
 ```
 
-**Desktop e bandeja.** Fechar a janela só a esconde: o app fica na bandeja do Windows (ícone do Reator) e segue medindo métricas e histórico. Clique no ícone para abrir de novo; **Sair**, no menu da bandeja, encerra o app e o daemon que ele iniciou.
+**Desktop and tray.** Closing the window only hides it: the app stays in the Windows tray (the Reator icon) and keeps recording metrics and history. Click the icon to open it again; **Sair** (Quit), in the tray menu, closes the app and the daemon it started.
 
-No macOS o ícone fica na barra de menus, e clicar no Dock também reabre a janela. No Linux, se a sua área de trabalho não mostra ícones de bandeja (o GNOME precisa de uma extensão), fechar minimiza em vez de esconder, e **Sair** fica no menu **Reator** da janela.
+On macOS the icon sits in the menu bar, and clicking the Dock also reopens the window. On Linux, if your desktop doesn't show tray icons (GNOME needs an extension), closing minimizes instead of hiding, and **Sair** is in the window's **Reator** menu.
 
-**Runtime que roda como serviço do sistema.** O instalador do Ollama no Linux o deixa como serviço do `systemd`. O Reator mostra, mede e carrega modelos nele, mas não o desliga, porque isso pediria a senha de administrador, que ele nunca pede; a tela explica. O mesmo vale para serviços do `launchd` no macOS ([ADR-0019](docs/adr/0019-platform-seam.md)).
+**A runtime that runs as a system service.** Ollama's Linux installer leaves it as a `systemd` service. The Reator shows it, measures it and loads models on it, but doesn't switch it off, because that would need the administrator password, which it never asks for; the screen explains it. The same goes for `launchd` services on macOS ([ADR-0019](docs/adr/0019-platform-seam.md)).
 
-**Nada de janelas de terminal.** Ligar um runtime, carregar ou descarregar modelos roda tudo em segundo plano: o daemon dá ao runtime um console oculto, herdado por tudo que ele inicia.
+**No terminal windows.** Starting a runtime and loading or unloading models all run in the background: the daemon gives the runtime a hidden console, inherited by everything it starts.
 
-**Os runtimes nunca caem junto.** Fechar o daemon ou o app — inclusive matando a árvore de processos, como alguns terminais fazem — não desliga o Ollama nem o LM Studio: o daemon os inicia fora da sua árvore de processos ([ADR-0006](docs/adr/0006-runtimes-start-outside-the-daemon-tree.md)).
+**The runtimes never go down with it.** Closing the daemon or the app — even by killing the process tree, as some terminals do — doesn't switch Ollama or LM Studio off: the daemon starts them outside its own process tree ([ADR-0006](docs/adr/0006-runtimes-start-outside-the-daemon-tree.md)).
 
-### Rodar um agente de código com um modelo local (Gateway)
+### Run a coding agent on a local model (Gateway)
 
-O **Gateway** deixa agentes de código (Claude Code, OpenCode, Aider, Continue, Cline…) usarem um modelo local **pelo Reator**, que mede cada pedido: tokens de entrada e saída, tempo até o primeiro token, tokens/s e duração. Esses números aparecem na aba **Agentes** ([ADR-0013](docs/adr/0013-gateway-for-agents.md)).
+The **Gateway** lets coding agents (Claude Code, OpenCode, Aider, Continue, Cline…) use a local model **through the Reator**, which measures every request: input and output tokens, time to first token, tokens/s and duration. Those numbers show up in the **Agentes** tab ([ADR-0013](docs/adr/0013-gateway-for-agents.md)).
 
-1. Ligue o Runtime (Ollama ou LM Studio) e carregue o modelo no Reator.
-2. Na aba **Agentes › Configuração**, ligue o **Gateway** (vem desligado; desligado, `http://127.0.0.1:4317/gateway` responde 404).
-3. Escolha **Gateway**, o Runtime e o agente, clique em **Copiar configuração** e use no agente.
+1. Start the Runtime (Ollama or LM Studio) and load the model in the Reator.
+2. In **Agentes › Configuração**, switch the **Gateway** on (it is off by default; while off, `http://127.0.0.1:4317/gateway` answers 404).
+3. Choose **Gateway**, the Runtime and the agent, click **Copiar configuração** and use it in the agent.
 
-| Agente      | Como                                                                                                                                       |
+| Agent       | How                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Claude Code | `$env:ANTHROPIC_BASE_URL = "http://127.0.0.1:4317/gateway/ollama"`, `$env:ANTHROPIC_AUTH_TOKEN = "claude-code"`, `claude --model qwen3:8b` |
-| OpenCode    | provider `@ai-sdk/openai-compatible` com `baseURL` `http://127.0.0.1:4317/gateway/ollama/v1` e `apiKey` `opencode`                         |
+| OpenCode    | provider `@ai-sdk/openai-compatible` with `baseURL` `http://127.0.0.1:4317/gateway/ollama/v1` and `apiKey` `opencode`                      |
 | Aider       | `aider --openai-api-base http://127.0.0.1:4317/gateway/ollama/v1 --openai-api-key aider --model openai/qwen3:8b`                           |
-| Outro       | API OpenAI em `…/gateway/<runtime>/v1`, API do Ollama e da Anthropic em `…/gateway/<runtime>`                                              |
+| Other       | OpenAI API at `…/gateway/<runtime>/v1`, Ollama and Anthropic APIs at `…/gateway/<runtime>`                                                 |
 
-- A **API key** vira o nome do agente no Reator: não é senha e não é conferida.
-- O Gateway **nunca liga um Runtime** (desligado, responde 503) e, por padrão, **recusa modelo fora da memória** (para não carregar sem você querer); escolha **Carregar** para permitir.
-- Só passam pedidos de conversa, embeddings e listagem de modelos; baixar, apagar ou criar modelos nunca passa.
-- **Só os números** ficam guardados (`usage.json`: pedidos por 7 dias, totais por 90 dias), nunca o texto das perguntas e respostas.
-- Os tokens das APIs na nuvem (Anthropic, OpenAI) não passam pelo Reator e não são contados.
+- The **API key** becomes the agent's name in the Reator: it isn't a password and isn't checked.
+- The Gateway **never starts a Runtime** (if it is off, it answers 503) and, by default, **refuses a model that isn't in memory** (so nothing loads without you wanting it); choose **Carregar** (Load) to allow it.
+- Only chat, embedding and model-listing requests go through; downloading, deleting or creating models never does.
+- **Only the numbers** are kept (`usage.json`: requests for 7 days, totals for 90 days), never the text of questions and answers.
+- Tokens of cloud APIs (Anthropic, OpenAI) don't go through the Reator and aren't counted.
 
-### Rodar modelos GGUF com o llama.cpp
+### Run GGUF models with llama.cpp
 
-O Reator liga o `llama-server` do llama.cpp ele mesmo, um processo por modelo carregado, para você escolher como o modelo ocupa a memória ([ADR-0014](docs/adr/0014-llamacpp-managed-runtime.md), [ADR-0015](docs/adr/0015-memory-assistant.md)).
+The Reator starts llama.cpp's `llama-server` itself, one process per loaded model, so you can choose how the model uses memory ([ADR-0014](docs/adr/0014-llamacpp-managed-runtime.md), [ADR-0015](docs/adr/0015-memory-assistant.md)).
 
-1. **Tenha um llama-server.** O Reator não baixa programas: instale com `winget install ggml.llamacpp` (no Linux e no macOS, `brew install llama.cpp`) ou aponte um que você já tenha. Com o **Controle Inteligente de Aplicativos** do Windows ligado, o build oficial (não assinado) é bloqueado; aponte então o build assinado que vem com o LM Studio: `%USERPROFILE%\.lmstudio\extensions\backends\llama.cpp-win-x86_64-vulkan-avx2-<versão>\llama-server.exe`.
-2. **Configurar**, no cartão do llama.cpp na aba Controle: o caminho do `llama-server` (vazio = procurar no PATH e na pasta do winget ou do Homebrew) e as pastas com seus arquivos `.gguf`.
-3. **Assistente de memória** (o ícone de camadas ao lado de Testar): lê o arquivo GGUF e a memória livre e propõe **perfis de execução**, do mais rápido ao mais econômico — **Tudo na GPU**, **Experts na RAM** (modelos MoE: a atenção na GPU, os experts na RAM), **Parcial** (parte das camadas na GPU) e **Experts no disco** (roda com pouca RAM, mas muito devagar) — com a VRAM e a RAM estimadas, a velocidade esperada (alta, média, baixa) e o comando exato do `llama-server` para ver e copiar. O contexto começa no **máximo do modelo**; se não couber inteiro na GPU, o Assistente explica e oferece **o maior contexto que cabe** (ou escolha 32k a 4k). Se quiser, o cache KV menor (q8_0). Nunca propõe passar da memória livre menos uma margem (0,5 GB + 5% da VRAM, 2 GB de RAM); se nada couber, diz quanto falta. Perfis que ocupam mais da metade da RAM livre pedem confirmação. Nos Macs com Apple Silicon, CPU e GPU usam a mesma memória: o Assistente faz uma conta só e não propõe dividir o modelo ([ADR-0020](docs/adr/0020-unified-memory.md)).
-4. **Carregar com este perfil** inicia o processo do modelo (não há "Ligar"); **Testar agora** mede os tokens/s reais, que aparecem ao lado do estimado da próxima vez e corrigem as estimativas desta máquina. O **Carregar** da lista usa o último perfil que você escolheu; sem nenhum, carrega no contexto máximo se o modelo couber inteiro na GPU, senão abre o Assistente. **Descarregar** encerra o processo; **Desligar** encerra todos. Fechar o app não desliga nada.
+1. **Have a llama-server.** The Reator doesn't download programs: install it with `winget install ggml.llamacpp` (on Linux and macOS, `brew install llama.cpp`) or point to one you already have. With Windows' **Smart App Control** on, the official (unsigned) build is blocked; point to the signed build that ships with LM Studio instead: `%USERPROFILE%\.lmstudio\extensions\backends\llama.cpp-win-x86_64-vulkan-avx2-<version>\llama-server.exe`.
+2. **Configurar** (Configure), on the llama.cpp card in the Controle tab: the path of `llama-server` (empty = look in the PATH and in the winget or Homebrew folder) and the folders with your `.gguf` files.
+3. **Assistente de memória** (Memory assistant, the layers icon next to Testar): reads the GGUF file and the free memory and proposes **execution profiles**, from fastest to most frugal — **Tudo na GPU** (all on the GPU), **Experts na RAM** (experts in RAM, for MoE models: attention on the GPU, experts in RAM), **Parcial** (partial: some layers on the GPU) and **Experts no disco** (experts on disk: runs with little RAM, but very slowly) — with the estimated VRAM and RAM, the expected speed (high, medium, low) and the exact `llama-server` command to see and copy. The context starts at the **model's maximum**; if it doesn't fit entirely on the GPU, the assistant explains it and offers **the largest context that fits** (or choose from 32k to 4k). A smaller KV cache (q8_0) is optional. It never proposes going past the free memory minus a margin (0.5 GB + 5% of the VRAM, 2 GB of RAM); if nothing fits, it says how much is missing. Profiles that take more than half of the free RAM ask for confirmation. On Macs with Apple Silicon the CPU and the GPU use the same memory: the assistant does a single calculation and doesn't propose splitting the model ([ADR-0020](docs/adr/0020-unified-memory.md)).
+4. **Carregar com este perfil** (Load with this profile) starts the model's process (there is no "Ligar"); **Testar agora** (Test now) measures the real tokens/s, which appear next to the estimate the next time and correct this machine's estimates. **Carregar** in the list uses the last profile you chose; with none, it loads at the maximum context if the model fits entirely on the GPU, and otherwise opens the assistant. **Descarregar** ends the process; **Desligar** ends them all. Closing the app switches nothing off.
 
-**Contexto sem limite por padrão** ([ADR-0017](docs/adr/0017-full-context-by-default.md)): o Reator não corta o contexto dos modelos. No Ollama (quando o Reator o liga) e no LM Studio, cada modelo usa o contexto máximo dele; para limitar, use **Configurar** no cartão do Runtime → "Contexto" (até 32k, 16k, 8k ou 4k tokens). Um contexto grande ocupa mais memória.
+**No context limit by default** ([ADR-0017](docs/adr/0017-full-context-by-default.md)): the Reator doesn't cut the models' context. In Ollama (when the Reator starts it) and LM Studio, each model uses its own maximum context; to limit it, use **Configurar** on the Runtime's card → "Contexto" (up to 32k, 16k, 8k or 4k tokens). A large context takes more memory.
 
-Cada modelo carregado responde em `127.0.0.1`, numa porta entre 4400 e 4499, e pelo Gateway em `http://127.0.0.1:4317/gateway/llamacpp` (só modelos já carregados: o Gateway e os agentes via MCP nunca carregam um modelo do llama.cpp).
+Each loaded model answers on `127.0.0.1`, on a port between 4400 and 4499, and through the Gateway at `http://127.0.0.1:4317/gateway/llamacpp` (only models that are already loaded: the Gateway and agents using MCP never load a llama.cpp model).
 
-### Usar com agentes (MCP)
+### Use with agents (MCP)
 
-O Reator também é um **servidor MCP** (Model Context Protocol): agentes como Claude Code, Claude Desktop, OpenCode, Cursor e VS Code podem perguntar o que está instalado, ligado e na memória, quanto da máquina está livre, a velocidade medida de cada modelo e qual modelo já carregado serve para a tarefa. Você escolhe o que eles podem fazer ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md), [ADR-0012](docs/adr/0012-mcp-permission-levels-and-control.md)):
+The Reator is also an **MCP server** (Model Context Protocol): agents such as Claude Code, Claude Desktop, OpenCode, Cursor and VS Code can ask what is installed, running and in memory, how much of the machine is free, each model's measured speed, and which model already loaded suits the task. You choose what they may do ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md), [ADR-0012](docs/adr/0012-mcp-permission-levels-and-control.md)):
 
-| Nível          | O que os agentes podem                                                                                                         |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **Desligado**  | nada: `http://127.0.0.1:4317/mcp` responde 404 (o padrão)                                                                      |
-| **Só leitura** | consultar; nada liga, desliga, carrega, descarrega ou testa modelos                                                            |
-| **Controle**   | também ligar e desligar Runtimes, carregar e descarregar modelos, cancelar e testar, com as mesmas travas dos botões do Reator |
+| Level                      | What agents can do                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Desligado** (Off)        | nothing: `http://127.0.0.1:4317/mcp` answers 404 (the default)                                                     |
+| **Só leitura** (Read-only) | look; nothing starts, stops, loads, unloads or tests models                                                        |
+| **Controle** (Control)     | also start and stop Runtimes, load and unload models, cancel and test, with the same locks as the Reator's buttons |
 
-No nível Controle, cada pedido de um agente aparece na tela como aviso ("Claude Code pediu: carregar qwen3:8b") e no Histórico. Trocar o nível desconecta os agentes, que se reconectam com as ferramentas do nível novo.
+At the Controle level, every request from an agent appears on screen as a notice ("Claude Code pediu: carregar qwen3:8b", that is, "Claude Code asked: load qwen3:8b") and in the Histórico. Changing the level disconnects the agents, which reconnect with the new level's tools.
 
-1. Na aba **Agentes › Configuração**, escolha o nível do **Servidor MCP** (vem desligado).
-2. Escolha o agente, clique em **Copiar configuração** e cole no arquivo indicado:
+1. In **Agentes › Configuração**, choose the level of the **Servidor MCP** (it is off by default).
+2. Choose the agent, click **Copiar configuração** and paste it into the file shown:
 
-| Agente         | Onde                                                      | Configuração                                                                                         |
-| -------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Claude Code    | `.mcp.json` do projeto                                    | `{"mcpServers":{"reator":{"type":"http","url":"http://127.0.0.1:4317/mcp"}}}`                        |
-| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json`             | `{"mcpServers":{"reator":{"command":"npx","args":["-y","mcp-remote","http://127.0.0.1:4317/mcp"]}}}` |
-| OpenCode       | `opencode.json`                                           | `{"mcp":{"servers":{"reator":{"type":"remote","url":"http://127.0.0.1:4317/mcp","oauth":false}}}}`   |
-| Cursor         | `~/.cursor/mcp.json`                                      | `{"mcpServers":{"reator":{"url":"http://127.0.0.1:4317/mcp"}}}`                                      |
-| VS Code        | `.mcp.json` na raiz do workspace (o mesmo do Claude Code) | `{"mcpServers":{"reator":{"type":"http","url":"http://127.0.0.1:4317/mcp"}}}`                        |
+| Agent          | Where                                                         | Configuration                                                                                        |
+| -------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Claude Code    | the project's `.mcp.json`                                     | `{"mcpServers":{"reator":{"type":"http","url":"http://127.0.0.1:4317/mcp"}}}`                        |
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json`                 | `{"mcpServers":{"reator":{"command":"npx","args":["-y","mcp-remote","http://127.0.0.1:4317/mcp"]}}}` |
+| OpenCode       | `opencode.json`                                               | `{"mcp":{"servers":{"reator":{"type":"remote","url":"http://127.0.0.1:4317/mcp","oauth":false}}}}`   |
+| Cursor         | `~/.cursor/mcp.json`                                          | `{"mcpServers":{"reator":{"url":"http://127.0.0.1:4317/mcp"}}}`                                      |
+| VS Code        | `.mcp.json` at the workspace root (the same as Claude Code's) | `{"mcpServers":{"reator":{"type":"http","url":"http://127.0.0.1:4317/mcp"}}}`                        |
 
-No Claude Code também dá para usar `claude mcp add --transport http reator http://127.0.0.1:4317/mcp`. O arquivo do Claude Desktop só aceita servidores por linha de comando: a ponte `mcp-remote` (pacote de terceiros) precisa do Node.js.
+In Claude Code you can also use `claude mcp add --transport http reator http://127.0.0.1:4317/mcp`. Claude Desktop's file only accepts command-line servers: the `mcp-remote` bridge (a third-party package) needs Node.js.
 
-Ferramentas de leitura: `get_status`, `list_models`, `get_resources`, `list_servers`, `get_model_benchmarks` (os últimos Testes de modelo do Histórico) e `recommend_model` (escolhe entre os modelos **já carregados**), além de `get_token_usage` (tokens gastos pelo Gateway, por agente e por modelo). No nível Controle, também `start_runtime`, `stop_runtime`, `load_model`, `unload_model`, `cancel` e `test_model` (só os números, nunca o texto da resposta); carregar leva até um minuto e, depois de 50 s, a ferramenta responde "ainda em andamento" sem cancelar. Recursos: `reator://snapshot` e `reator://metrics`. Cada consulta aparece no **Histórico** como "consultou via MCP", com o nome do agente e as ferramentas, nunca os parâmetros; chamadas seguidas de um mesmo agente viram um evento só. Só programas desta máquina alcançam o endereço.
+Read tools: `get_status`, `list_models`, `get_resources`, `list_servers`, `get_model_benchmarks` (the latest model tests in the Histórico) and `recommend_model` (picks among the models **already loaded**), plus `get_token_usage` (tokens spent through the Gateway, per agent and per model). At the Controle level, also `start_runtime`, `stop_runtime`, `load_model`, `unload_model`, `cancel` and `test_model` (only the numbers, never the answer's text); loading takes up to a minute and, after 50 s, the tool answers "still in progress" without cancelling. Resources: `reator://snapshot` and `reator://metrics`. Each query appears in the **Histórico** as "consultou via MCP" (queried via MCP), with the agent's name and the tools, never the parameters; consecutive calls from the same agent become a single event. Only programs on this machine can reach the address.
 
-### Arquivos que o app grava
+### Files the app writes
 
-Os caminhos abaixo são do Windows. Nos outros sistemas:
+The paths below are for Windows. On the other systems:
 
-|                                                | Linux                                   | macOS                                                                                                                                    |
-| ---------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Dados (`%LOCALAPPDATA%\reator-llm-local\`)     | `~/.local/share/reator-llm-local/`      | `~/Library/Application Support/reator-llm-local/`, com um `trash.json` a mais: onde foi parar cada modelo que o Reator moveu para o Lixo |
-| Logs dos runtimes (`%TEMP%\reator-llm-local\`) | `~/.local/state/reator-llm-local/logs/` | `~/Library/Logs/reator-llm-local/`                                                                                                       |
+|                                           | Linux                                   | macOS                                                                                                                                  |
+| ----------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Data (`%LOCALAPPDATA%\reator-llm-local\`) | `~/.local/share/reator-llm-local/`      | `~/Library/Application Support/reator-llm-local/`, with an extra `trash.json`: where each model the Reator moved to the Trash ended up |
+| Runtime logs (`%TEMP%\reator-llm-local\`) | `~/.local/state/reator-llm-local/logs/` | `~/Library/Logs/reator-llm-local/`                                                                                                     |
 
-No Linux valem também `XDG_DATA_HOME` e `XDG_STATE_HOME`.
+On Linux, `XDG_DATA_HOME` and `XDG_STATE_HOME` are respected too.
 
-| Onde                                               | O quê                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `%LOCALAPPDATA%\reator-llm-local\`                 | `cache.json` (última lista de modelos de cada runtime), `activity.json` (histórico, últimos 200 eventos), `servers.json` (endereços de servidores que você adicionou), `settings.json` (o nível do MCP, o Gateway, o llama.cpp: caminho e pastas, o limite de contexto e a escolha das atualizações), `usage.json` (os números dos pedidos pelo Gateway, nunca o texto), `removed.json` (os Removidos: modelos que saíram do disco, com o comando para baixar de novo), `llamacpp.json` (os `llama-server` que o Reator iniciou: modelo, porta, perfil) e `profiles.json` (o que cada perfil do Assistente de memória fez nesta máquina: carregou ou falhou, e os tokens/s medidos). |
-| `%LOCALAPPDATA%\@reator-llm-localdesktop-updater\` | A atualização baixada (`pending\`), só no app desktop, depois de você clicar em **Baixar**. Pode ser apagada.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `%TEMP%\reator-llm-local\`                         | `<runtime>.stderr.log` e `.stdout.log`: o que o runtime iniciado pelo daemon escreveu (zerados a cada vez que ele é ligado). No llama.cpp, um por porta: `llama-server-<porta>.stderr.log`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Where                                              | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `%LOCALAPPDATA%\reator-llm-local\`                 | `cache.json` (each runtime's last model list), `activity.json` (history, last 200 events), `servers.json` (server addresses you added), `settings.json` (the MCP level, the Gateway, llama.cpp's path and folders, the context limit and the update choice), `usage.json` (the numbers of the requests through the Gateway, never the text), `removed.json` (the Removidos: models that left the disk, with the command to download them again), `llamacpp.json` (the `llama-server` processes the Reator started: model, port, profile) and `profiles.json` (what each memory assistant profile did on this machine: loaded or failed, and the tokens/s measured). |
+| `%LOCALAPPDATA%\@reator-llm-localdesktop-updater\` | The downloaded update (`pending\`), only in the desktop app, after you click **Baixar**. It can be deleted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `%TEMP%\reator-llm-local\`                         | `<runtime>.stderr.log` and `.stdout.log`: what the runtime started by the daemon wrote (emptied every time it is started). For llama.cpp, one per port: `llama-server-<port>.stderr.log`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
-O projeto se chamava **LLM Local**: na primeira execução depois da troca de nome, a pasta antiga `%LOCALAPPDATA%\llm-local` é movida para a nova, sem perder histórico nem cache.
+The project used to be called **LLM Local**: the first time it runs after the rename, the old folder `%LOCALAPPDATA%\llm-local` is moved to the new one, without losing history or cache.
 
-Apagar `activity.json` ou usar **Limpar histórico** zera o histórico. Nenhum arquivo dos seus modelos ou dos runtimes é tocado: só o botão **Apagar** da aba Armazenamento apaga um modelo, depois que você confirma (Ollama pela própria API; arquivos GGUF vão para a Lixeira do sistema, ou o Lixo no macOS).
+Deleting `activity.json` or using **Limpar histórico** clears the history. No file of your models or runtimes is touched: only the **Apagar** button in the Armazenamento tab deletes a model, after you confirm it (Ollama through its own API; GGUF files go to the system's Recycle Bin or Trash).
 
-### Se algo der errado
+### If something goes wrong
 
-- **"A porta 4317 está ocupada"** — outro programa usa a porta: feche-o ou defina `REATOR_LLM_LOCAL_PORT`.
-- **Ollama não liga pelo painel** — o motivo aparece no aviso e em `%TEMP%\reator-llm-local\ollama.stderr.log`. A primeira partida pode levar ~40 s (detecção da GPU).
-- **"Uma política de Controle de Aplicativo bloqueou este arquivo" ao abrir o Reator ou o `npm run desktop`**: o Controle Inteligente de Aplicativos do Windows pode bloquear executáveis sem assinatura, e nem o Reator 1.0 nem o Electron são assinados. Use `npm start` e abra http://127.0.0.1:4317 no navegador (veja [Baixar](#baixar)).
-- **`npm run desktop` diz que o Electron não está instalado** — o Controle Inteligente de Aplicativos do Windows pode bloquear o descompactador nativo que o instalador do Electron usa ("Uma política de Controle de Aplicativo bloqueou este arquivo"). Descompacte o zip oficial que ficou no cache: `Expand-Archive "$env:LOCALAPPDATA\electron\Cache\*\electron-v<versão>-win32-x64.zip" node_modules\electron\dist` e crie `node_modules\electron\path.txt` com o texto `electron.exe`.
-- **Atualização: "A versão X não foi instalada"** — o Controle Inteligente de Aplicativos bloqueou o instalador novo, que ainda não é assinado. Abrir pela pasta também é recusado, porque o Windows decide pelo arquivo. Continue na versão atual, que segue funcionando; a próxima pode passar.
-- **llama.cpp: "O Windows bloqueou este llama-server"** — o Controle Inteligente de Aplicativos recusa executáveis não assinados, como os builds oficiais do llama.cpp. Em **Configurar**, aponte o `llama-server.exe` assinado do LM Studio (caminho acima). Desligar essa proteção também resolve, mas ela só volta reinstalando o Windows.
-- **llama.cpp: "Sem memória para este perfil"** — o modelo não coube como o perfil previa: abra o Assistente de memória e escolha um perfil mais econômico (a falha fica registrada ao lado do perfil). O que o `llama-server` escreveu está em `%TEMP%\reator-llm-local\llama-server-<porta>.stderr.log`.
-- **Linux: o Reator em AppImage diz para instalar o `.deb`** — o Ubuntu 24.04 ou mais novo não deixa um AppImage usar o sandbox do Chromium. O `.deb` registra essa permissão.
-- **macOS: o llama.cpp é bloqueado** — um `llama-server` baixado pelo navegador fica em quarentena. Instale com `brew install llama.cpp`.
-- **macOS: "não deixou o Reator tirar o arquivo do Lixo"** — abra o Lixo no Finder e use **Colocar de volta**.
-- **LM Studio não liga** — na máquina de referência, `lms server start` falha por um `llmster-pid.lock` antigo do próprio LM Studio (o app não mexe nele). Enquanto isso, ligue o servidor pelo próprio LM Studio: o painel detecta o servidor ligado e mostra os modelos.
+Messages are shown as the app writes them, in Portuguese, with the English in parentheses.
 
-## Desenvolvimento
+- **"A porta 4317 está ocupada"** (Port 4317 is in use) — another program uses the port: close it or set `REATOR_LLM_LOCAL_PORT`.
+- **Ollama doesn't start from the dashboard** — the reason is in the notice and in `%TEMP%\reator-llm-local\ollama.stderr.log`. The first start can take ~40 s (GPU detection).
+- **"An Application Control policy has blocked this file" when opening the Reator or `npm run desktop`** — Windows' Smart App Control may block unsigned executables, and neither the Reator nor Electron is signed. Use `npm start` and open http://127.0.0.1:4317 in a browser (see [Download](#download)).
+- **`npm run desktop` says Electron isn't installed** — Windows' Smart App Control may block the native unzip module Electron's installer uses ("An Application Control policy has blocked this file"). Unzip the official zip left in the cache: `Expand-Archive "$env:LOCALAPPDATA\electron\Cache\*\electron-v<version>-win32-x64.zip" node_modules\electron\dist` and create `node_modules\electron\path.txt` with the text `electron.exe`.
+- **Update: "A versão X não foi instalada"** (Version X was not installed) — Smart App Control blocked the new installer, which isn't signed yet. Opening it from the folder is refused too, because Windows decides by the file. Stay on the current version, which keeps working; the next one may get through.
+- **llama.cpp: "O Windows bloqueou este llama-server"** (Windows blocked this llama-server) — Smart App Control refuses unsigned executables, such as llama.cpp's official builds. In **Configurar**, point to LM Studio's signed `llama-server.exe` (path above). Turning that protection off also solves it, but it only comes back by reinstalling Windows.
+- **llama.cpp: "Sem memória para este perfil"** (Not enough memory for this profile) — the model didn't fit as the profile predicted: open the memory assistant and choose a more frugal profile (the failure is noted next to the profile). What `llama-server` wrote is in `%TEMP%\reator-llm-local\llama-server-<port>.stderr.log`.
+- **Linux: the Reator AppImage tells you to install the `.deb`** — Ubuntu 24.04 or later doesn't let an AppImage use Chromium's sandbox. The `.deb` registers that permission.
+- **macOS: llama.cpp is blocked** — a `llama-server` downloaded with a browser is quarantined. Install it with `brew install llama.cpp`.
+- **macOS: "não deixou o Reator tirar o arquivo do Lixo"** (didn't let the Reator take the file out of the Trash) — open the Trash in Finder and use **Put Back**.
+- **LM Studio doesn't start** — on the reference machine, `lms server start` fails because of an old `llmster-pid.lock` of LM Studio itself (the app leaves it alone). Meanwhile, start the server from LM Studio: the dashboard detects the running server and shows its models.
+
+## Development
 
 ```sh
-npm run dev:daemon        # daemon com reload (tsx watch)
-npm run dev:web           # Vite em http://localhost:5173, com proxy de /api para o daemon
-npm test                  # testes: lógica, daemon, telas processos e métricas reais do sistema em que rodam
-npm run test:integration  # contra o Ollama real: liga, carrega, descarrega, desliga
+npm run dev:daemon        # daemon with reload (tsx watch)
+npm run dev:web           # Vite at http://localhost:5173, proxying /api to the daemon
+npm test                  # tests: logic, daemon, screens, and the real processes and metrics of the system they run on
+npm run test:integration  # against the real Ollama: start, load, unload, stop
 npm run typecheck
 npm run lint
-npm run format            # Prettier (format:check só confere)
-npm run build             # web + daemon (o desktop compila no npm run desktop)
-npm run dist              # os pacotes do sistema em que roda, em release/ (electron-builder)
+npm run format            # Prettier (format:check only checks)
+npm run build             # web + daemon (the desktop builds in npm run desktop)
+npm run dist              # the packages of the system it runs on, in release/ (electron-builder)
 ```
 
-**Testes:** regras de apresentação e o hook da web; Supervisor, Providers (contra HTTP falso com respostas reais gravadas), métricas e histórico no core; API do daemon e o MCP (com o cliente oficial do SDK); **testes de tela** que renderizam os componentes e os usam como um usuário; e, em cada sistema, testes com **processos reais** (runtime fora da árvore do daemon) e as **métricas reais**.
+**Tests:** the web's presentation rules and hook; Supervisor, Providers (against a fake HTTP server with recorded real answers), metrics and history in the core; the daemon's API and the MCP (with the SDK's official client); **screen tests** that render the components and use them as a user would; and, on each system, tests with **real processes** (a runtime outside the daemon's tree) and the **real metrics**.
 
-**Qualidade automática:**
+**Automatic quality checks:**
 
-- a cada commit, Husky + lint-staged rodam ESLint (`--max-warnings=0`) e Prettier nos arquivos alterados;
-- a cada pull request, o [GitHub Actions](.github/workflows/) roda no Windows, no Ubuntu e no macOS (Node 24), um workflow por verificação: tipos, lint, formatação, testes e build;
-- PRs que mexem nos pacotes também os instalam e abrem numa máquina limpa de cada sistema.
+- on every commit, Husky + lint-staged run ESLint (`--max-warnings=0`) and Prettier on the changed files;
+- on every pull request, [GitHub Actions](.github/workflows/) runs on Windows, Ubuntu and macOS (Node 24), one workflow per check: types, lint, formatting, tests and build;
+- PRs that touch the packages also install and open them on a clean machine of each system.
 
-Variáveis: `REATOR_LLM_LOCAL_PORT` (padrão 4317), `OLLAMA_MODELS`, `REATOR_LLM_LOCAL_WEB_DIR`, `REATOR_LLM_LOCAL_DAEMON` (desktop), `INTEGRATION=1` (testes contra o Ollama real). Os nomes antigos `LLM_LOCAL_*` continuam aceitos.
+Variables: `REATOR_LLM_LOCAL_PORT` (default 4317), `OLLAMA_MODELS`, `REATOR_LLM_LOCAL_WEB_DIR`, `REATOR_LLM_LOCAL_DAEMON` (desktop), `INTEGRATION=1` (tests against the real Ollama). The old names `LLM_LOCAL_*` still work.
 
-## Estrutura
+## Structure
 
 ```
-apps/daemon      servidor Fastify: Supervisor, métricas, histórico, API, MCP (/mcp) e a UI compilada
-apps/web         React + Vite (lógica em hooks/, api/, logic/; visual em components/ + styles.css)
-apps/desktop     Electron: janela no estilo Reator, bandeja, ícone em assets/
-packages/shared  esquemas zod da API (Snapshot, Action, Metrics, ActivityEvent…) e das ferramentas MCP
-packages/core    Supervisor, Providers (Ollama, LM Studio, llama.cpp), CommandRunner, métricas, histórico
-design/          design system Reator (HTML/CSS/JS puro, offline)
-docs/            arquitetura e decisões (ADRs) — índice em docs/README.md
+apps/daemon      Fastify server: Supervisor, metrics, history, API, MCP (/mcp) and the built UI
+apps/web         React + Vite (logic in hooks/, api/, logic/; visuals in components/ + styles.css)
+apps/desktop     Electron: Reator-style window, tray, icon in assets/
+packages/shared  zod schemas of the API (Snapshot, Action, Metrics, ActivityEvent…) and of the MCP tools
+packages/core    Supervisor, Providers (Ollama, LM Studio, llama.cpp), CommandRunner, metrics, history
+design/          Reator design system (plain HTML/CSS/JS, offline)
+docs/            architecture and decisions (ADRs) — index in docs/README.md
 .github/         CI (GitHub Actions)
 ```
 
-## Trocar o visual
+## Changing the look
 
-A lógica fica em `apps/web/src/hooks/useDashboard.ts`, `apps/web/src/api/` e `apps/web/src/logic/` (`present.ts`, `performance.ts`, `history.ts` — regras puras, testadas). Os componentes em `apps/web/src/components/` só recebem props e disparam callbacks, e o visual inteiro está em `styles.css` com os tokens do Reator no topo. Trocar o design é trocar esses dois, sem tocar na lógica; os testes de tela usam papéis e nomes acessíveis (não classes CSS), então continuam valendo.
+The logic lives in `apps/web/src/hooks/useDashboard.ts`, `apps/web/src/api/` and `apps/web/src/logic/` (`present.ts`, `performance.ts`, `history.ts` — pure, tested rules). The components in `apps/web/src/components/` only receive props and fire callbacks, and all the visuals are in `styles.css` with the Reator tokens at the top. Changing the design means changing those two, without touching the logic; the screen tests use accessible roles and names (not CSS classes), so they stay valid.
 
-## Licença
+## License
 
-[Apache-2.0](LICENSE). Copyright 2026 Guilherme Marinho (veja [NOTICE](NOTICE)).
+[Apache-2.0](LICENSE). Copyright 2026 Guilherme Marinho (see [NOTICE](NOTICE)).

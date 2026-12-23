@@ -1,73 +1,73 @@
-# Novidades
+# Changelog
 
-Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Cada função aponta para a decisão (ADR) que a explica.
+Every change the user notices, by version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [Semantic Versioning](https://semver.org/). Each feature points to the decision (ADR) that explains it. Names of tabs and buttons are the ones on screen, in Portuguese, with the English in parentheses.
 
 ## [2.0.0] - 2026-12-22
 
-O Reator agora roda também no **Linux** e no **macOS**, com as mesmas garantias do Windows: fechar o app nunca desliga um runtime, nada liga ou apaga sem você, modelos apagados vão para a lixeira do sistema, e tudo responde só em `127.0.0.1`.
+The Reator now also runs on **Linux** and **macOS**, with the same guarantees as on Windows: closing the app never switches a runtime off, nothing starts or gets deleted without you, deleted models go to the system's trash, and everything answers only on `127.0.0.1`.
 
-### Adicionado
+### Added
 
-- **Pacotes para Linux e macOS**: `.deb` (recomendado no Ubuntu) e AppImage, x64; `.dmg` para Apple Silicon e para Intel. No macOS o Reator fica na barra de menus; no Linux, na bandeja, ou minimizado quando a área de trabalho não tem uma ([ADR-0022](docs/adr/0022-linux-and-macos-packages.md)).
-- **Runtimes que rodam como serviço do sistema** (o Ollama instalado no Linux, por exemplo): o Reator mostra, mede e carrega modelos, mas não desliga o serviço, e a tela explica por quê. Ele nunca pede senha de administrador ([ADR-0019](docs/adr/0019-platform-seam.md)).
-- **Desempenho no Linux e no macOS**: CPU, memória, disco, rede, GPU (NVIDIA e AMD no Linux, Apple no macOS) e quanto cada runtime usa.
-- **Memória unificada nos Macs com Apple Silicon**: CPU e GPU usam a mesma memória, então o Assistente faz uma conta só. As velocidades previstas ainda não foram conferidas num Mac real; os Testes de modelo as corrigem ([ADR-0020](docs/adr/0020-unified-memory.md)).
-- **Lixeira do Linux e Lixo do macOS**: apagar e recuperar arquivos GGUF como no Windows ([ADR-0021](docs/adr/0021-trash-on-every-system.md)).
+- **Packages for Linux and macOS**: `.deb` (recommended on Ubuntu) and AppImage, x64; `.dmg` for Apple Silicon and for Intel. On macOS the Reator sits in the menu bar; on Linux, in the tray, or minimized when the desktop has none ([ADR-0022](docs/adr/0022-linux-and-macos-packages.md)).
+- **Runtimes that run as a system service** (Ollama installed on Linux, for example): the Reator shows, measures and loads models on them, but doesn't switch the service off, and the screen explains why. It never asks for an administrator password ([ADR-0019](docs/adr/0019-platform-seam.md)).
+- **Desempenho (Performance) on Linux and macOS**: CPU, memory, disk, network, GPU (NVIDIA and AMD on Linux, Apple on macOS) and how much each runtime uses.
+- **Unified memory on Macs with Apple Silicon**: the CPU and the GPU use the same memory, so the memory assistant does a single calculation. The predicted speeds haven't been checked on a real Mac yet; model tests correct them ([ADR-0020](docs/adr/0020-unified-memory.md)).
+- **The trash on Linux and macOS**: deleting and recovering GGUF files works as on Windows ([ADR-0021](docs/adr/0021-trash-on-every-system.md)).
 
-### Corrigido
+### Fixed
 
-- **Janelas estreitas:** entre 900 e 1.100 px as duas partes do Desempenho apareciam uma sobre a outra; agora rolam numa coluna. No Controle, abaixo de ~1.060 px, o título ficava escondido atrás da barra do topo; agora os três runtimes continuam lado a lado. O botão **Atividade** não some mais no navegador em janelas de até ~1.380 px, e "2 modelos" não aparece mais cortado no cartão do runtime.
+- **Narrow windows:** between 900 and 1,100 px the two halves of Desempenho were drawn over each other; now they scroll in one column. In Controle (Control), below ~1,060 px, the title was hidden behind the top bar; now the three runtimes stay side by side. The **Atividade** (Activity) button no longer disappears in the browser in windows up to ~1,380 px wide, and "2 modelos" is no longer cut off on the runtime's card.
 
-### Limites conhecidos
+### Known limits
 
-- **No Linux e no macOS, versão nova só avisa**: o botão abre a página do release.
-- **O app ainda não é assinado.** No macOS é preciso autorizar a primeira abertura em Ajustes do Sistema: veja "Baixar" no README.
-- **O AppImage não abre no Ubuntu 24.04 ou mais novo**, que não deixa um AppImage usar o sandbox: use o `.deb`.
+- **On Linux and macOS, a new version is only announced**: the button opens the release page.
+- **The app isn't signed yet.** On macOS the first launch has to be allowed in System Settings: see "Download" in the README.
+- **The AppImage doesn't open on Ubuntu 24.04 or later**, which doesn't let an AppImage use the sandbox: use the `.deb`.
 
 ## [1.1.0] - 2026-12-16
 
-### Adicionado
+### Added
 
-- **Atualização dentro do app, só se você deixar.** Na primeira abertura o Reator pergunta "Verificar se há versão nova do Reator?": **Verificar automaticamente** (ao abrir e a cada 6 h) ou **Só quando eu pedir**. Até você responder, nada é verificado. Cada etapa é um clique seu: **Baixar** (o arquivo é conferido pelo SHA-512 do release) e **Reiniciar e atualizar**, que espera terminar um carregamento ou um Teste de modelo e nunca desliga um runtime. A versão portátil salva a nova em Downloads, conferida pelo `SHA256SUMS.txt`. A escolha fica em **Atualizações**, no topo da tela, e "Procurar atualização agora" também está na bandeja ([ADR-0018](docs/adr/0018-update-with-consent.md)).
-- **O LM Studio também avisa antes de um modelo que não cabe.** Como no Ollama, antes de carregar o Reator soma os pesos do modelo e o cache do contexto e compara com a memória livre; se não couber, oferece **Carregar assim mesmo** ou **Limitar a N tokens**. Modelos que ele não consegue medir (MLX, ou sem o contexto no arquivo) carregam como antes ([ADR-0017](docs/adr/0017-full-context-by-default.md)).
+- **Updates inside the app, only if you allow them.** The first time it opens, the Reator asks "Verificar se há versão nova do Reator?" (Check for a new version of the Reator?): **Verificar automaticamente** (Check automatically: when it opens and every 6 h) or **Só quando eu pedir** (Only when I ask). Nothing is checked until you answer. Each step is a click of yours: **Baixar** (Download: the file is checked against the release's SHA-512) and **Reiniciar e atualizar** (Restart and update), which waits for a load or a model test to finish and never switches a runtime off. The portable version saves the new one to Downloads, checked against `SHA256SUMS.txt`. The choice is in **Atualizações** (Updates), at the top of the screen, and "Procurar atualização agora" (Check for updates now) is also in the tray ([ADR-0018](docs/adr/0018-update-with-consent.md)).
+- **LM Studio also warns before a model that doesn't fit.** As with Ollama, before loading, the Reator adds up the model's weights and the context cache and compares them with the free memory; if it doesn't fit, it offers **Carregar assim mesmo** (Load anyway) or **Limitar a N tokens** (Limit to N tokens). Models it can't measure (MLX, or without the context in the file) load as before ([ADR-0017](docs/adr/0017-full-context-by-default.md)).
 
-### Corrigido
+### Fixed
 
-- **O Daemon fecha na hora com Ctrl+C**, mesmo com o painel aberto no navegador. Antes, a conexão de atualização ao vivo da página o segurava aberto; agora ele fecha as conexões, e em último caso encerra depois de 3 s.
-- **No app, o botão Atividade aparece de novo no tamanho padrão da janela.** Em janelas mais estreitas que ~1.480 px ele encolhia até sumir; agora "LLM LOCAL", a palavra "ao vivo" e o rótulo "RAM" dão lugar a ele.
+- **The Daemon closes at once with Ctrl+C**, even with the dashboard open in a browser. Before, the page's live-update connection held it open; now it closes the connections and, as a last resort, exits after 3 s.
+- **In the app, the Atividade button is back at the window's default size.** In windows narrower than ~1,480 px it shrank until it disappeared; now "LLM LOCAL", the words "ao vivo" (live) and the "RAM" label make room for it.
 
-### Segurança
+### Security
 
-- **O instalador ainda não é assinado.** O SHA-512 que confere a atualização vem do mesmo release, então protege o download, não o release em si. Com o Controle Inteligente de Aplicativos ligado, o Windows pode bloquear o instalador novo; o Reator então continua aberto na versão atual e explica o que houve. A assinatura (SignPath) resolve isso e está no [ROADMAP](docs/ROADMAP.md).
+- **The installer isn't signed yet.** The SHA-512 that checks the update comes from the same release, so it protects the download, not the release itself. With Smart App Control on, Windows may block the new installer; the Reator then stays open on the current version and explains what happened. Signing (SignPath) solves this and is on the [ROADMAP](docs/ROADMAP.md).
 
 ## [1.0.1] - 2026-12-14
 
-Versão de manutenção, sem funções novas. É a primeira versão publicada para baixar: o release da 1.0.0 não chegou a ser publicado porque o teste de instalação do CI falhou num erro do próprio teste.
+A maintenance version, with no new features. It is the first version published for download: the 1.0.0 release was never published because CI's install test failed on a mistake in the test itself.
 
-### Corrigido
+### Fixed
 
-- **O Reator reiniciado não esquece mais que foi ele quem ligou o Ollama.** Se o Windows travasse por um instante o arquivo onde o Reator anota isso (um antivírus examinando o arquivo, por exemplo), o Reator passava a tratar o Ollama como ligado por outro programa, e **Desligar** fechava também o app do Ollama na bandeja. Agora ele lê o arquivo de novo na próxima verificação, e o arquivo é sempre gravado inteiro.
-- **Os arquivos do release são conferidos antes de serem publicados**: o CI baixa de volta o instalador e o portátil e confere os SHA-256 com o `SHA256SUMS.txt` antes de tornar o release público ([ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md)).
+- **A restarted Reator no longer forgets that it was the one that started Ollama.** If Windows briefly locked the file where the Reator notes this (an antivirus scanning it, for example), the Reator started treating Ollama as started by another program, and **Desligar** (Stop) also closed the Ollama app in the tray. Now it reads the file again on the next check, and the file is always written whole.
+- **The release's files are checked before they are published**: CI downloads the installer and the portable version back and checks their SHA-256 against `SHA256SUMS.txt` before making the release public ([ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md)).
 
 ## [1.0.0] - 2026-12-09
 
-A primeira versão para baixar: um painel local para ver e controlar o Ollama, o LM Studio e o llama.cpp sem usar o terminal. Tudo roda em `127.0.0.1` e nenhum dado sai da máquina.
+The first version to download: a local dashboard to watch and control Ollama, LM Studio and llama.cpp without a terminal. Everything runs on `127.0.0.1` and no data leaves the machine.
 
-### Adicionado
+### Added
 
-- **Instalador e versão portátil para Windows** (x64): o instalador é por usuário, sem pedir administrador; os dois usam a mesma pasta de dados. A desinstalação mantém o histórico, a não ser que você marque "apagar também meu histórico", e nunca toca em modelos nem runtimes. O executável ainda não é assinado: veja "Baixar" no README ([ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md), [ADR-0009](docs/adr/0009-daemon-in-a-utility-process.md)).
-- **Controle**: ligar e desligar runtimes, carregar e descarregar modelos e cancelar o que está ligando ou carregando, desfazendo o que começou sem tocar nos arquivos do modelo. Os runtimes rodam sem janelas de terminal e fora da árvore de processos do Reator, então fechar o app nunca desliga um runtime ([ADR-0002](docs/adr/0002-standalone-daemon-on-fixed-localhost-port.md), [ADR-0003](docs/adr/0003-runtime-on-off-semantics.md), [ADR-0006](docs/adr/0006-runtimes-start-outside-the-daemon-tree.md)).
-- **Desktop na bandeja**: fechar a janela só a esconde, e o Reator segue medindo métricas e histórico até você clicar em **Sair** ([ADR-0001](docs/adr/0001-electron-as-thin-desktop-shell.md), [ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md)).
-- **Desempenho**: CPU, memória, disco, rede e GPU no formato do Gerenciador de Tarefas, ao lado de quanto da máquina cada runtime usa, com gráficos dos últimos 60 s que também viram tabela ([ADR-0005](docs/adr/0005-windows-metrics-from-one-cim-loop.md)).
-- **Teste de modelo**: uma pergunta curta a um modelo que já está na memória, com a resposta, o tempo até o primeiro token e os tokens por segundo; em modelos de embedding, as dimensões. Nunca carrega um modelo e o Histórico guarda só os números ([ADR-0010](docs/adr/0010-model-test-one-question.md)).
-- **llama.cpp gerenciado pelo Reator**: um `llama-server` por modelo carregado, a partir de um Perfil de execução fechado; o Reator nunca baixa programas ([ADR-0014](docs/adr/0014-llamacpp-managed-runtime.md)).
-- **Assistente de memória**: lê o arquivo GGUF e a memória livre e propõe perfis (Tudo na GPU, Experts na RAM, Parcial, Experts no disco), com a memória estimada, a velocidade esperada e o comando exato; nunca passa da memória livre menos uma margem e lembra o que cada perfil mediu ([ADR-0015](docs/adr/0015-memory-assistant.md)).
-- **Contexto completo por padrão**: cada modelo usa o contexto máximo dele; limitar é uma escolha sua em Configurar ([ADR-0017](docs/adr/0017-full-context-by-default.md)).
-- **Armazenamento**: o espaço de cada disco e quanto os modelos ocupam, **Apagar** com confirmação (Ollama pela própria API, GGUF para a Lixeira) e a lista **Removidos**, com o comando para baixar de novo e **Recuperar** da Lixeira, do Hugging Face ou pelo Ollama, sem nunca escrever por cima de um arquivo ([ADR-0016](docs/adr/0016-delete-and-download-models.md)).
-- **Servidores**: todo servidor de IA que responde nesta máquina e os endereços que você adicionar, só para consultar, com **Testar conexão** ([ADR-0008](docs/adr/0008-any-machine-server-optional.md), [ADR-0010](docs/adr/0010-model-test-one-question.md)).
-- **Histórico**: a linha do tempo do que aconteceu, o uso de cada modelo e os tokens gastos, guardados pelo Daemon entre reinícios ([ADR-0004](docs/adr/0004-activity-history-kept-by-the-daemon.md)).
-- **Servidor MCP** para agentes (Claude Code, Claude Desktop, OpenCode, Cursor, VS Code), desligado por padrão, em três níveis: desligado, só leitura e controle. No nível controle, cada pedido de um agente aparece na tela e no Histórico ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md), [ADR-0012](docs/adr/0012-mcp-permission-levels-and-control.md)).
-- **Gateway** para agentes de código usarem os modelos locais pelo Reator, com tokens e velocidade medidos por agente e por modelo. Vem desligado, nunca liga um runtime e nunca guarda o texto ([ADR-0013](docs/adr/0013-gateway-for-agents.md)).
+- **Installer and portable version for Windows** (x64): the installer is per user, without asking for an administrator; both use the same data folder. Uninstalling keeps the history, unless you tick "apagar também meu histórico" (also delete my history), and never touches models or runtimes. The executable isn't signed yet: see "Download" in the README ([ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md), [ADR-0009](docs/adr/0009-daemon-in-a-utility-process.md)).
+- **Controle** (Control): start and stop runtimes, load and unload models, and cancel what is starting or loading, undoing what had begun without touching the model's files. Runtimes run without terminal windows and outside the Reator's process tree, so closing the app never switches a runtime off ([ADR-0002](docs/adr/0002-standalone-daemon-on-fixed-localhost-port.md), [ADR-0003](docs/adr/0003-runtime-on-off-semantics.md), [ADR-0006](docs/adr/0006-runtimes-start-outside-the-daemon-tree.md)).
+- **Desktop app in the tray**: closing the window only hides it, and the Reator keeps recording metrics and history until you click **Sair** (Quit) ([ADR-0001](docs/adr/0001-electron-as-thin-desktop-shell.md), [ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md)).
+- **Desempenho** (Performance): CPU, memory, disk, network and GPU laid out like the Task Manager, next to how much of the machine each runtime uses, with charts of the last 60 s that also turn into tables ([ADR-0005](docs/adr/0005-windows-metrics-from-one-cim-loop.md)).
+- **Teste de modelo** (Model test): a short question to a model that is already in memory, with the answer, the time to first token and the tokens per second; for embedding models, the dimensions. It never loads a model, and the Histórico (History) keeps only the numbers ([ADR-0010](docs/adr/0010-model-test-one-question.md)).
+- **llama.cpp managed by the Reator**: one `llama-server` per loaded model, from a closed execution profile; the Reator never downloads programs ([ADR-0014](docs/adr/0014-llamacpp-managed-runtime.md)).
+- **Assistente de memória** (Memory assistant): reads the GGUF file and the free memory and proposes profiles (all on the GPU, experts in RAM, partial, experts on disk), with the estimated memory, the expected speed and the exact command; it never goes past the free memory minus a margin and remembers what each profile measured ([ADR-0015](docs/adr/0015-memory-assistant.md)).
+- **Full context by default**: each model uses its own maximum context; limiting it is your choice in Configurar (Configure) ([ADR-0017](docs/adr/0017-full-context-by-default.md)).
+- **Armazenamento** (Storage): each disk's space and how much the models take, **Apagar** (Delete) with a confirmation (Ollama through its own API, GGUFs to the Recycle Bin) and the **Removidos** (Removed) list, with the command to download again and **Recuperar** (Recover) from the Recycle Bin, from Hugging Face or through Ollama, never writing over a file ([ADR-0016](docs/adr/0016-delete-and-download-models.md)).
+- **Servidores** (Servers): every AI server answering on this machine and the addresses you add, read-only, with **Testar conexão** (Test connection) ([ADR-0008](docs/adr/0008-any-machine-server-optional.md), [ADR-0010](docs/adr/0010-model-test-one-question.md)).
+- **Histórico** (History): the timeline of what happened, the use of each model and the tokens spent, kept by the Daemon across restarts ([ADR-0004](docs/adr/0004-activity-history-kept-by-the-daemon.md)).
+- **MCP server** for agents (Claude Code, Claude Desktop, OpenCode, Cursor, VS Code), off by default, with three levels: off, read-only and control. At the control level, every request from an agent appears on screen and in the Histórico ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md), [ADR-0012](docs/adr/0012-mcp-permission-levels-and-control.md)).
+- **Gateway** for coding agents to use the local models through the Reator, with tokens and speed measured per agent and per model. It is off by default, never starts a runtime and never keeps the text ([ADR-0013](docs/adr/0013-gateway-for-agents.md)).
 
 [2.0.0]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v2.0.0
 [1.1.0]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v1.1.0

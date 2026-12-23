@@ -1,24 +1,24 @@
-# Próximos passos
+# What's next
 
-O que ficou de fora da 1.0 e por quê. A 1.0 fechou sem funções novas: ideias que surgiram no caminho entram aqui em vez de virar código. Uma decisão difícil de reverter ganha um ADR antes de ser implementada.
+What was left out of 1.0 and why. 1.0 closed without new features: ideas that came up along the way land here instead of becoming code. A decision that is hard to reverse gets an ADR before it is implemented.
 
-## Logo depois da 1.0
+## Right after 1.0
 
-- **Executável assinado.** A 1.0 sai sem assinatura: o SmartScreen pode avisar, e o Controle Inteligente de Aplicativos, que decide pela reputação de cada arquivo, pode bloquear o app (na máquina de referência ele abriu; o Electron de `npm run desktop` é bloqueado). O caminho escolhido é a [SignPath Foundation](https://signpath.org) (gratuita para código aberto, pedido feito depois da licença Apache-2.0); se não houver resposta em cerca de 4 semanas, um certificado OV. A assinatura precisa cobrir também as DLLs do Electron que vêm sem assinatura (`ffmpeg.dll` e outras). Sai numa 1.x, com um ADR novo. Com ela, a atualização dentro do app (1.1.0, [ADR-0018](adr/0018-update-with-consent.md)) passa a conferir a assinatura (`publisherName`) e deixa de ser bloqueada pelo Controle Inteligente de Aplicativos.
+- **Signed executable.** 1.0 ships unsigned: SmartScreen may warn, and Smart App Control, which decides by each file's reputation, may block the app (on the reference machine it opened; the Electron of `npm run desktop` is blocked). The chosen path is the [SignPath Foundation](https://signpath.org) (free for open source, applied for after the Apache-2.0 license); without an answer in about 4 weeks, an OV certificate. The signature must also cover the Electron DLLs that come unsigned (`ffmpeg.dll` and others). It ships in a later version, with a new ADR. With it, the in-app update (1.1.0, [ADR-0018](adr/0018-update-with-consent.md)) starts checking the signature (`publisherName`) and is no longer blocked by Smart App Control.
 
-## Depois da 2.0
+## After 2.0
 
-A 2.0 trouxe o Linux e o macOS ([ADR-0019](adr/0019-platform-seam.md) a [ADR-0022](adr/0022-linux-and-macos-packages.md)). Ficou para depois:
+2.0 brought Linux and macOS ([ADR-0019](adr/0019-platform-seam.md) to [ADR-0022](adr/0022-linux-and-macos-packages.md)). Left for later:
 
-- **Linux em ARM (arm64)**: a 2.0 gera só x64.
-- **GPU Intel, e memória compartilhada em APUs AMD no Linux**: hoje sem métricas de GPU Intel, e o Assistente trata a APU como uma placa comum.
-- **Notarização no macOS**: tira o aviso da primeira abertura e permite atualizar dentro do app. Exige uma conta paga da Apple.
-- **Atualização dentro do app no Linux e no macOS**: hoje só avisa e abre a página do release.
-- **Velocidade estimada nos Macs**: vem de tabelas públicas; falta conferir numa máquina real.
-- **Acesso pela rede, com token** ([ADR-0008](adr/0008-any-machine-server-optional.md)): desligado por padrão; ligado, exige um token e mostra quem está conectado. Hoje o Daemon só responde em `127.0.0.1` e não tem autenticação ([ADR-0002](adr/0002-standalone-daemon-on-fixed-localhost-port.md)).
-- **Iniciar com o sistema** ([ADR-0007](adr/0007-desktop-packaging-and-tray.md)): uma opção no menu da bandeja, desligada por padrão, só no app instalado.
-- **Windows em ARM (arm64)** e **Windows 10 testado**: a 1.0 gera só x64 e só foi testada no Windows 11.
+- **Linux on ARM (arm64)**: 2.0 only builds x64.
+- **Intel GPUs, and shared memory on AMD APUs on Linux**: today there are no Intel GPU metrics, and the memory assistant treats the APU as an ordinary card.
+- **Notarization on macOS**: removes the warning on the first launch and allows updating inside the app. It needs a paid Apple account.
+- **Updates inside the app on Linux and macOS**: today it only announces the version and opens the release page.
+- **Estimated speed on Macs**: it comes from public tables; it still has to be checked on a real machine.
+- **Network access, with a token** ([ADR-0008](adr/0008-any-machine-server-optional.md)): off by default; when on, it requires a token and shows who is connected. Today the Daemon only answers on `127.0.0.1` and has no authentication ([ADR-0002](adr/0002-standalone-daemon-on-fixed-localhost-port.md)).
+- **Start with the system** ([ADR-0007](adr/0007-desktop-packaging-and-tray.md)): an option in the tray menu, off by default, only in the installed app.
+- **Windows on ARM (arm64)** and **Windows 10 tested**: only x64 is built, and it has only been tested on Windows 11.
 
-## Visão
+## Vision
 
-- **Motor próprio**: um motor de inferência do próprio Reator (o Reator Engine), controlado pelo painel como mais um Runtime, pelas mesmas Ações e com as mesmas garantias: nada liga ou apaga sem o usuário, e fechar o app nunca desliga um Runtime.
+- **An engine of its own**: an inference engine made by the Reator (the Reator Engine), controlled by the dashboard as one more Runtime, through the same Ações and with the same guarantees: nothing starts or gets deleted without the user, and closing the app never switches a Runtime off.

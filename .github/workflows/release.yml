@@ -171,8 +171,8 @@ jobs:
             fs.writeFileSync("release-notes.md", [
               body, "",
               "### SHA-256", "",
-              "| Arquivo | SHA-256 |", "| --- | --- |", ...sums, "",
-              "Confira com `Get-FileHash <arquivo>` no PowerShell, `sha256sum <arquivo>` no Linux ou `shasum -a 256 <arquivo>` no macOS. O app ainda não é assinado: veja \"Baixar\" no README.",
+              "| File | SHA-256 |", "| --- | --- |", ...sums, "",
+              "Check with `Get-FileHash <file>` in PowerShell, `sha256sum <file>` on Linux or `shasum -a 256 <file>` on macOS. The app isn\u2019t signed yet: see \"Download\" in the README.",
             ].join("\n"));
           '
           cat release-notes.md

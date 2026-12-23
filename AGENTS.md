@@ -47,8 +47,9 @@ These hold the security and the user's promises. A change that bends one is an A
 
 ## Language
 
-- Everything the user reads is **Brazilian Portuguese**: UI text, notices, history entries, README, GLOSSARY. Numbers go through `fmtNum` / `formatBytes` ("5,2 GB", "164.716").
-- Code, comments, identifiers, commit messages, ADRs and `docs/ARCHITECTURE.md` are in **English**, and so is everything the MCP answers (tool names, descriptions, summaries): agents read it (ADR-0011).
+- Everything the app shows is **Brazilian Portuguese**: UI text, notices, history entries. Numbers go through `fmtNum` / `formatBytes` ("5,2 GB", "164.716").
+- Every document is in **English** (README, GLOSSARY, CHANGELOG, `docs/`), and so are code, comments, identifiers, commit messages and everything the MCP answers (tool names, descriptions, summaries): agents read it (ADR-0011). Documents name tabs and buttons as the screen does, in Portuguese, with the English in parentheses.
+- `README.pt-BR.md` is the Portuguese version of `README.md`: a change to one goes to the other in the same PR.
 
 ## Workflow
 
@@ -61,10 +62,10 @@ These hold the security and the user's promises. A change that bends one is an A
 ## Gotchas
 
 - **TypeScript stays on `~6.0`**: typescript-eslint doesn't support 7 yet.
-- **Electron stays on 45.5**: Windows Smart App Control blocks the native unzip module of Electron's installer (`ERR_DLOPEN_FAILED`, "Uma política de Controle de Aplicativo bloqueou este arquivo"), leaving no `electron.exe`. Fix: README → "Se algo der errado".
+- **Electron stays on 45.5**: Windows Smart App Control blocks the native unzip module of Electron's installer (`ERR_DLOPEN_FAILED`, "Uma política de Controle de Aplicativo bloqueou este arquivo"), leaving no `electron.exe`. Fix: README → "If something goes wrong".
 - **Restarting the Daemon**: stop only its own PID (`node … daemon.mjs`), never its process tree.
 - **The user may be using the app while you work**: a Runtime switched on or a history cleared that you didn't cause is theirs. Leave Runtimes in the state you found them; switch off only what you switched on.
 - **Ollama's first start takes ~40 s** (GPU discovery); loading `qwen3:8b` cold ~45 s. **LM Studio's `lms server start` fails on the reference machine** (stale `llmster-pid.lock` of LM Studio itself; leave it alone).
 - **PowerShell 5.1 reads `.ps1` files as ANSI**: keep scripts ASCII. `Set-Content -Encoding utf8` writes a BOM; the Daemon's JSON loaders strip it, other readers may not.
 - **Linux and macOS are proven in CI**, not on the reference machine: `test.yml` and `typecheck.yml` run on the three systems, `packages.yml` installs and opens the packages. On a branch whose PR isn't based on `main`, start them with `gh workflow run <file> --ref <branch>`. A macOS job cancelled after 15 min with no steps never got a runner: run it again.
-- **Data the app writes** (Windows; the other systems are in README → "Arquivos que o app grava"): `%LOCALAPPDATA%\reator-llm-local\` (`activity.json`, `cache.json`, `llamacpp.json`, `ollama.json`, `profiles.json`, `removed.json`, `servers.json`, `settings.json`, `usage.json`) and `%TEMP%\reator-llm-local\` (Runtime stdout/stderr logs). The desktop updater caches its download in `%LOCALAPPDATA%\@reator-llm-localdesktop-updater\` (ADR-0018). Deleting `cache.json` makes model kinds show "—" until the Runtime runs once.
+- **Data the app writes** (Windows; the other systems are in README → "Files the app writes"): `%LOCALAPPDATA%\reator-llm-local\` (`activity.json`, `cache.json`, `llamacpp.json`, `ollama.json`, `profiles.json`, `removed.json`, `servers.json`, `settings.json`, `usage.json`) and `%TEMP%\reator-llm-local\` (Runtime stdout/stderr logs). The desktop updater caches its download in `%LOCALAPPDATA%\@reator-llm-localdesktop-updater\` (ADR-0018). Deleting `cache.json` makes model kinds show "—" until the Runtime runs once.
