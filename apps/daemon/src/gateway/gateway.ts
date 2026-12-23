@@ -3,6 +3,7 @@ import type { GatewayApi, GatewaySettings, Snapshot } from "@reator-llm-local/sh
 import type { UsageLog } from "@reator-llm-local/core";
 import { createMeter } from "./meter.ts";
 import { agentName, apiOfPath, errorBody, findRoute, GATEWAY_PATH, sameModel } from "./routes.ts";
+import { tr } from "@reator-llm-local/shared";
 
 /** Body up to this size: images go as base64 (ADR-0013). */
 export const GATEWAY_BODY_LIMIT = 32 * 1024 * 1024;
@@ -54,18 +55,34 @@ export function createGateway(opts: GatewayOptions) {
     const runtime = opts.snapshot().runtimes.find((r) => r.id === params.runtimeId);
     const perModel = runtime?.processPerModel === true && opts.upstreamFor !== undefined;
     let base: string | null = opts.upstreams[params.runtimeId] ?? null;
-    if (!base && !perModel) return fail(404, `Runtime desconhecido: ${params.runtimeId}.`);
+    if (!base && !perModel)
+      return fail(
+        404,
+        tr(`Runtime desconhecido: ${params.runtimeId}.`, `Unknown Runtime: ${params.runtimeId}.`),
+      );
     const route = findRoute(req.method, rest);
     if (!route) {
-      return fail(404, `O Gateway do Reator não repassa ${req.method} /${rest}.`);
+      return fail(
+        404,
+        tr(
+          `O Gateway do Reator não repassa ${req.method} /${rest}.`,
+          `The Reator's Gateway doesn't forward ${req.method} /${rest}.`,
+        ),
+      );
     }
 
     if (!runtime || runtime.state !== "running") {
       return fail(
         503,
         perModel
-          ? `Nenhum modelo do ${runtime?.displayName ?? params.runtimeId} está carregado. Carregue um no Reator.`
-          : `${runtime?.displayName ?? params.runtimeId} está desligado. Ligue o Runtime no Reator ou pelo MCP.`,
+          ? tr(
+              `Nenhum modelo do ${runtime?.displayName ?? params.runtimeId} está carregado. Carregue um no Reator.`,
+              `No ${runtime?.displayName ?? params.runtimeId} model is loaded. Load one in the Reator.`,
+            )
+          : tr(
+              `${runtime?.displayName ?? params.runtimeId} está desligado. Ligue o Runtime no Reator ou pelo MCP.`,
+              `${runtime?.displayName ?? params.runtimeId} is off. Start the Runtime in the Reator or through the MCP.`,
+            ),
         route.api,
       );
     }
@@ -82,7 +99,10 @@ export function createGateway(opts: GatewayOptions) {
       }
       return fail(
         404,
-        `O Gateway não repassa /${route.path} ao ${runtime.displayName}.`,
+        tr(
+          `O Gateway não repassa /${route.path} ao ${runtime.displayName}.`,
+          `The Gateway doesn't forward /${route.path} to ${runtime.displayName}.`,
+        ),
         route.api,
       );
     }
@@ -90,14 +110,18 @@ export function createGateway(opts: GatewayOptions) {
     let body = req.body as Record<string, unknown> | undefined;
     const modelId = typeof body?.model === "string" ? body.model : "";
     if (route.measured) {
-      if (!modelId) return fail(400, "Informe o modelo (model).", route.api);
+      if (!modelId)
+        return fail(400, tr("Informe o modelo (model).", "Say which model (model)."), route.api);
       if (perModel) {
         base = opts.upstreamFor?.(runtime.id, modelId) ?? null;
         if (!base) {
           // Never loads: placing a llama.cpp model in memory is a person's choice (a profile).
           return fail(
             409,
-            `O modelo ${modelId} não está na memória. Carregue-o no Reator: o Gateway nunca carrega modelos do ${runtime.displayName}.`,
+            tr(
+              `O modelo ${modelId} não está na memória. Carregue-o no Reator: o Gateway nunca carrega modelos do ${runtime.displayName}.`,
+              `The model ${modelId} isn't in memory. Load it in the Reator: the Gateway never loads ${runtime.displayName} models.`,
+            ),
             route.api,
           );
         }
@@ -106,7 +130,10 @@ export function createGateway(opts: GatewayOptions) {
       if (!inMemory && !opts.settings().allowLoad) {
         return fail(
           409,
-          `O modelo ${modelId} não está na memória. Carregue-o no Reator ou pelo MCP, ou permita que o Gateway carregue modelos.`,
+          tr(
+            `O modelo ${modelId} não está na memória. Carregue-o no Reator ou pelo MCP, ou permita que o Gateway carregue modelos.`,
+            `The model ${modelId} isn't in memory. Load it in the Reator or through the MCP, or allow the Gateway to load models.`,
+          ),
           route.api,
         );
       }
@@ -168,7 +195,10 @@ export function createGateway(opts: GatewayOptions) {
       if (cancelled) return;
       return fail(
         503,
-        `${runtime.displayName} não respondeu. Ligue o Runtime no Reator ou pelo MCP.`,
+        tr(
+          `${runtime.displayName} não respondeu. Ligue o Runtime no Reator ou pelo MCP.`,
+          `${runtime.displayName} didn't answer. Start the Runtime in the Reator or through the MCP.`,
+        ),
         route.api,
       );
     }

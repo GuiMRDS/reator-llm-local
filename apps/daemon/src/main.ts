@@ -46,6 +46,9 @@ import {
   type ExecutionProfile,
   type LoadCheckRuntime,
   type Settings,
+  languageFor,
+  setLanguage,
+  tr,
 } from "@reator-llm-local/shared";
 import pkg from "../package.json" with { type: "json" };
 import { buildServer } from "./server.ts";
@@ -68,6 +71,11 @@ function metricsSourceFor(p: NodeJS.Platform) {
 
 const SHUTDOWN_GRACE_MS = 3000;
 
+// The system's language (ADR-0023). Portuguese unless told otherwise while the web and the desktop
+// app are only in Portuguese: following the system now would mix the two languages on screen.
+const systemLanguage = languageFor(env("SYSTEM_LANGUAGE") ?? "pt-BR");
+setLanguage(systemLanguage);
+
 // Everything that differs between Windows, Linux and macOS outside metrics and processes:
 // folders, where each Runtime is installed, process names, the words the web shows (ADR-0019).
 const platform = createPlatform({
@@ -84,7 +92,7 @@ let settings: Settings = DEFAULT_SETTINGS;
 // %LOCALAPPDATA%, ~/.local/share or ~/Library/Application Support, then reator-llm-local
 // (moved from the old llm-local folder on first run).
 const { dir: dataDir, migrated } = resolveDataDir(platform.dataBase);
-if (migrated) console.log(`Dados movidos para ${dataDir}`);
+if (migrated) console.log(tr(`Dados movidos para ${dataDir}`, `Data moved to ${dataDir}`));
 
 // The fixed set of executables the Daemon may ever run or kill, plus the llama-server the
 // user chose (checked to be one before it is saved).
@@ -177,8 +185,20 @@ const llamacpp = new LlamaCppProvider({
 
 async function assistant(q: AssistantQuery) {
   const d = await llamacpp.describe(q.modelId);
-  if (!d) return { problem: `Modelo não encontrado nas pastas do llama.cpp: ${q.modelId}` };
-  if (!d.summary) return { problem: "Não foi possível ler o cabeçalho GGUF deste arquivo." };
+  if (!d)
+    return {
+      problem: tr(
+        `Modelo não encontrado nas pastas do llama.cpp: ${q.modelId}`,
+        `Model not found in llama.cpp's folders: ${q.modelId}`,
+      ),
+    };
+  if (!d.summary)
+    return {
+      problem: tr(
+        "Não foi possível ler o cabeçalho GGUF deste arquivo.",
+        "Couldn't read this file's GGUF header.",
+      ),
+    };
   const view = await buildAssistantView({
     modelId: q.modelId,
     summary: d.summary,
@@ -254,6 +274,7 @@ let supervisorStarted = false;
 async function main() {
   const app = await buildServer({
     supervisor,
+    systemLanguage,
     host: platform.host,
     metrics,
     activity,
@@ -287,11 +308,19 @@ async function main() {
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "EADDRINUSE") {
       if (await alreadyRunning()) {
-        console.log(`reator-llm-local já está rodando em http://${HOST}:${port}`);
+        console.log(
+          tr(
+            `reator-llm-local já está rodando em http://${HOST}:${port}`,
+            `reator-llm-local is already running at http://${HOST}:${port}`,
+          ),
+        );
         process.exit(0);
       }
       console.error(
-        `A porta ${port} está ocupada por outro programa. Libere-a ou defina REATOR_LLM_LOCAL_PORT.`,
+        tr(
+          `A porta ${port} está ocupada por outro programa. Libere-a ou defina REATOR_LLM_LOCAL_PORT.`,
+          `Port ${port} is in use by another program. Free it or set REATOR_LLM_LOCAL_PORT.`,
+        ),
       );
       process.exit(1);
     }
@@ -362,8 +391,19 @@ async function main() {
   metrics.subscribe((m) => activity.observeUsage(m.runtimes));
   metrics.start();
   await servers.start();
-  console.log(`reator-llm-local ouvindo em http://${HOST}:${port}`);
-  if (!existsSync(webDir)) console.log(`(UI não encontrada em ${webDir}; rode npm run build)`);
+  console.log(
+    tr(
+      `reator-llm-local ouvindo em http://${HOST}:${port}`,
+      `reator-llm-local listening on http://${HOST}:${port}`,
+    ),
+  );
+  if (!existsSync(webDir))
+    console.log(
+      tr(
+        `(UI não encontrada em ${webDir}; rode npm run build)`,
+        `(UI not found in ${webDir}; run npm run build)`,
+      ),
+    );
 
   let shuttingDown = false;
   const shutdown = async () => {
@@ -379,7 +419,10 @@ async function main() {
     // The data is on disk; a connection that still won't close must not keep the Daemon alive.
     setTimeout(() => {
       console.error(
-        `O Daemon não fechou as conexões em ${SHUTDOWN_GRACE_MS / 1000} s; encerrando assim mesmo.`,
+        tr(
+          `O Daemon não fechou as conexões em ${SHUTDOWN_GRACE_MS / 1000} s; encerrando assim mesmo.`,
+          `The Daemon didn't close its connections in ${SHUTDOWN_GRACE_MS / 1000} s; exiting anyway.`,
+        ),
       );
       process.exit(0);
     }, SHUTDOWN_GRACE_MS);

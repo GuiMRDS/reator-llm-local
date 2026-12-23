@@ -1,4 +1,4 @@
-import { ExecutionProfile } from "@reator-llm-local/shared";
+import { ExecutionProfile, tr } from "@reator-llm-local/shared";
 
 /** Where one llama-server listens and which model it serves. */
 export interface LaunchTarget {
@@ -37,7 +37,7 @@ export function defaultProfile(maxContext: number | null): ExecutionProfile {
 export function buildLlamaServerArgs(profile: ExecutionProfile, target: LaunchTarget): string[] {
   const p = ExecutionProfile.parse(profile);
   if (!Number.isInteger(target.port) || target.port < 1 || target.port > 65535) {
-    throw new Error(`Porta inválida: ${target.port}`);
+    throw new Error(tr(`Porta inválida: ${target.port}`, `Invalid port: ${target.port}`));
   }
   const args = [
     "-m",

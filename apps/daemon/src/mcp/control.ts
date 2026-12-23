@@ -1,8 +1,9 @@
 import {
-  MODEL_TEST_DEFAULT_PROMPT,
+  modelTestDefaultPrompt,
   type Action,
   type ModelTestEvent,
   type ModelTestResult,
+  tr,
 } from "@reator-llm-local/shared";
 import type { McpActionOutput, McpTestOutput } from "@reator-llm-local/shared/mcp";
 import type { ReatorReadView } from "./tools.ts";
@@ -48,17 +49,20 @@ export function describeAction(
     action.runtimeId;
   switch (action.kind) {
     case "start":
-      return `ligar ${name}`;
+      return tr(`ligar ${name}`, `start ${name}`);
     case "stop":
-      return `desligar ${name}`;
+      return tr(`desligar ${name}`, `stop ${name}`);
     case "load":
-      return `carregar ${action.modelId}`;
+      return tr(`carregar ${action.modelId}`, `load ${action.modelId}`);
     case "unload":
-      return `descarregar ${action.modelId}`;
+      return tr(`descarregar ${action.modelId}`, `unload ${action.modelId}`);
     case "cancel":
-      return `cancelar o que está em andamento em ${name}`;
+      return tr(
+        `cancelar o que está em andamento em ${name}`,
+        `cancel what is in progress on ${name}`,
+      );
     case "test":
-      return `testar ${action.modelId}`;
+      return tr(`testar ${action.modelId}`, `test ${action.modelId}`);
   }
 }
 
@@ -139,7 +143,7 @@ export async function runTest(
 ): Promise<McpTestOutput> {
   let result: ModelTestResult | null = null;
   try {
-    for await (const e of control.test({ ...request, prompt: MODEL_TEST_DEFAULT_PROMPT }, signal)) {
+    for await (const e of control.test({ ...request, prompt: modelTestDefaultPrompt() }, signal)) {
       if (e.type === "result") result = e.result;
     }
   } catch (err) {

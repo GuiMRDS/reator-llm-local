@@ -24,6 +24,7 @@ import type {
   ProviderStatus,
   RuntimeProvider,
 } from "../provider.ts";
+import { tr } from "@reator-llm-local/shared";
 
 export interface LmStudioProviderOptions {
   /** Default http://127.0.0.1:1234 */
@@ -317,7 +318,10 @@ export class LmStudioProvider implements RuntimeProvider {
   /** The model's files to the Recycle Bin (ADR-0016); LM Studio drops it from its list. */
   async deleteModel(modelId: string): Promise<void> {
     const files = await this.filesOf(modelId);
-    if (files.length === 0) throw new Error(`Arquivo do modelo não encontrado: ${modelId}`);
+    if (files.length === 0)
+      throw new Error(
+        tr(`Arquivo do modelo não encontrado: ${modelId}`, `Model file not found: ${modelId}`),
+      );
     await this.opts.runner.recycle(files);
   }
 
@@ -357,7 +361,10 @@ export class LmStudioProvider implements RuntimeProvider {
     const files = await this.recycledOf(modelId);
     if (files.length === 0) {
       throw new Error(
-        `Os arquivos não estão ${inTrash(this.opts.trash ?? LIXEIRA)}. Use o comando para baixar de novo.`,
+        tr(
+          `Os arquivos não estão ${inTrash(this.opts.trash ?? LIXEIRA)}. Use o comando para baixar de novo.`,
+          `The files aren't ${inTrash(this.opts.trash ?? LIXEIRA)}. Use the command to download them again.`,
+        ),
       );
     }
     await this.opts.runner.unrecycle(files);
@@ -396,12 +403,18 @@ export class LmStudioProvider implements RuntimeProvider {
 
   private async lms(args: string[], timeoutMs: number, signal?: AbortSignal) {
     const exe = this.lmsPath ?? (await this.detect()).path;
-    if (!exe) throw new Error("lms (LM Studio) não encontrado.");
+    if (!exe) throw new Error(tr("lms (LM Studio) não encontrado.", "lms (LM Studio) not found."));
     const r = await this.opts.runner.run(exe, args, { timeoutMs, signal });
     if (signal?.aborted) throw new ActionCancelledError();
     if (r.exitCode !== 0) {
       const out = (r.stderr || r.stdout).trim().split(/\r?\n/).slice(-5).join("\n");
-      throw new Error(out || `lms ${args.join(" ")} saiu com código ${r.exitCode}`);
+      throw new Error(
+        out ||
+          tr(
+            `lms ${args.join(" ")} saiu com código ${r.exitCode}`,
+            `lms ${args.join(" ")} exited with code ${r.exitCode}`,
+          ),
+      );
     }
   }
 
@@ -410,7 +423,13 @@ export class LmStudioProvider implements RuntimeProvider {
       await this.lms(["server", "start", "--port", this.port], this.t.startMs, signal);
       const up = await waitFor(this.isUp, { timeoutMs: 10_000, intervalMs: this.pollMs, signal });
       if (signal?.aborted) throw new ActionCancelledError();
-      if (!up) throw new Error("O servidor do LM Studio não respondeu após iniciar.");
+      if (!up)
+        throw new Error(
+          tr(
+            "O servidor do LM Studio não respondeu após iniciar.",
+            "LM Studio's server didn't answer after starting.",
+          ),
+        );
     } catch (err) {
       if (!signal?.aborted) throw err;
       // "Cancelar": the server may have come up meanwhile; switch it back off.
@@ -425,7 +444,10 @@ export class LmStudioProvider implements RuntimeProvider {
       timeoutMs: this.t.stopMs,
       intervalMs: this.pollMs,
     });
-    if (!down) throw new Error("O servidor do LM Studio ainda responde.");
+    if (!down)
+      throw new Error(
+        tr("O servidor do LM Studio ainda responde.", "LM Studio's server still answers."),
+      );
   }
 
   async load(modelId: string, signal?: AbortSignal): Promise<void> {

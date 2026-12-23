@@ -18,6 +18,7 @@ import {
   seenFrom,
   type Trash,
 } from "./trash.ts";
+import { tr } from "@reator-llm-local/shared";
 
 export interface LinuxTrashOptions {
   /** `$XDG_DATA_HOME` or ~/.local/share. */
@@ -96,7 +97,10 @@ export function createLinuxTrash(o: LinuxTrashOptions): Trash {
       if (dir === own) await mkdir(own, { mode: 0o700 }).catch(() => {});
       if (!(await mine(dir))) {
         throw new Error(
-          `O disco em ${top} não aceita uma Lixeira, então nada foi apagado. Apague o arquivo por fora do Reator, se quiser mesmo.`,
+          tr(
+            `O disco em ${top} não aceita uma Lixeira, então nada foi apagado. Apague o arquivo por fora do Reator, se quiser mesmo.`,
+            `The disk at ${top} can't hold a Trash, so nothing was deleted. Delete the file outside the Reator if you really want to.`,
+          ),
         );
       }
       can = { dir, top };
@@ -221,7 +225,12 @@ export function createLinuxTrash(o: LinuxTrashOptions): Trash {
           path.basename(sub) !== "files" ||
           !isTrashDir(path.dirname(sub))
         )
-          throw new Error(`Não é um arquivo de modelo da Lixeira: ${f.original}`);
+          throw new Error(
+            tr(
+              `Não é um arquivo de modelo da Lixeira: ${f.original}`,
+              `Not a model file from the Trash: ${f.original}`,
+            ),
+          );
         if (await exists(f.original)) throw alreadyThere(f.original);
       }
       for (const f of files) await restoreOne(f);

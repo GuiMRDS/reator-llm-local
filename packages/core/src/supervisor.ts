@@ -7,6 +7,7 @@ import {
   type ModelTestEvent,
   type ModelTestResult,
   type ReinstallHint,
+  tr,
 } from "@reator-llm-local/shared";
 import type {
   Model,
@@ -291,7 +292,14 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       if (prev !== "running") forceModels = true;
     } else if (status.crash) {
       if (prev !== "error" || e.error !== status.crash.message) {
-        notice("error", id, `${e.provider.displayName} terminou com erro: ${status.crash.message}`);
+        notice(
+          "error",
+          id,
+          tr(
+            `${e.provider.displayName} terminou com erro: ${status.crash.message}`,
+            `${e.provider.displayName} ended with an error: ${status.crash.message}`,
+          ),
+        );
       }
       e.state = "error";
       e.error = status.crash.message;
@@ -305,7 +313,14 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       // A process-per-model Runtime goes off when its last model is unloaded; its crashes
       // come as `status.crash` (a process that served its model and went away).
       if (prev === "running" && !e.provider.processPerModel) {
-        notice("warning", id, `${e.provider.displayName} parou inesperadamente.`);
+        notice(
+          "warning",
+          id,
+          tr(
+            `${e.provider.displayName} parou inesperadamente.`,
+            `${e.provider.displayName} stopped unexpectedly.`,
+          ),
+        );
       }
       e.state = "stopped";
       e.error = null;
@@ -346,21 +361,23 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
 
   const entryFor = (runtimeId: string) => {
     const e = entries.get(runtimeId);
-    if (!e) throw notFound(`Runtime desconhecido: ${runtimeId}`);
+    if (!e)
+      throw notFound(tr(`Runtime desconhecido: ${runtimeId}`, `Unknown Runtime: ${runtimeId}`));
     return e;
   };
 
-  const actionLabel: Record<Action["kind"] | "test", string> = {
-    start: "ligar",
-    stop: "desligar",
-    load: "carregar",
-    unload: "descarregar",
-    cancel: "cancelar",
-    test: "testar",
-    delete: "apagar",
-    pull: "baixar",
-    recover: "recuperar",
-  };
+  const actionLabels = (): Record<Action["kind"] | "test", string> => ({
+    start: tr("ligar", "start"),
+    stop: tr("desligar", "stop"),
+    load: tr("carregar", "load"),
+    unload: tr("descarregar", "unload"),
+    cancel: tr("cancelar", "cancel"),
+    test: tr("testar", "test"),
+    delete: tr("apagar", "delete"),
+    pull: tr("baixar", "download"),
+    recover: tr("recuperar", "recover"),
+  });
+  const actionLabel = (kind: Action["kind"] | "test") => actionLabels()[kind];
 
   /** Download progress is published at most this often. */
   const PROGRESS_MS = 500;
@@ -371,7 +388,10 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
     const cancellable = ["start", "load", "test", "pull", "recover"];
     if (!e.abort || !kind || !cancellable.includes(kind)) {
       throw notAllowed(
-        `Nada sendo ligado, carregado, baixado ou testado em ${e.provider.displayName}.`,
+        tr(
+          `Nada sendo ligado, carregado, baixado ou testado em ${e.provider.displayName}.`,
+          `Nothing is starting, loading, downloading or being tested on ${e.provider.displayName}.`,
+        ),
       );
     }
     e.abort.abort();
@@ -405,12 +425,25 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
     } catch (err) {
       result =
         err instanceof ActionCancelledError || signal.aborted
-          ? { ...failedResult(testKind, "Teste cancelado."), outcome: "cancelled" }
-          : failedResult(testKind, `Falha inesperada: ${errorMessage(err)}`);
+          ? {
+              ...failedResult(testKind, tr("Teste cancelado.", "Test cancelled.")),
+              outcome: "cancelled",
+            }
+          : failedResult(
+              testKind,
+              tr(
+                `Falha inesperada: ${errorMessage(err)}`,
+                `Unexpected failure: ${errorMessage(err)}`,
+              ),
+            );
     }
     result ??= failedResult(testKind, "O teste terminou sem resultado.");
     if (signal.aborted && result.outcome !== "cancelled") {
-      result = { ...result, outcome: "cancelled", reason: "Teste cancelado." };
+      result = {
+        ...result,
+        outcome: "cancelled",
+        reason: tr("Teste cancelado.", "Test cancelled."),
+      };
     }
     emit({ type: "test", runtimeId: e.provider.id, modelId: model.id, model, result });
     yield { type: "result", result };
@@ -421,13 +454,25 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       const e = entryFor(request.runtimeId);
       const name = e.provider.displayName;
       if (e.pending) {
-        throw conflict(`${name} já está executando outra ação (${actionLabel[e.pending.kind]}).`);
+        throw conflict(
+          tr(
+            `${name} já está executando outra ação (${actionLabel(e.pending.kind)}).`,
+            `${name} is already running another action (${actionLabel(e.pending.kind)}).`,
+          ),
+        );
       }
-      if (e.state !== "running") throw notAllowed(`${name} precisa estar ligado.`);
+      if (e.state !== "running")
+        throw notAllowed(tr(`${name} precisa estar ligado.`, `${name} has to be on.`));
       const model = e.models.find((m) => m.id === request.modelId);
-      if (!model) throw notFound(`Modelo desconhecido em ${name}: ${request.modelId}`);
+      if (!model)
+        throw notFound(
+          tr(
+            `Modelo desconhecido em ${name}: ${request.modelId}`,
+            `Unknown model on ${name}: ${request.modelId}`,
+          ),
+        );
       if (!e.instances.some((i) => i.modelId === model.id)) {
-        throw notAllowed("Carregue o modelo para testar.");
+        throw notAllowed(tr("Carregue o modelo para testar.", "Load the model to test it."));
       }
 
       const controller = new AbortController();
@@ -489,54 +534,106 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
       const name = e.provider.displayName;
       if (action.kind === "cancel") return cancel(e);
       if (e.pending) {
-        throw conflict(`${name} já está executando outra ação (${actionLabel[e.pending.kind]}).`);
+        throw conflict(
+          tr(
+            `${name} já está executando outra ação (${actionLabel(e.pending.kind)}).`,
+            `${name} is already running another action (${actionLabel(e.pending.kind)}).`,
+          ),
+        );
       }
-      if (!e.installed) throw notAllowed(`${name} não está instalado.`);
+      if (!e.installed)
+        throw notAllowed(tr(`${name} não está instalado.`, `${name} isn't installed.`));
 
       const perModel = e.provider.processPerModel === true;
       if (action.kind === "start" && perModel) {
-        throw notAllowed(`${name} liga ao carregar um modelo.`);
+        throw notAllowed(
+          tr(`${name} liga ao carregar um modelo.`, `${name} starts when a model is loaded.`),
+        );
       }
       if (action.kind === "start" && e.state === "running") {
-        throw notAllowed(`${name} já está ligado.`);
+        throw notAllowed(tr(`${name} já está ligado.`, `${name} is already on.`));
       }
       if (action.kind === "stop" && e.state !== "running") {
-        throw notAllowed(`${name} não está ligado.`);
+        throw notAllowed(tr(`${name} não está ligado.`, `${name} isn't on.`));
       }
       if (action.kind === "stop" && e.service) {
         throw notAllowed(
-          `${name} roda como serviço do sistema (${e.service.name}); o Reator não desliga serviços.`,
+          tr(
+            `${name} roda como serviço do sistema (${e.service.name}); o Reator não desliga serviços.`,
+            `${name} runs as a system service (${e.service.name}); the Reator doesn't stop services.`,
+          ),
         );
       }
       const p = e.provider;
       if (action.kind === "delete") {
-        if (!p.deleteModel) throw notAllowed(`${name} não apaga modelos pelo Reator.`);
+        if (!p.deleteModel)
+          throw notAllowed(
+            tr(
+              `${name} não apaga modelos pelo Reator.`,
+              `${name} doesn't delete models through the Reator.`,
+            ),
+          );
         if (p.diskNeedsRunning && e.state !== "running") {
-          throw notAllowed(`Ligue o ${name} para apagar modelos.`);
+          throw notAllowed(
+            tr(`Ligue o ${name} para apagar modelos.`, `Start ${name} to delete models.`),
+          );
         }
         if (!e.models.some((m) => m.id === action.modelId)) {
-          throw notFound(`Modelo desconhecido em ${name}: ${action.modelId}`);
+          throw notFound(
+            tr(
+              `Modelo desconhecido em ${name}: ${action.modelId}`,
+              `Unknown model on ${name}: ${action.modelId}`,
+            ),
+          );
         }
         if (e.instances.some((i) => i.modelId === action.modelId)) {
-          throw notAllowed(`Descarregue ${action.modelId} antes de apagar.`);
+          throw notAllowed(
+            tr(
+              `Descarregue ${action.modelId} antes de apagar.`,
+              `Unload ${action.modelId} before deleting it.`,
+            ),
+          );
         }
       } else if (action.kind === "pull") {
-        if (!p.pullModel) throw notAllowed(`${name} não baixa modelos pelo Reator.`);
+        if (!p.pullModel)
+          throw notAllowed(
+            tr(
+              `${name} não baixa modelos pelo Reator.`,
+              `${name} doesn't download models through the Reator.`,
+            ),
+          );
         if (p.diskNeedsRunning && e.state !== "running") {
-          throw notAllowed(`Ligue o ${name} para baixar modelos.`);
+          throw notAllowed(
+            tr(`Ligue o ${name} para baixar modelos.`, `Start ${name} to download models.`),
+          );
         }
       } else if (action.kind === "recover") {
         if (e.models.some((m) => m.id === action.modelId)) {
-          throw notAllowed(`${action.modelId} já está no disco.`);
+          throw notAllowed(
+            tr(`${action.modelId} já está no disco.`, `${action.modelId} is already on the disk.`),
+          );
         }
         if (!p.recoverModel) {
           // Ollama: recovering is downloading again, through its API.
-          if (!p.pullModel) throw notAllowed(`${name} não recupera modelos pelo Reator.`);
+          if (!p.pullModel)
+            throw notAllowed(
+              tr(
+                `${name} não recupera modelos pelo Reator.`,
+                `${name} doesn't recover models through the Reator.`,
+              ),
+            );
           if (!OllamaModelName.safeParse(action.modelId).success) {
-            throw notAllowed(`Nome de modelo inválido: ${action.modelId}`);
+            throw notAllowed(
+              tr(
+                `Nome de modelo inválido: ${action.modelId}`,
+                `Invalid model name: ${action.modelId}`,
+              ),
+            );
           }
           if (p.diskNeedsRunning && e.state !== "running") {
-            throw notAllowed(`Ligue o ${name} para baixar modelos.`);
+            throw notAllowed(
+              tr(`Ligue o ${name} para baixar modelos.`, `Start ${name} to download models.`),
+            );
           }
         }
       } else if (
@@ -545,12 +642,20 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
         e.models.some((m) => m.id === action.modelId)
       ) {
         if (e.instances.some((i) => i.modelId === action.modelId)) {
-          throw notAllowed(`${action.modelId} já está carregado.`);
+          throw notAllowed(
+            tr(`${action.modelId} já está carregado.`, `${action.modelId} is already loaded.`),
+          );
         }
       } else if (action.kind === "load" || action.kind === "unload") {
-        if (e.state !== "running") throw notAllowed(`${name} precisa estar ligado.`);
+        if (e.state !== "running")
+          throw notAllowed(tr(`${name} precisa estar ligado.`, `${name} has to be on.`));
         if (!e.models.some((m) => m.id === action.modelId)) {
-          throw notFound(`Modelo desconhecido em ${name}: ${action.modelId}`);
+          throw notFound(
+            tr(
+              `Modelo desconhecido em ${name}: ${action.modelId}`,
+              `Unknown model on ${name}: ${action.modelId}`,
+            ),
+          );
         }
       }
 
@@ -649,12 +754,18 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
 
       const target = "modelId" in action ? ` ${action.modelId}` : "";
       if (wasCancelled) {
-        const message = `Cancelado: ${actionLabel[action.kind]}${target} (${name}).`;
+        const message = tr(
+          `Cancelado: ${actionLabel(action.kind)}${target} (${name}).`,
+          `Cancelled: ${actionLabel(action.kind)}${target} (${name}).`,
+        );
         notice("info", e.provider.id, message);
         throw cancelled(message);
       }
       if (failure) {
-        const message = `Falha ao ${actionLabel[action.kind]}${target} (${name}): ${failure}`;
+        const message = tr(
+          `Falha ao ${actionLabel(action.kind)}${target} (${name}): ${failure}`,
+          `Failed to ${actionLabel(action.kind)}${target} (${name}): ${failure}`,
+        );
         notice("error", e.provider.id, message);
         throw actionFailed(message);
       }

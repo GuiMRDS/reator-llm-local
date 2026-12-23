@@ -8,6 +8,7 @@ import {
   type SettingsStore,
 } from "@reator-llm-local/core";
 import { FakeProvider } from "@reator-llm-local/core/testing";
+import { setLanguage } from "@reator-llm-local/shared";
 import { buildServer } from "../src/server.ts";
 
 const PORT = 4317;
@@ -48,7 +49,43 @@ describe("settings API (ADR-0011)", () => {
       llamacpp: LC,
       context: CTX,
       updates: UPD,
+      language: { choice: null, current: "pt-BR" },
     });
+  });
+
+  it("speaks the system's language until the user picks one (ADR-0023)", async () => {
+    const saved = createMemorySettingsStore();
+    const english = await buildServer({
+      supervisor,
+      settings: saved,
+      systemLanguage: "en",
+      port: PORT,
+    });
+    try {
+      const post = (payload: object) =>
+        english.inject({ method: "POST", url: "/api/settings", headers: json, payload });
+      const refusal = async () =>
+        (await post({ context: { ollama: 1 } })).json<{ message: string }>().message;
+      const first = await english.inject({ url: "/api/settings", headers: HOST });
+      expect(first.json().language).toEqual({ choice: null, current: "en" });
+      expect(await refusal()).toBe("Minimum context: 2,048 tokens.");
+
+      const picked = await post({ language: "pt-BR" });
+      expect(picked.json().language).toEqual({ choice: "pt-BR", current: "pt-BR" });
+      expect((await saved.load()).language).toBe("pt-BR");
+      expect(await refusal()).toBe("Contexto mínimo: 2.048 tokens.");
+
+      // Another setting leaves the language alone; null goes back to the system's.
+      expect((await post({ mcp: { level: "read" } })).json().language.choice).toBe("pt-BR");
+      expect((await post({ language: null })).json().language).toEqual({
+        choice: null,
+        current: "en",
+      });
+      expect((await post({ language: "fr" })).statusCode).toBe(400);
+    } finally {
+      await english.close();
+      setLanguage("pt-BR");
+    }
   });
 
   it("sends the system's words with the settings when it has them (ADR-0019)", async () => {
@@ -80,6 +117,7 @@ describe("settings API (ADR-0011)", () => {
       llamacpp: LC,
       context: CTX,
       updates: UPD,
+      language: null,
     });
   });
 
@@ -104,6 +142,7 @@ describe("settings API (ADR-0011)", () => {
       llamacpp: LC,
       context: CTX,
       updates: UPD,
+      language: null,
     });
   });
 
@@ -130,6 +169,7 @@ describe("settings API (ADR-0011)", () => {
       llamacpp: LC,
       context: CTX,
       updates: UPD,
+      language: null,
     });
   });
 

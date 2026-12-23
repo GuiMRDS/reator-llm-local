@@ -6,7 +6,7 @@ import type { ExecutionProfile, ModelTestEvent } from "@reator-llm-local/shared"
 import {
   ActionCancelledError,
   LlamaCppProvider,
-  LLAMACPP_BLOCKED_MESSAGE,
+  llamaCppBlockedMessage,
   checkLlamaCppSettings,
   explainLlamaServerFailure,
   type LlamaCppConfig,
@@ -111,7 +111,7 @@ describe("LlamaCppProvider (ADR-0014)", () => {
   it("explains a blocked executable (Smart App Control)", async () => {
     runner.onRun(EXE, { exitCode: null, spawnError: "UNKNOWN" });
     const p = make();
-    expect(await p.detect()).toMatchObject({ installed: true, error: LLAMACPP_BLOCKED_MESSAGE });
+    expect(await p.detect()).toMatchObject({ installed: true, error: llamaCppBlockedMessage() });
     await expect(p.load("gguf/qwen/Dense-Q4_K_M.gguf")).rejects.toThrow(/Windows bloqueou/);
     expect(spawned()).toEqual([]);
   });
@@ -355,7 +355,7 @@ describe("explainLlamaServerFailure", () => {
     expect(explainLlamaServerFailure("cudaMalloc failed: out of memory")).toMatch(/Sem memória/);
     expect(
       explainLlamaServerFailure("Uma política de Controle de Aplicativo bloqueou este arquivo"),
-    ).toBe(LLAMACPP_BLOCKED_MESSAGE);
+    ).toBe(llamaCppBlockedMessage());
     expect(
       explainLlamaServerFailure(
         "main: loading\nllama_model_load: error loading model: bad magic\nbye",

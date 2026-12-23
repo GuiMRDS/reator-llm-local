@@ -7,7 +7,7 @@ import {
   createProfileLog,
   kvBytes,
   plan,
-  SLOW_WARNING,
+  slowWarning,
   speedClass,
   unifiedBandwidth,
   type Machine,
@@ -167,7 +167,7 @@ describe("Assistente de memória: plan", () => {
     const p = plan(moe30b, machine(7.5, 10), opts);
     expect(p.profiles.map((x) => x.kind)).toEqual(["experts_disk"]);
     const d = p.profiles[0]!;
-    expect(d.warnings).toContain(SLOW_WARNING);
+    expect(d.warnings).toContain(slowWarning());
     expect(d.needsConfirm).toBe(true);
     expect(d.diskBytes).toBeGreaterThan(0);
     expect(d.speed).not.toBe("alta");
@@ -441,7 +441,7 @@ describe("Assistente de memória: unified memory (ADR-0020)", () => {
     expect(x.profile).toMatchObject({ gpuLayers: "all", cpuMoeLayers: 48 });
     expect(x.diskBytes).toBeGreaterThan(0);
     expect(x.ramBytes).toBeLessThanOrEqual(p.ramBudgetBytes);
-    expect(x.warnings).toEqual([SLOW_WARNING]);
+    expect(x.warnings).toEqual([slowWarning()]);
     expect(x.needsConfirm).toBe(true);
   });
 

@@ -1,6 +1,7 @@
 import { access } from "node:fs/promises";
 import path from "node:path";
 import { GgufFormatError, readGgufHeader, type GgufHeader, type GgufValue } from "./reader.ts";
+import { tr } from "@reator-llm-local/shared";
 
 /** Bytes of one group of tensors. */
 export interface TensorGroups {
@@ -71,7 +72,10 @@ export async function readGgufSummary(file: string): Promise<GgufSummary> {
     try {
       await access(f);
     } catch {
-      throw new GgufFormatError(f, "parte do modelo não encontrada");
+      throw new GgufFormatError(
+        f,
+        tr("parte do modelo não encontrada", "part of the model not found"),
+      );
     }
   }
   const headers: GgufHeader[] = [];

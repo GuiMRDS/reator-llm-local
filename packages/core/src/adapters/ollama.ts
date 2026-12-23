@@ -6,6 +6,7 @@ import {
   type ModelKind,
   type ModelTestEvent,
   type ModelTestResult,
+  tr,
 } from "@reator-llm-local/shared";
 import type { RuntimeService } from "@reator-llm-local/shared";
 import type { CommandRunner } from "../command-runner.ts";
@@ -479,7 +480,13 @@ export class OllamaProvider implements RuntimeProvider {
           status: line.status ?? "",
         });
       }
-      if (!done) throw new Error("O download terminou sem confirmação do Ollama.");
+      if (!done)
+        throw new Error(
+          tr(
+            "O download terminou sem confirmação do Ollama.",
+            "The download ended without Ollama's confirmation.",
+          ),
+        );
     } catch (err) {
       // What was downloaded stays with Ollama, which resumes it next time.
       if (signal.aborted) throw new ActionCancelledError();
@@ -499,7 +506,7 @@ export class OllamaProvider implements RuntimeProvider {
 
   async start(signal?: AbortSignal): Promise<void> {
     const exe = this.exePath ?? (await this.detect()).path;
-    if (!exe) throw new Error("Ollama não encontrado.");
+    if (!exe) throw new Error(tr("Ollama não encontrado.", "Ollama not found."));
     this.crash = null;
     const env = this.contextEnv();
     const ctx = Number(env.OLLAMA_CONTEXT_LENGTH ?? process.env.OLLAMA_CONTEXT_LENGTH);
@@ -518,7 +525,10 @@ export class OllamaProvider implements RuntimeProvider {
       }
       if (own.killedByUs) return;
       const tail = stderrTail.trim().split(/\r?\n/).slice(-5).join("\n");
-      const how = code === null ? "fechou" : `saiu com código ${code}`;
+      const how =
+        code === null
+          ? tr("fechou", "closed")
+          : tr(`saiu com código ${code}`, `exited with code ${code}`);
       const message = `ollama serve ${how}${tail ? `: ${tail}` : ""}`;
       exitedEarly = message;
       if (code !== 0) this.crash = { message };
@@ -540,7 +550,12 @@ export class OllamaProvider implements RuntimeProvider {
     if (!up) {
       own.killedByUs = true;
       if (child.pid) await this.opts.runner.killTree(child.pid);
-      throw new Error(`Ollama não respondeu em ${this.t.startMs / 1000}s.`);
+      throw new Error(
+        tr(
+          `Ollama não respondeu em ${this.t.startMs / 1000}s.`,
+          `Ollama didn't answer in ${this.t.startMs / 1000}s.`,
+        ),
+      );
     }
   }
 
@@ -579,7 +594,13 @@ export class OllamaProvider implements RuntimeProvider {
     // Started externally (or something respawned it): the tray app restarts the server, so
     // end it first, then every server process (by full path on Linux and macOS).
     await this.opts.runner.killAll([...this.trays, ...this.opts.exeCandidates]);
-    if (!(await down())) throw new Error(`Ollama ainda responde após ${this.t.stopMs / 1000}s.`);
+    if (!(await down()))
+      throw new Error(
+        tr(
+          `Ollama ainda responde após ${this.t.stopMs / 1000}s.`,
+          `Ollama still answers after ${this.t.stopMs / 1000}s.`,
+        ),
+      );
   }
 
   async load(modelId: string, signal?: AbortSignal): Promise<void> {
@@ -601,9 +622,12 @@ export class OllamaProvider implements RuntimeProvider {
   /** The keep_alive that leaves the model as it is, or a reason not to test it. */
   private async keepAliveFor(modelId: string): Promise<number | string> {
     try {
-      return (await ollamaKeepAlive(this.base, modelId)) ?? "O modelo não está na memória.";
+      return (
+        (await ollamaKeepAlive(this.base, modelId)) ??
+        tr("O modelo não está na memória.", "The model isn't in memory.")
+      );
     } catch {
-      return "O Ollama não respondeu.";
+      return tr("O Ollama não respondeu.", "Ollama didn't answer.");
     }
   }
 
@@ -646,6 +670,10 @@ export class OllamaProvider implements RuntimeProvider {
 
 /** Why the Reator won't switch off a Runtime a service runs (ADR-0019). */
 export function serviceStopRefusal(s: RuntimeService): string {
-  const by = s.manager === "launchd" ? "pelo launchd" : "pelo systemd";
-  return `O Ollama roda como serviço do sistema (${s.name}, ${by}); o Reator não desliga serviços.`;
+  const by =
+    s.manager === "launchd" ? tr("pelo launchd", "by launchd") : tr("pelo systemd", "by systemd");
+  return tr(
+    `O Ollama roda como serviço do sistema (${s.name}, ${by}); o Reator não desliga serviços.`,
+    `Ollama runs as a system service (${s.name}, ${by}); the Reator doesn't stop services.`,
+  );
 }

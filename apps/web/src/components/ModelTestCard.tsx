@@ -1,7 +1,7 @@
 import { agentTrafficText } from "../logic/agents.ts";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  MODEL_TEST_DEFAULT_PROMPT,
+  modelTestDefaultPrompt,
   MODEL_TEST_EMBED_TEXT,
   MODEL_TEST_PROMPT_MAX,
 } from "@reator-llm-local/shared";
@@ -50,7 +50,7 @@ export function ModelTestCard({
   onClose,
   children,
 }: ModelTestCardProps) {
-  const [prompt, setPrompt] = useState(MODEL_TEST_DEFAULT_PROMPT);
+  const [prompt, setPrompt] = useState(modelTestDefaultPrompt);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const runRef = useRef<HTMLButtonElement>(null);
   const cardRef = useRef<HTMLElement>(null);

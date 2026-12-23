@@ -38,6 +38,10 @@ import {
   type ApiError,
   type ModelTestEvent,
   type ModelTestResult,
+  language,
+  setLanguage,
+  type Language,
+  tr,
 } from "@reator-llm-local/shared";
 import { createMcpEndpoint, registerMcpRoutes } from "./mcp/endpoint.ts";
 import { createGateway, registerGatewayRoutes } from "./gateway/gateway.ts";
@@ -61,6 +65,8 @@ export interface ServerOptions {
   servers?: ServerDirectory;
   /** The user's choices (MCP level, Gateway). Default: in memory, both off. */
   settings?: SettingsStore;
+  /** The system's language, used until the user picks one (ADR-0023); default pt-BR. */
+  systemLanguage?: Language;
   /** What agents spent through the Gateway (ADR-0013). Default: in memory. */
   usage?: UsageLog;
   /** Removidos (ADR-0016): models that left the disk. Optional. */
@@ -167,7 +173,9 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // (DNS rebinding) and non-JSON POSTs (cross-site "simple" requests skip CORS preflight).
   app.addHook("onRequest", async (req, reply) => {
     if (!allowedHosts.has(req.headers.host ?? "")) {
-      return reply.code(403).send({ error: "bad_request", message: "Host não permitido." });
+      return reply
+        .code(403)
+        .send({ error: "bad_request", message: tr("Host não permitido.", "Host not allowed.") });
     }
     if (req.method === "POST" && !req.headers["content-type"]?.startsWith("application/json")) {
       return reply
@@ -181,6 +189,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // Settings: what the user chose, plus what it is doing now; every change goes to the SSE.
   const settingsStore = opts.settings ?? createMemorySettingsStore();
   let settings = await settingsStore.load();
+  const applyLanguage = () => setLanguage(settings.language ?? opts.systemLanguage ?? "pt-BR");
+  applyLanguage();
   opts.onSettings?.(settings);
   const settingsListeners = new Set<(view: SettingsView) => void>();
 
@@ -229,6 +239,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     context: settings.context,
     ...(opts.host && { host: opts.host }),
     updates: settings.updates,
+    language: { choice: settings.language, current: language() },
   });
 
   // The Gateway (ADR-0013): agents use the Runtimes' models through the Reator, measured.
@@ -250,7 +261,10 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   app.get("/api/storage", async (_req, reply) => {
     if (!opts.storage) {
-      return reply.code(404).send({ error: "not_found", message: "Armazenamento indisponível." });
+      return reply.code(404).send({
+        error: "not_found",
+        message: tr("Armazenamento indisponível.", "Storage unavailable."),
+      });
     }
     return opts.storage();
   });
@@ -260,7 +274,9 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       return reply.code(400).send({ error: "bad_request", message: "Informe o id." });
     }
     if (!opts.removed?.forget(parsed.data.id)) {
-      return reply.code(404).send({ error: "not_found", message: "Não está em Removidos." });
+      return reply
+        .code(404)
+        .send({ error: "not_found", message: tr("Não está em Removidos.", "Not in Removed.") });
     }
     return { ok: true };
   });
@@ -268,22 +284,27 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   app.get("/api/load-check", async (req, reply) => {
     const q = LoadCheckQuery.safeParse(req.query);
     if (!q.success) {
-      return reply
-        .code(400)
-        .send({ error: "bad_request", message: firstIssue(q.error, "Pedido inválido.") });
+      return reply.code(400).send({
+        error: "bad_request",
+        message: firstIssue(q.error, tr("Pedido inválido.", "Invalid request.")),
+      });
     }
     return { check: (await opts.loadCheck?.(q.data.runtimeId, q.data.modelId)) ?? null };
   });
 
   app.get("/api/llamacpp/assistant", async (req, reply) => {
     if (!opts.assistant) {
-      return reply.code(404).send({ error: "not_found", message: "Assistente indisponível." });
+      return reply.code(404).send({
+        error: "not_found",
+        message: tr("Assistente indisponível.", "Assistant unavailable."),
+      });
     }
     const q = AssistantQuery.safeParse(req.query);
     if (!q.success) {
-      return reply
-        .code(400)
-        .send({ error: "bad_request", message: firstIssue(q.error, "Pedido inválido.") });
+      return reply.code(400).send({
+        error: "bad_request",
+        message: firstIssue(q.error, tr("Pedido inválido.", "Invalid request.")),
+      });
     }
     const view = await opts.assistant(q.data);
     if ("problem" in view) {
@@ -310,7 +331,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     if (!parsed.success) {
       return reply.code(400).send({
         error: "bad_request",
-        message: firstIssue(parsed.error, "Configuração inválida."),
+        message: firstIssue(parsed.error, tr("Configuração inválida.", "Invalid settings.")),
       });
     }
     const next: Settings = {
@@ -319,12 +340,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       llamacpp: { ...settings.llamacpp, ...parsed.data.llamacpp },
       context: { ...settings.context, ...parsed.data.context },
       updates: { ...settings.updates, ...parsed.data.updates },
+      language: parsed.data.language === undefined ? settings.language : parsed.data.language,
     };
     if (parsed.data.llamacpp) {
       const problem = await opts.checkLlamaCpp?.(next.llamacpp);
       if (problem) return reply.code(400).send({ error: "bad_request", message: problem });
     }
     settings = next;
+    applyLanguage();
     await settingsStore.save(settings);
     opts.onSettings?.(settings);
     await mcp.setLevel(settings.mcp.level);
@@ -351,7 +374,10 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   app.post("/api/servers", async (req, reply) => {
     const url = (req.body as { url?: unknown } | null)?.url;
     if (!opts.servers || typeof url !== "string") {
-      return reply.code(400).send({ error: "bad_request", message: "Informe o endereço (url)." });
+      return reply.code(400).send({
+        error: "bad_request",
+        message: tr("Informe o endereço (url).", "Give the address (url)."),
+      });
     }
     try {
       return await opts.servers.add(url);
@@ -366,7 +392,10 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   app.post("/api/servers/remove", async (req, reply) => {
     const url = (req.body as { url?: unknown } | null)?.url;
     if (!opts.servers || typeof url !== "string") {
-      return reply.code(400).send({ error: "bad_request", message: "Informe o endereço (url)." });
+      return reply.code(400).send({
+        error: "bad_request",
+        message: tr("Informe o endereço (url).", "Give the address (url)."),
+      });
     }
     await opts.servers.remove(url);
     return { ok: true };
@@ -393,9 +422,10 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     async (req: FastifyRequest<{ Params: { runtimeId: string; modelId: string } }>, reply) => {
       const parsed = ModelTestRequest.safeParse(req.body ?? {});
       if (!parsed.success) {
-        return reply
-          .code(400)
-          .send({ error: "bad_request", message: firstIssue(parsed.error, "Pedido inválido.") });
+        return reply.code(400).send({
+          error: "bad_request",
+          message: firstIssue(parsed.error, tr("Pedido inválido.", "Invalid request.")),
+        });
       }
       const { runtimeId, modelId } = req.params;
       return streamTest(reply, (signal) =>
@@ -410,7 +440,9 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     if (!parsed.success || !opts.servers) {
       return reply.code(400).send({
         error: "bad_request",
-        message: parsed.success ? "Sem servidores." : firstIssue(parsed.error, "Pedido inválido."),
+        message: parsed.success
+          ? tr("Sem servidores.", "No servers.")
+          : firstIssue(parsed.error, tr("Pedido inválido.", "Invalid request.")),
       });
     }
     const { url, modelId, prompt } = parsed.data;
@@ -435,7 +467,9 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   app.post("/api/activity/clear", (_req, reply) => {
     if (!opts.activity)
-      return reply.code(404).send({ error: "not_found", message: "Sem histórico." });
+      return reply
+        .code(404)
+        .send({ error: "not_found", message: tr("Sem histórico.", "No history.") });
     opts.activity.clear();
     return { ok: true };
   });
@@ -487,7 +521,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     if (!parsed.success) {
       return reply.code(400).send({
         error: "bad_request",
-        message: parsed.error.issues[0]?.message ?? "Ação inválida.",
+        message: parsed.error.issues[0]?.message ?? tr("Ação inválida.", "Invalid action."),
       });
     }
     try {
@@ -509,7 +543,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     await app.register(fastifyStatic, { root: opts.webDir });
   } else {
     app.get("/", (_req, reply) =>
-      reply.type("text/html").send("<p>UI não compilada. Rode <code>npm run build</code>.</p>"),
+      reply
+        .type("text/html")
+        .send(
+          tr(
+            "<p>UI não compilada. Rode <code>npm run build</code>.</p>",
+            "<p>UI not built. Run <code>npm run build</code>.</p>",
+          ),
+        ),
     );
   }
 
