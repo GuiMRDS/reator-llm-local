@@ -1,9 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { GatewayApi, GatewaySettings, Snapshot } from "@reator-llm-local/shared";
+import { tr, type GatewayApi, type GatewaySettings, type Snapshot } from "@reator-llm-local/shared";
 import type { UsageLog } from "@reator-llm-local/core";
 import { createMeter } from "./meter.ts";
 import { agentName, apiOfPath, errorBody, findRoute, GATEWAY_PATH, sameModel } from "./routes.ts";
-import { tr } from "@reator-llm-local/shared";
 
 /** Body up to this size: images go as base64 (ADR-0013). */
 export const GATEWAY_BODY_LIMIT = 32 * 1024 * 1024;

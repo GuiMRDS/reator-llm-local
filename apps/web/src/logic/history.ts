@@ -1,6 +1,7 @@
-import type { ActivityEvent, RuntimeView } from "@reator-llm-local/shared";
+import { tr, type ActivityEvent, type RuntimeView } from "@reator-llm-local/shared";
 import { fmtMs, fmtSpeed } from "./model-test.ts";
 import { fmtNum, kindLabel } from "./present.ts";
+import { clockText, dayText } from "./dates.ts";
 
 /** Pure rules for the "Histórico" tab and the activity details. */
 
@@ -16,8 +17,7 @@ export function formatDuration(ms: number | null | undefined): string {
   return `${Math.floor(h / 24)} d ${h % 24} h`;
 }
 
-const clock = (iso: string) =>
-  new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const clock = (iso: string) => clockText(iso);
 
 /** The top-bar Atividade is about what changed: MCP queries change nothing (ADR-0011). */
 export const isChange = (e: ActivityEvent) => e.kind !== "queried";
@@ -36,23 +36,55 @@ export function eventDetails(e: ActivityEvent): string[] {
   if (spec) out.push(spec);
   switch (e.kind) {
     case "loaded":
-      if (e.durationMs != null) out.push(`carregou em ${formatDuration(e.durationMs)}`);
+      if (e.durationMs != null)
+        out.push(
+          tr(
+            `carregou em ${formatDuration(e.durationMs)}`,
+            `loaded in ${formatDuration(e.durationMs)}`,
+          ),
+        );
       break;
     case "unloaded":
-      if (e.durationMs != null) out.push(`ficou ${formatDuration(e.durationMs)} na memória`);
-      if (e.activeMs != null) out.push(`em uso ${formatDuration(e.activeMs)}`);
+      if (e.durationMs != null)
+        out.push(
+          tr(
+            `ficou ${formatDuration(e.durationMs)} na memória`,
+            `${formatDuration(e.durationMs)} in memory`,
+          ),
+        );
+      if (e.activeMs != null)
+        out.push(
+          tr(`em uso ${formatDuration(e.activeMs)}`, `in use ${formatDuration(e.activeMs)}`),
+        );
       break;
     case "running":
-      if (e.durationMs != null) out.push(`ligou em ${formatDuration(e.durationMs)}`);
+      if (e.durationMs != null)
+        out.push(
+          tr(
+            `ligou em ${formatDuration(e.durationMs)}`,
+            `started in ${formatDuration(e.durationMs)}`,
+          ),
+        );
       break;
     case "stopped":
     case "error":
-      if (e.durationMs != null) out.push(`ficou ligado ${formatDuration(e.durationMs)}`);
+      if (e.durationMs != null)
+        out.push(
+          tr(
+            `ficou ligado ${formatDuration(e.durationMs)}`,
+            `was on for ${formatDuration(e.durationMs)}`,
+          ),
+        );
       break;
     case "queried":
       // The text already says who and which tools; how long the group lasted is the detail.
       if (e.mcp && clock(e.mcp.since) !== clock(e.at)) {
-        out.push(`de ${clock(e.mcp.since)} a ${clock(e.at)}`);
+        out.push(
+          tr(
+            `de ${clock(e.mcp.since)} a ${clock(e.at)}`,
+            `from ${clock(e.mcp.since)} to ${clock(e.at)}`,
+          ),
+        );
       }
       break;
     case "agent_action":
@@ -65,9 +97,13 @@ export function eventDetails(e: ActivityEvent): string[] {
         if (t.reason) out.push(t.reason);
         break;
       }
-      if (t.firstTokenMs !== null) out.push(`1º token em ${fmtMs(t.firstTokenMs)}`);
+      if (t.firstTokenMs !== null)
+        out.push(
+          tr(`1º token em ${fmtMs(t.firstTokenMs)}`, `1st token in ${fmtMs(t.firstTokenMs)}`),
+        );
       if (t.tokens !== null) out.push(`${fmtNum(t.tokens)} tokens`);
-      if (t.dimensions !== null) out.push(`${fmtNum(t.dimensions)} dimensões`);
+      if (t.dimensions !== null)
+        out.push(tr(`${fmtNum(t.dimensions)} dimensões`, `${fmtNum(t.dimensions)} dimensions`));
       if (t.totalMs > 0) out.push(`total ${fmtMs(t.totalMs)}`);
       break;
     }
@@ -174,14 +210,10 @@ export function groupByDay(
       current = k;
       const label =
         k === today
-          ? "Hoje"
+          ? tr("Hoje", "Today")
           : k === yesterday
-            ? "Ontem"
-            : new Date(ms).toLocaleDateString("pt-BR", {
-                weekday: "short",
-                day: "2-digit",
-                month: "2-digit",
-              });
+            ? tr("Ontem", "Yesterday")
+            : dayText(ms, true);
       groups.push({ label, events: [] });
     }
     groups[groups.length - 1]!.events.push(e);

@@ -1,4 +1,4 @@
-import type { Action, RuntimeView } from "@reator-llm-local/shared";
+import { tr, type Action, type RuntimeView } from "@reator-llm-local/shared";
 import {
   formatBytes,
   gaugeFraction,
@@ -43,7 +43,9 @@ export function RuntimeCard({
       <div className="core-head">
         <div>
           <div className="core-name">{r.displayName}</div>
-          <div className="core-path">{r.installPath ?? "não encontrado nesta máquina"}</div>
+          <div className="core-path">
+            {r.installPath ?? tr("não encontrado nesta máquina", "not found on this machine")}
+          </div>
         </div>
         <span className="badge" data-s={r.state} data-testid={`state-${r.id}`}>
           {stateLabel[r.state]}
@@ -54,12 +56,14 @@ export function RuntimeCard({
         {r.state === "not_installed" ? (
           <>
             <Icon name="box" size={26} />
-            <span style={{ display: "block", marginTop: 6 }}>ausente</span>
+            <span style={{ display: "block", marginTop: 6 }}>{tr("ausente", "absent")}</span>
           </>
         ) : (
           <>
             <b>{used ? formatBytes(used) : "0 GB"}</b>
-            <span>{inMemory} na memória</span>
+            <span>
+              {inMemory} {tr("na memória", "in memory")}
+            </span>
           </>
         )}
       </Gauge>
@@ -76,17 +80,17 @@ export function RuntimeCard({
           <button
             className={`btn ${r.processPerModel && r.state === "not_installed" ? "primary" : ""}`}
             onClick={onConfigure}
-            aria-label={`Configurar ${r.displayName}`}
+            aria-label={tr(`Configurar ${r.displayName}`, `Configure ${r.displayName}`)}
           >
             <Icon name="terminal" size={15} />
-            Configurar
+            {tr("Configurar", "Configure")}
           </button>
         )}
         {r.state === "not_installed" ? (
           <span className="core-meta">
             {r.processPerModel
-              ? "Aponte o llama-server ou instale-o."
-              : "Instale para controlar daqui."}
+              ? tr("Aponte o llama-server ou instale-o.", "Point to llama-server or install it.")
+              : tr("Instale para controlar daqui.", "Install it to control it from here.")}
           </span>
         ) : (
           <>
@@ -97,17 +101,20 @@ export function RuntimeCard({
                 onClick={() => onAction({ kind: "start", runtimeId: r.id })}
               >
                 <Icon name="power" size={15} />
-                {r.state === "starting" ? "Ligando…" : "Ligar"}
+                {r.state === "starting" ? tr("Ligando…", "Starting…") : tr("Ligar", "Start")}
               </button>
             )}
             {c.canCancel ? (
               <button
                 className="btn danger"
                 onClick={() => onAction({ kind: "cancel", runtimeId: r.id })}
-                title="Interrompe a inicialização. Seus modelos não são afetados."
+                title={tr(
+                  "Interrompe a inicialização. Seus modelos não são afetados.",
+                  "Stops the start. Your models aren't affected.",
+                )}
               >
                 <Icon name="x" size={14} />
-                Cancelar
+                {tr("Cancelar", "Cancel")}
               </button>
             ) : (
               <button
@@ -117,16 +124,20 @@ export function RuntimeCard({
                 onClick={() => onAction({ kind: "stop", runtimeId: r.id })}
                 title={
                   r.processPerModel
-                    ? "Descarrega todos os modelos deste Runtime. Os arquivos não são afetados."
+                    ? tr(
+                        "Descarrega todos os modelos deste Runtime. Os arquivos não são afetados.",
+                        "Unloads every model of this Runtime. The files aren't affected.",
+                      )
                     : undefined
                 }
               >
-                {r.state === "stopping" ? "Desligando…" : "Desligar"}
+                {r.state === "stopping" ? tr("Desligando…", "Stopping…") : tr("Desligar", "Stop")}
               </button>
             )}
             <span className="spacer" />
             <span className="core-meta">
-              {r.models.length} modelo{r.models.length === 1 ? "" : "s"}
+              {r.models.length} {tr("modelo", "model")}
+              {r.models.length === 1 ? "" : "s"}
             </span>
           </>
         )}

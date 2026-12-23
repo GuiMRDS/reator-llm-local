@@ -6,9 +6,8 @@
  */
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import type { HostInfo } from "@reator-llm-local/shared";
+import { tr, type HostInfo } from "@reator-llm-local/shared";
 import { caseInsensitivePaths } from "./paths.ts";
-import { tr } from "@reator-llm-local/shared";
 
 export type OsId = "windows" | "linux" | "macos";
 

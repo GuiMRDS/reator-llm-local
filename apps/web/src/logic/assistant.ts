@@ -1,4 +1,5 @@
 import {
+  tr,
   ASSISTANT_CONTEXTS,
   type AssistantProfile,
   type AssistantView,
@@ -11,12 +12,26 @@ import { fmtNum, formatBytes, modelControls } from "./present.ts";
 /** Words for the Assistente de memória (ADR-0015). Pure: unit-tested, no React. */
 
 export const SPEED_LABEL: Record<SpeedClass, string> = {
-  alta: "Velocidade alta",
-  media: "Velocidade média",
-  baixa: "Velocidade baixa",
+  get alta() {
+    return tr("Velocidade alta", "High speed");
+  },
+  get media() {
+    return tr("Velocidade média", "Medium speed");
+  },
+  get baixa() {
+    return tr("Velocidade baixa", "Low speed");
+  },
 };
 
-export const DISK_LABEL: Record<DiskKind, string> = { nvme: "SSD NVMe", ssd: "SSD", hdd: "HD" };
+export const DISK_LABEL: Record<DiskKind, string> = {
+  get nvme() {
+    return tr("SSD NVMe", "NVMe SSD");
+  },
+  ssd: "SSD",
+  get hdd() {
+    return tr("HD", "HDD");
+  },
+};
 
 export interface ContextChoice {
   value: number;
@@ -38,10 +53,28 @@ export function contextChoices(
     .map((c) => ({ value: c, label: `${fmtNum(c)} tokens` }));
   const fit =
     largestFit !== null && (max === null || largestFit < max)
-      ? [{ value: largestFit, label: `Maior que cabe na GPU (${fmtNum(largestFit)} tokens)` }]
+      ? [
+          {
+            value: largestFit,
+            label: tr(
+              `Maior que cabe na GPU (${fmtNum(largestFit)} tokens)`,
+              `Largest that fits on the GPU (${fmtNum(largestFit)} tokens)`,
+            ),
+          },
+        ]
       : [];
   return [
-    ...(max === null ? [] : [{ value: max, label: `Máximo do modelo (${fmtNum(max)} tokens)` }]),
+    ...(max === null
+      ? []
+      : [
+          {
+            value: max,
+            label: tr(
+              `Máximo do modelo (${fmtNum(max)} tokens)`,
+              `The model's maximum (${fmtNum(max)} tokens)`,
+            ),
+          },
+        ]),
     ...[...fit, ...fixed].sort((a, b) => b.value - a.value),
   ];
 }
@@ -58,15 +91,18 @@ export function loadsWithoutAssistant(view: AssistantView): boolean {
 export function fitLine(view: AssistantView): string | null {
   if (view.largestFit === null) return null;
   const at = fmtNum(view.contextSize);
-  return `Com ${at} tokens de contexto o modelo não cabe inteiro na GPU: o cache do contexto ocupa ${formatBytes(
-    view.model.kvBytes,
-  )}. O maior contexto que cabe é ${fmtNum(view.largestFit)} tokens${
-    view.profiles.length === 0
-      ? ""
-      : view.machine.unified
-        ? "; ou escolha abaixo o perfil que lê parte do modelo do disco"
-        : "; ou escolha abaixo um perfil que usa a RAM"
-  }.`;
+  return tr(
+    `Com ${at} tokens de contexto o modelo não cabe inteiro na GPU: o cache do contexto ocupa ${formatBytes(
+      view.model.kvBytes,
+    )}. O maior contexto que cabe é ${fmtNum(view.largestFit)} tokens${
+      view.profiles.length === 0
+        ? ""
+        : view.machine.unified
+          ? "; ou escolha abaixo o perfil que lê parte do modelo do disco"
+          : "; ou escolha abaixo um perfil que usa a RAM"
+    }.`,
+    `With ${at} tokens of context the model doesn't fit entirely on the GPU: the context's cache takes ${formatBytes(view.model.kvBytes)}. The largest context that fits is ${fmtNum(view.largestFit)} tokens${view.profiles.length === 0 ? "" : view.machine.unified ? "; or choose below the profile that reads part of the model from disk" : "; or choose below a profile that uses RAM"}.`,
+  );
 }
 
 /**
@@ -75,61 +111,108 @@ export function fitLine(view: AssistantView): string | null {
  */
 export function memoryLine(p: AssistantProfile, unified = false): string {
   const parts = unified
-    ? [`Memória unificada ${formatBytes(p.vramBytes + p.ramBytes)}`]
+    ? [
+        tr(
+          `Memória unificada ${formatBytes(p.vramBytes + p.ramBytes)}`,
+          `Unified memory ${formatBytes(p.vramBytes + p.ramBytes)}`,
+        ),
+      ]
     : [`VRAM ${formatBytes(p.vramBytes)}`, `RAM ${formatBytes(p.ramBytes)}`];
-  if (p.diskBytes > 0) parts.push(`${formatBytes(p.diskBytes)} lidos do disco`);
+  if (p.diskBytes > 0)
+    parts.push(
+      tr(
+        `${formatBytes(p.diskBytes)} lidos do disco`,
+        `${formatBytes(p.diskBytes)} read from disk`,
+      ),
+    );
   return parts.join(" · ");
 }
 
 /** "≈ 45 tok/s estimados" (corrected by measurements when there are any). */
 export function estimateLine(p: AssistantProfile): string {
   const tps = fmtNum(p.tokensPerSecond, p.tokensPerSecond >= 10 ? 0 : 1);
-  return `≈ ${tps} tok/s ${p.calibrated ? "estimados (ajustados pelos seus testes)" : "estimados"}`;
+  return tr(
+    `≈ ${tps} tok/s ${p.calibrated ? "estimados (ajustados pelos seus testes)" : "estimados"}`,
+    `≈ ${tps} tok/s ${p.calibrated ? "estimated (adjusted by your tests)" : "estimated"}`,
+  );
 }
 
 /** What happened the last time, in words; null when it never ran here. */
 export function measuredLine(p: AssistantProfile): string | null {
   const m = p.measured;
   if (!m) return null;
-  if (m.outcome === "failed") return `Falhou aqui: ${m.error ?? "sem detalhe"}`;
+  if (m.outcome === "failed")
+    return tr(
+      `Falhou aqui: ${m.error ?? "sem detalhe"}`,
+      `Failed here: ${m.error ?? "no details"}`,
+    );
   return m.tokensPerSecond !== null
-    ? `Medido aqui: ${fmtNum(m.tokensPerSecond, 1)} tok/s`
-    : "Já carregou aqui; rode o teste para medir";
+    ? tr(
+        `Medido aqui: ${fmtNum(m.tokensPerSecond, 1)} tok/s`,
+        `Measured here: ${fmtNum(m.tokensPerSecond, 1)} tok/s`,
+      )
+    : tr(
+        "Já carregou aqui; rode o teste para medir",
+        "Has loaded here; run the test to measure it",
+      );
 }
 
 /** The confirmation a heavy profile asks for before loading. */
 export function confirmText(p: AssistantProfile, view: AssistantView): string {
-  return `Entendo que este perfil vai usar ${formatBytes(p.ramBytes)} de ${
-    view.machine.unified ? "memória" : "RAM"
-  } (de ${formatBytes(
-    view.machine.ramFreeBytes,
-  )} livres)${p.diskBytes > 0 ? " e ler parte do modelo do disco" : ""}.`;
+  return tr(
+    `Entendo que este perfil vai usar ${formatBytes(p.ramBytes)} de ${
+      view.machine.unified ? "memória" : "RAM"
+    } (de ${formatBytes(
+      view.machine.ramFreeBytes,
+    )} livres)${p.diskBytes > 0 ? " e ler parte do modelo do disco" : ""}.`,
+    `I understand that this profile will use ${formatBytes(p.ramBytes)} of ${view.machine.unified ? "memory" : "RAM"} (of ${formatBytes(view.machine.ramFreeBytes)} free)${p.diskBytes > 0 ? " and read part of the model from disk" : ""}.`,
+  );
 }
 
 /** The machine in one line: free memory, what may be used, the disk. */
 export function machineLine(view: AssistantView): string {
   const m = view.machine;
-  const disk = m.disk ? ` · disco ${DISK_LABEL[m.disk]}` : "";
+  const disk = m.disk ? tr(` · disco ${DISK_LABEL[m.disk]}`, ` · disk ${DISK_LABEL[m.disk]}`) : "";
   if (m.unified) {
     const limit =
-      m.vramTotalBytes === null ? "" : ` · a GPU usa até ${formatBytes(m.vramTotalBytes)}`;
-    return `Memória unificada livre ${formatBytes(m.ramFreeBytes)} de ${formatBytes(m.ramTotalBytes)}${limit}${disk}`;
+      m.vramTotalBytes === null
+        ? ""
+        : tr(
+            ` · a GPU usa até ${formatBytes(m.vramTotalBytes)}`,
+            ` · the GPU uses up to ${formatBytes(m.vramTotalBytes)}`,
+          );
+    return tr(
+      `Memória unificada livre ${formatBytes(m.ramFreeBytes)} de ${formatBytes(m.ramTotalBytes)}${limit}${disk}`,
+      `Free unified memory ${formatBytes(m.ramFreeBytes)} of ${formatBytes(m.ramTotalBytes)}${limit}${disk}`,
+    );
   }
   const vram =
     m.vramFreeBytes === null || m.vramTotalBytes === null
-      ? "sem GPU dedicada"
-      : `VRAM livre ${formatBytes(m.vramFreeBytes)} de ${formatBytes(m.vramTotalBytes)}`;
-  return `${vram} · RAM livre ${formatBytes(m.ramFreeBytes)} de ${formatBytes(m.ramTotalBytes)}${disk}`;
+      ? tr("sem GPU dedicada", "no dedicated GPU")
+      : tr(
+          `VRAM livre ${formatBytes(m.vramFreeBytes)} de ${formatBytes(m.vramTotalBytes)}`,
+          `Free VRAM ${formatBytes(m.vramFreeBytes)} of ${formatBytes(m.vramTotalBytes)}`,
+        );
+  return tr(
+    `${vram} · RAM livre ${formatBytes(m.ramFreeBytes)} de ${formatBytes(m.ramTotalBytes)}${disk}`,
+    `${vram} · Free RAM ${formatBytes(m.ramFreeBytes)} of ${formatBytes(m.ramTotalBytes)}${disk}`,
+  );
 }
 
 export function budgetLine(view: AssistantView): string {
   if (view.machine.unified)
-    return `Com a margem de segurança, o Assistente usa no máximo ${formatBytes(
-      view.machine.ramBudgetBytes,
-    )}: a CPU e a GPU dividem a mesma memória.`;
-  return `Com a margem de segurança, o Assistente usa no máximo ${formatBytes(
-    view.machine.vramBudgetBytes,
-  )} de VRAM e ${formatBytes(view.machine.ramBudgetBytes)} de RAM.`;
+    return tr(
+      `Com a margem de segurança, o Assistente usa no máximo ${formatBytes(
+        view.machine.ramBudgetBytes,
+      )}: a CPU e a GPU dividem a mesma memória.`,
+      `With the safety margin, the assistant uses at most ${formatBytes(view.machine.ramBudgetBytes)}: the CPU and the GPU share the same memory.`,
+    );
+  return tr(
+    `Com a margem de segurança, o Assistente usa no máximo ${formatBytes(
+      view.machine.vramBudgetBytes,
+    )} de VRAM e ${formatBytes(view.machine.ramBudgetBytes)} de RAM.`,
+    `With the safety margin, the assistant uses at most ${formatBytes(view.machine.vramBudgetBytes)} of VRAM and ${formatBytes(view.machine.ramBudgetBytes)} of RAM.`,
+  );
 }
 
 /** "Qwen3-30B-A3B · qwen3moe · 30,5 bilhões · Q4_K_M · MoE: 8 de 128 experts por token". */
@@ -137,16 +220,22 @@ export function modelLine(view: AssistantView): string {
   const m = view.model;
   const parts = [
     m.architecture,
-    `${fmtNum(m.parameters / 1e9, 1)} bi de parâmetros`,
+    tr(
+      `${fmtNum(m.parameters / 1e9, 1)} bi de parâmetros`,
+      `${fmtNum(m.parameters / 1e9, 1)}B parameters`,
+    ),
     m.quantization ?? "—",
-    `${m.layers} camadas`,
+    tr(`${m.layers} camadas`, `${m.layers} layers`),
     formatBytes(m.totalBytes),
   ];
   if (m.moe) {
     parts.push(
-      `MoE: ${m.moe.activeExperts ?? "?"} de ${m.moe.experts ?? "?"} experts por token (${formatBytes(
-        m.expertBytes,
-      )} de experts)`,
+      tr(
+        `MoE: ${m.moe.activeExperts ?? "?"} de ${m.moe.experts ?? "?"} experts por token (${formatBytes(
+          m.expertBytes,
+        )} de experts)`,
+        `MoE: ${m.moe.activeExperts ?? "?"} of ${m.moe.experts ?? "?"} experts per token (${formatBytes(m.expertBytes)} of experts)`,
+      ),
     );
   }
   return parts.join(" · ");

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import type {
-  Action,
-  ActivityEvent,
-  HostInfo,
-  RemovedModel,
-  Snapshot,
-  UsageView,
+import {
+  tr,
+  type Action,
+  type ActivityEvent,
+  type HostInfo,
+  type RemovedModel,
+  type Snapshot,
+  type UsageView,
 } from "@reator-llm-local/shared";
 import {
   activityColor,
@@ -19,6 +20,7 @@ import { removedEntry } from "../logic/storage.ts";
 import { Icon } from "./Icon.tsx";
 import { RecoverButton } from "./RecoverButton.tsx";
 import { TokenUsage } from "./TokenUsage.tsx";
+import { clockText } from "../logic/dates.ts";
 
 export interface HistoryViewProps {
   events: ActivityEvent[];
@@ -38,20 +40,16 @@ export interface HistoryViewProps {
 type Mode = "events" | "tokens";
 
 type Filter = "all" | "models" | "runtimes" | "mcp";
-const FILTERS: [Filter, string][] = [
-  ["all", "Tudo"],
-  ["models", "Modelos"],
+const filters = (): [Filter, string][] => [
+  ["all", tr("Tudo", "Everything")],
+  ["models", tr("Modelos", "Models")],
   ["runtimes", "Runtimes"],
   ["mcp", "MCP"],
 ];
 
-const time = (iso: string) =>
-  new Date(iso).toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-const ago = (iso: string, now: number) => `há ${formatDuration(now - Date.parse(iso))}`;
+const time = (iso: string) => clockText(iso, true);
+const ago = (iso: string, now: number) =>
+  tr(`há ${formatDuration(now - Date.parse(iso))}`, `${formatDuration(now - Date.parse(iso))} ago`);
 
 const viaMcp = (e: ActivityEvent) => e.kind === "queried" || e.kind === "agent_action";
 
@@ -105,7 +103,8 @@ export function HistoryView({
   }
   const days = groupByDay(visible, now);
   const nameOf = (id: string) => runtimes.find((r) => r.id === id)?.displayName ?? id;
-  const plural = (n: number) => `${n} evento${n === 1 ? "" : "s"}`;
+  const plural = (n: number) =>
+    tr(`${n} evento${n === 1 ? "" : "s"}`, `${n} event${n === 1 ? "" : "s"}`);
   const hasUsage = (tokenUsage?.days.length ?? 0) > 0 || (tokenUsage?.recent.length ?? 0) > 0;
   const tokens = mode === "tokens";
 
@@ -113,14 +112,16 @@ export function HistoryView({
     <section className="hist">
       <header className="view-head">
         <div>
-          <span className="label">Salvo pelo daemon · {plural(events.length)}</span>
-          <h2>Histórico</h2>
+          <span className="label">
+            {tr("Salvo pelo daemon ·", "Saved by the daemon ·")} {plural(events.length)}
+          </span>
+          <h2>{tr("Histórico", "History")}</h2>
         </div>
         <div className="hist-actions">
-          <div className="chips" role="group" aria-label="Visão">
+          <div className="chips" role="group" aria-label={tr("Visão", "View")}>
             {(
               [
-                ["events", "Eventos"],
+                ["events", tr("Eventos", "Events")],
                 ["tokens", "Tokens"],
               ] as const
             ).map(([m, label]) => (
@@ -138,8 +139,8 @@ export function HistoryView({
             ))}
           </div>
           {!tokens && (
-            <div className="chips" role="group" aria-label="Filtro">
-              {FILTERS.map(([f, label]) => (
+            <div className="chips" role="group" aria-label={tr("Filtro", "Filter")}>
+              {filters().map(([f, label]) => (
                 <button
                   key={f}
                   className={`chip ${filter === f ? "on" : ""}`}
@@ -154,7 +155,7 @@ export function HistoryView({
           {confirming ? (
             <>
               <button className="btn sm" onClick={() => setConfirming(false)}>
-                Cancelar
+                {tr("Cancelar", "Cancel")}
               </button>
               <button
                 className="btn sm danger"
@@ -165,7 +166,9 @@ export function HistoryView({
                 }}
               >
                 <Icon name="x" size={14} />
-                {tokens ? "Apagar o uso de tokens" : `Apagar ${plural(events.length)}`}
+                {tokens
+                  ? tr("Apagar o uso de tokens", "Delete the token usage")
+                  : tr(`Apagar ${plural(events.length)}`, `Delete ${plural(events.length)}`)}
               </button>
             </>
           ) : (
@@ -175,7 +178,7 @@ export function HistoryView({
               onClick={() => setConfirming(true)}
             >
               <Icon name="x" size={14} />
-              {tokens ? "Limpar uso" : "Limpar histórico"}
+              {tokens ? tr("Limpar uso", "Clear usage") : tr("Limpar histórico", "Clear history")}
             </button>
           )}
         </div>
@@ -187,12 +190,19 @@ export function HistoryView({
         <div className="hist-cols">
           <div className="table hist-usage">
             <div className="hist-bar">
-              <span className="label">Uso por modelo</span>
-              <p>Vezes carregado, tempo na memória, tempo trabalhando e o último teste.</p>
+              <span className="label">{tr("Uso por modelo", "Usage per model")}</span>
+              <p>
+                {tr(
+                  "Vezes carregado, tempo na memória, tempo trabalhando e o último teste.",
+                  "Times loaded, time in memory, time working and the latest test.",
+                )}
+              </p>
             </div>
             <div className="tbody">
               {usage.length === 0 ? (
-                <div className="empty">Nenhum modelo foi carregado ainda.</div>
+                <div className="empty">
+                  {tr("Nenhum modelo foi carregado ainda.", "No model has been loaded yet.")}
+                </div>
               ) : (
                 usage.map((u) => (
                   <div
@@ -211,7 +221,7 @@ export function HistoryView({
                       </div>
                       {u.loadedSince ? (
                         <span className="hist-live">
-                          <i /> na memória
+                          <i /> {tr("na memória", "in memory")}
                         </span>
                       ) : (
                         <span className="m-rt">{ago(u.lastAt, now)}</span>
@@ -219,19 +229,19 @@ export function HistoryView({
                     </div>
                     <div className="hist-model-stats">
                       <div>
-                        <span className="label">Carregado</span>
+                        <span className="label">{tr("Carregado", "Loaded")}</span>
                         <b>{u.loads}×</b>
                       </div>
                       <div>
-                        <span className="label">Na memória</span>
+                        <span className="label">{tr("Na memória", "In memory")}</span>
                         <b>{formatDuration(u.inMemoryMs)}</b>
                       </div>
                       <div>
-                        <span className="label">Em uso</span>
+                        <span className="label">{tr("Em uso", "In use")}</span>
                         <b>{u.activeMs ? formatDuration(u.activeMs) : "—"}</b>
                       </div>
                       <div>
-                        <span className="label">Último teste</span>
+                        <span className="label">{tr("Último teste", "Latest test")}</span>
                         <b className="hist-speed">{u.lastSpeed ?? "—"}</b>
                       </div>
                     </div>
@@ -240,22 +250,32 @@ export function HistoryView({
               )}
             </div>
             <p className="foot-note">
-              "Em uso": runtime trabalhando (GPU &gt; 10% ou CPU &gt; 20%) com o modelo na memória;
-              conhecido quando o modelo sai da memória.
+              {tr(
+                '"Em uso": runtime trabalhando (GPU > 10% ou CPU > 20%) com o modelo na memória; conhecido quando o modelo sai da memória.',
+                '"In use": the runtime working (GPU > 10% or CPU > 20%) with the model in memory; known once the model leaves memory.',
+              )}
             </p>
           </div>
 
           <div className="table hist-timeline">
             <div className="hist-bar">
-              <span className="label">Linha do tempo</span>
-              <p>Mais recentes primeiro. Guarda os últimos 200 eventos.</p>
+              <span className="label">{tr("Linha do tempo", "Timeline")}</span>
+              <p>
+                {tr(
+                  "Mais recentes primeiro. Guarda os últimos 200 eventos.",
+                  "Newest first. Keeps the last 200 events.",
+                )}
+              </p>
             </div>
             <div className="tbody">
               {days.length === 0 ? (
                 <div className="empty">
                   {events.length === 0
-                    ? "Histórico vazio. Ligar, desligar, carregar, descarregar, testar e as consultas via MCP aparecem aqui."
-                    : "Nada neste filtro."}
+                    ? tr(
+                        "Histórico vazio. Ligar, desligar, carregar, descarregar, testar e as consultas via MCP aparecem aqui.",
+                        "Empty history. Starting, stopping, loading, unloading, testing and queries via MCP show up here.",
+                      )
+                    : tr("Nada neste filtro.", "Nothing in this filter.")}
                 </div>
               ) : (
                 days.map((d) => (

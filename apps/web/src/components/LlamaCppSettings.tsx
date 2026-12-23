@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { HostInfo, LlamaCppSettings as Settings } from "@reator-llm-local/shared";
+import { tr, type HostInfo, type LlamaCppSettings as Settings } from "@reator-llm-local/shared";
 import { addFolder, cleanPath } from "../logic/llamacpp.ts";
 import { Dialog } from "./Dialog.tsx";
 
@@ -31,7 +31,11 @@ export function LlamaCppSettings({ settings, host, onSave, onClose }: LlamaCppSe
   };
 
   return (
-    <Dialog title="Configurar llama.cpp" label="Runtime gerenciado" onClose={onClose}>
+    <Dialog
+      title={tr("Configurar llama.cpp", "Configure llama.cpp")}
+      label={tr("Runtime gerenciado", "Managed runtime")}
+      onClose={onClose}
+    >
       <form
         className="cfg"
         onSubmit={(e) => {
@@ -46,7 +50,7 @@ export function LlamaCppSettings({ settings, host, onSave, onClose }: LlamaCppSe
         }}
       >
         <label className="cfg-field">
-          <span className="label">Caminho do llama-server</span>
+          <span className="label">{tr("Caminho do llama-server", "Path of llama-server")}</span>
           <input
             value={serverPath}
             onChange={(e) => {
@@ -60,10 +64,14 @@ export function LlamaCppSettings({ settings, host, onSave, onClose }: LlamaCppSe
         <p className="cfg-hint">
           {host.llamacpp.install ? (
             <>
-              Sem llama.cpp? Instale com <code>{host.llamacpp.install}</code>.{" "}
+              {tr("Sem llama.cpp? Instale com", "No llama.cpp? Install it with")}{" "}
+              <code>{host.llamacpp.install}</code>.{" "}
             </>
           ) : null}
-          O Reator não baixa programas sozinho.
+          {tr(
+            "O Reator não baixa programas sozinho.",
+            "The Reator doesn't download programs by itself.",
+          )}
           {host.llamacpp.signedBuild ? (
             <>
               {" "}
@@ -73,9 +81,11 @@ export function LlamaCppSettings({ settings, host, onSave, onClose }: LlamaCppSe
         </p>
 
         <fieldset className="cfg-field">
-          <legend className="label">Pastas de modelos (.gguf)</legend>
+          <legend className="label">
+            {tr("Pastas de modelos (.gguf)", "Model folders (.gguf)")}
+          </legend>
           {dirs.length === 0 ? (
-            <p className="cfg-hint">Nenhuma pasta ainda.</p>
+            <p className="cfg-hint">{tr("Nenhuma pasta ainda.", "No folders yet.")}</p>
           ) : (
             <ul className="cfg-dirs">
               {dirs.map((d) => (
@@ -84,10 +94,10 @@ export function LlamaCppSettings({ settings, host, onSave, onClose }: LlamaCppSe
                   <button
                     type="button"
                     className="btn sm"
-                    aria-label={`Remover ${d}`}
+                    aria-label={tr(`Remover ${d}`, `Remove ${d}`)}
                     onClick={() => setDirs(dirs.filter((x) => x !== d))}
                   >
-                    Remover
+                    {tr("Remover", "Remove")}
                   </button>
                 </li>
               ))}
@@ -106,14 +116,14 @@ export function LlamaCppSettings({ settings, host, onSave, onClose }: LlamaCppSe
                   add();
                 }
               }}
-              placeholder="D:\Modelos\gguf"
-              aria-label="Nova pasta de modelos"
+              placeholder={tr("D:\\Modelos\\gguf", "D:\\Models\\gguf")}
+              aria-label={tr("Nova pasta de modelos", "New model folder")}
               aria-invalid={folderError ? true : undefined}
               aria-describedby={folderError ? "cfg-folder-error" : undefined}
               spellCheck={false}
             />
             <button type="button" className="btn sm" onClick={add}>
-              Adicionar pasta
+              {tr("Adicionar pasta", "Add folder")}
             </button>
           </div>
           {folderError && (
@@ -130,10 +140,10 @@ export function LlamaCppSettings({ settings, host, onSave, onClose }: LlamaCppSe
         )}
         <div className="cfg-foot">
           <button type="button" className="btn sm" onClick={onClose}>
-            Cancelar
+            {tr("Cancelar", "Cancel")}
           </button>
           <button className="btn sm primary" disabled={busy}>
-            Salvar
+            {tr("Salvar", "Save")}
           </button>
         </div>
       </form>

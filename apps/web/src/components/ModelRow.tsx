@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { Action, Model, RuntimeView } from "@reator-llm-local/shared";
+import { tr, type Action, type Model, type RuntimeView } from "@reator-llm-local/shared";
 import type { TestState } from "../logic/model-test.ts";
 import { formatBytes, kindLabel, modelControls, modelDetails, rowView } from "../logic/present.ts";
 import { Icon } from "./Icon.tsx";
@@ -99,8 +99,8 @@ export function ModelRow({
             <span className="mem-text">{v.memory.text}</span>
           </div>
         ) : (
-          <span className="mem-none" title="Fora da memória">
-            —<span className="sr-only">Fora da memória</span>
+          <span className="mem-none" title={tr("Fora da memória", "Not in memory")}>
+            —<span className="sr-only">{tr("Fora da memória", "Not in memory")}</span>
           </span>
         )}
         <div className="row-actions">
@@ -108,8 +108,11 @@ export function ModelRow({
           {onAssistant && v.actions.includes("load") && (
             <button
               className="btn sm asst-open"
-              aria-label={`Assistente de memória: ${m.id}`}
-              title="Assistente de memória: como colocar este modelo na memória"
+              aria-label={tr(`Assistente de memória: ${m.id}`, `Memory assistant: ${m.id}`)}
+              title={tr(
+                "Assistente de memória: como colocar este modelo na memória",
+                "Memory assistant: how to put this model in memory",
+              )}
               aria-haspopup="dialog"
               onClick={onAssistant}
             >
@@ -124,23 +127,26 @@ export function ModelRow({
               aria-expanded={open}
               aria-controls={open ? cardId : undefined}
               title={!open && c.testHint ? c.testHint : undefined}
-              aria-label={`Testar ${m.id}`}
+              aria-label={tr(`Testar ${m.id}`, `Test ${m.id}`)}
               onClick={() => {
                 if (c.canTest || open) onToggleTest();
               }}
             >
               <Icon name="pulse" size={14} />
-              Testar
+              {tr("Testar", "Test")}
             </button>
           )}
           {v.actions.includes("cancel") && (
             <button
               className="btn sm danger"
               onClick={() => onAction({ kind: "cancel", runtimeId: runtime.id })}
-              title="Interrompe o carregamento e libera a memória. O arquivo do modelo não é afetado."
+              title={tr(
+                "Interrompe o carregamento e libera a memória. O arquivo do modelo não é afetado.",
+                "Stops the loading and frees the memory. The model's file isn't affected.",
+              )}
             >
               <Icon name="x" size={14} />
-              Cancelar
+              {tr("Cancelar", "Cancel")}
             </button>
           )}
           {v.actions.includes("unload") && (
@@ -150,7 +156,7 @@ export function ModelRow({
               onClick={() => onAction({ kind: "unload", ...target })}
             >
               <Icon name="unload" size={14} />
-              Descarregar
+              {tr("Descarregar", "Unload")}
             </button>
           )}
           {v.actions.includes("load") && (
@@ -160,7 +166,7 @@ export function ModelRow({
               onClick={() => (onLoad ? onLoad() : onAction({ kind: "load", ...target }))}
             >
               <Icon name="load" size={14} />
-              Carregar
+              {tr("Carregar", "Load")}
             </button>
           )}
         </div>

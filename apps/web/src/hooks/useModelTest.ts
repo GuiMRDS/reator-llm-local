@@ -9,6 +9,7 @@ import {
   type TestState,
   type TestTarget,
 } from "../logic/model-test.ts";
+import { tr } from "@reator-llm-local/shared";
 
 /** The open Teste de modelo card: one at a time, in Controle or in Servidores. */
 export interface ModelTest {
@@ -86,20 +87,33 @@ export function useModelTest(client: RefObject<DaemonClient>): ModelTest {
             setState((s) => applyTestEvent(s, e));
           }
           if (!ended && !ac.signal.aborted) {
-            const r = localResult("failed", "A conexão terminou antes do resultado.", embedding);
+            const r = localResult(
+              "failed",
+              tr(
+                "A conexão terminou antes do resultado.",
+                "The connection ended before the result.",
+              ),
+              embedding,
+            );
             setState((s) => ({ ...s, phase: "done", result: r }));
           }
         } catch (err) {
           if (!ac.signal.aborted) {
             const reason =
-              err instanceof DaemonError ? err.message : "A conexão com o daemon caiu.";
+              err instanceof DaemonError
+                ? err.message
+                : tr("A conexão com o daemon caiu.", "The connection to the daemon dropped.");
             const r = localResult("failed", reason, embedding);
             setState((s) => ({ ...s, phase: "done", result: r }));
           }
         } finally {
           if (abortRef.current === ac) abortRef.current = null;
           if (ac.signal.aborted && !ended) {
-            const r = localResult("cancelled", "Teste cancelado.", embedding);
+            const r = localResult(
+              "cancelled",
+              tr("Teste cancelado.", "Test cancelled."),
+              embedding,
+            );
             setState((s) => (s.phase === "running" ? { ...s, phase: "done", result: r } : s));
           }
         }

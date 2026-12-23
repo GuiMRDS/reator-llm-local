@@ -1,5 +1,11 @@
 import { useState } from "react";
-import type { McpLevel, SettingsView, Snapshot, UsageView } from "@reator-llm-local/shared";
+import {
+  tr,
+  type McpLevel,
+  type SettingsView,
+  type Snapshot,
+  type UsageView,
+} from "@reator-llm-local/shared";
 import { AgentsConfig } from "./AgentsConfig.tsx";
 import { AgentUsage } from "./AgentUsage.tsx";
 
@@ -24,14 +30,19 @@ export function AgentsView({ settings, usage, snapshot, onMcpLevel, onGateway }:
     <section className="intg">
       <header className="view-head">
         <div>
-          <span className="label">Agentes de IA usando e controlando esta máquina</span>
-          <h2>Agentes</h2>
+          <span className="label">
+            {tr(
+              "Agentes de IA usando e controlando esta máquina",
+              "AI agents using and controlling this machine",
+            )}
+          </span>
+          <h2>{tr("Agentes", "Agents")}</h2>
         </div>
-        <div className="chips" role="group" aria-label="Parte">
+        <div className="chips" role="group" aria-label={tr("Parte", "Section")}>
           {(
             [
-              ["usage", "Uso"],
-              ["config", "Configuração"],
+              ["usage", tr("Uso", "Usage")],
+              ["config", tr("Configuração", "Configuration")],
             ] as const
           ).map(([id, name]) => (
             <button

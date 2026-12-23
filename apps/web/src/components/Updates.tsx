@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import type { UpdateSettings } from "@reator-llm-local/shared";
+import { tr, type UpdateSettings } from "@reator-llm-local/shared";
 import type { Updates } from "../hooks/useUpdates.ts";
-import { CONSENT_TEXT, updateCard } from "../logic/update.ts";
+import { consentText, updateCard } from "../logic/update.ts";
 import { Choice, type Option } from "./Choice.tsx";
 import { Dialog } from "./Dialog.tsx";
 import { Icon } from "./Icon.tsx";
@@ -10,8 +10,21 @@ import { Icon } from "./Icon.tsx";
 type Check = NonNullable<UpdateSettings["check"]>;
 
 const CHOICES: Option<Check>[] = [
-  { id: "auto", name: "Automaticamente (ao abrir e a cada 6 h)" },
-  { id: "manual", name: "Só quando eu pedir" },
+  {
+    id: "auto",
+    get name() {
+      return tr(
+        "Automaticamente (ao abrir e a cada 6 h)",
+        "Automatically (on opening and every 6 h)",
+      );
+    },
+  },
+  {
+    id: "manual",
+    get name() {
+      return tr("Só quando eu pedir", "Only when I ask");
+    },
+  },
 ];
 
 /** The first question (ADR-0018): until it is answered, nothing is checked. */
@@ -33,10 +46,19 @@ export function UpdateConsent({
     });
   };
   return (
-    <Dialog title="Verificar se há versão nova do Reator?" label="Atualizações" onClose={onClose}>
+    <Dialog
+      title={tr("Verificar se há versão nova do Reator?", "Check for new versions of the Reator?")}
+      label={tr("Atualizações", "Updates")}
+      onClose={onClose}
+    >
       <div className="cfg">
-        <p>{CONSENT_TEXT}</p>
-        <p className="cfg-hint">Você pode mudar isso depois em Atualizações, no topo da tela.</p>
+        <p>{consentText()}</p>
+        <p className="cfg-hint">
+          {tr(
+            "Você pode mudar isso depois em Atualizações, no topo da tela.",
+            "You can change this later in Updates, at the top of the screen.",
+          )}
+        </p>
         {error && (
           <p className="cfg-error" role="alert">
             {error}
@@ -44,7 +66,7 @@ export function UpdateConsent({
         )}
         <div className="cfg-foot">
           <button type="button" className="btn sm" disabled={busy} onClick={() => choose("manual")}>
-            Só quando eu pedir
+            {tr("Só quando eu pedir", "Only when I ask")}
           </button>
           <button
             type="button"
@@ -52,7 +74,7 @@ export function UpdateConsent({
             disabled={busy}
             onClick={() => choose("auto")}
           >
-            Verificar automaticamente
+            {tr("Verificar automaticamente", "Check automatically")}
           </button>
         </div>
       </div>
@@ -65,11 +87,16 @@ export function UpdateCard({ updates }: { updates: Updates }) {
   const card = updates.status && !updates.dismissed ? updateCard(updates.status) : null;
   if (!card) return null;
   return (
-    <section className="update-card" data-tone={card.tone} aria-label="Atualização" role="status">
+    <section
+      className="update-card"
+      data-tone={card.tone}
+      aria-label={tr("Atualização", "Update")}
+      role="status"
+    >
       <h2>{card.title}</h2>
       {card.body && <p>{card.body}</p>}
       {card.notes.length > 0 && (
-        <ul className="update-notes" aria-label="O que mudou">
+        <ul className="update-notes" aria-label={tr("O que mudou", "What changed")}>
           {card.notes.map((n, i) => (
             <li key={i}>{n.replace(/^•\s*/, "")}</li>
           ))}
@@ -117,8 +144,16 @@ export function UpdatesMenu({ updates, check }: { updates: Updates; check: Check
       <button
         type="button"
         className={`update-chip ${news ? "on" : ""}`}
-        aria-label={news ? "Atualizações: versão nova disponível" : "Atualizações"}
-        title={s ? `Reator ${s.current} · Atualizações` : "Atualizações"}
+        aria-label={
+          news
+            ? tr("Atualizações: versão nova disponível", "Updates: new version available")
+            : tr("Atualizações", "Updates")
+        }
+        title={
+          s
+            ? tr(`Reator ${s.current} · Atualizações`, `Reator ${s.current} · Updates`)
+            : tr("Atualizações", "Updates")
+        }
         onClick={() => setOpen(true)}
       >
         <Icon name="update" size={16} />
@@ -129,13 +164,17 @@ export function UpdatesMenu({ updates, check }: { updates: Updates; check: Check
       {open &&
         createPortal(
           <Dialog
-            title="Atualizações"
-            label={s ? `Você usa a versão ${s.current}` : undefined}
+            title={tr("Atualizações", "Updates")}
+            label={
+              s
+                ? tr(`Você usa a versão ${s.current}`, `You are using version ${s.current}`)
+                : undefined
+            }
             onClose={() => setOpen(false)}
           >
             <div className="cfg">
               <p className="label" id="update-check-label">
-                Verificar se há versão nova
+                {tr("Verificar se há versão nova", "Check for new versions")}
               </p>
               <Choice
                 options={CHOICES}
@@ -144,7 +183,7 @@ export function UpdatesMenu({ updates, check }: { updates: Updates; check: Check
                 disabled={false}
                 onPick={choose}
               />
-              <p className="cfg-hint">{CONSENT_TEXT}</p>
+              <p className="cfg-hint">{consentText()}</p>
               {error && (
                 <p className="cfg-error" role="alert">
                   {error}
@@ -160,7 +199,7 @@ export function UpdatesMenu({ updates, check }: { updates: Updates; check: Check
                     setOpen(false);
                   }}
                 >
-                  Procurar atualização agora
+                  {tr("Procurar atualização agora", "Check for an update now")}
                 </button>
               </div>
             </div>

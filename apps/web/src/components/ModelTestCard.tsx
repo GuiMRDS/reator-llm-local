@@ -1,13 +1,14 @@
 import { agentTrafficText } from "../logic/agents.ts";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
+  tr,
   modelTestDefaultPrompt,
   MODEL_TEST_EMBED_TEXT,
   MODEL_TEST_PROMPT_MAX,
 } from "@reator-llm-local/shared";
 import {
-  MAY_LOAD,
-  REASONING_ONLY,
+  mayLoadText,
+  reasoningOnly,
   resultHeadline,
   resultMetrics,
   type TestState,
@@ -72,11 +73,11 @@ export function ModelTestCard({
   const answerText =
     state.answer ||
     (r?.reasoningOnly
-      ? REASONING_ONLY
+      ? reasoningOnly()
       : running
         ? state.reasoning
-          ? "raciocinando…"
-          : "aguardando o primeiro token…"
+          ? tr("raciocinando…", "reasoning…")
+          : tr("aguardando o primeiro token…", "waiting for the first token…")
         : "");
 
   return (
@@ -84,7 +85,7 @@ export function ModelTestCard({
       ref={cardRef}
       id={id}
       className="mtest"
-      aria-label={`Teste de modelo: ${modelId}`}
+      aria-label={tr(`Teste de modelo: ${modelId}`, `Model test: ${modelId}`)}
       data-outcome={r?.outcome}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
@@ -97,7 +98,7 @@ export function ModelTestCard({
           the left, the answer and its numbers on the right. */}
       <div className="mtest-in">
         <header className="mtest-head">
-          <span className="label">Teste de modelo</span>
+          <span className="label">{tr("Teste de modelo", "Model test")}</span>
           <span className="m-id">{modelId}</span>
           <span className="m-rt">{where}</span>
         </header>
@@ -112,14 +113,18 @@ export function ModelTestCard({
         >
           {embedding ? (
             <p className="mtest-embed">
-              Gera o embedding desta frase fixa: <q>{MODEL_TEST_EMBED_TEXT}</q>
+              {tr(
+                "Gera o embedding desta frase fixa:",
+                "Generates the embedding of this fixed sentence:",
+              )}{" "}
+              <q>{MODEL_TEST_EMBED_TEXT}</q>
             </p>
           ) : (
             <>
               {/* The header already says "Teste de modelo": the label stays for screen readers
                   and keeps the card short enough for a 768 px tall screen. */}
               <label htmlFor={`${uid}-q`} className="sr-only">
-                Pergunta de teste
+                {tr("Pergunta de teste", "Test question")}
               </label>
               <textarea
                 id={`${uid}-q`}
@@ -143,7 +148,8 @@ export function ModelTestCard({
           <div className="mtest-send">
             {!embedding && (
               <span className="mtest-count" id={`${uid}-count`}>
-                {fmtNum(prompt.length)}/{fmtNum(MODEL_TEST_PROMPT_MAX)} caracteres
+                {fmtNum(prompt.length)}/{fmtNum(MODEL_TEST_PROMPT_MAX)}{" "}
+                {tr("caracteres", "characters")}
               </span>
             )}
             {/* One button: Enviar turns into Cancelar, so keyboard focus stays on it. */}
@@ -153,24 +159,28 @@ export function ModelTestCard({
               disabled={!running && !embedding && empty}
             >
               <Icon name={running ? "x" : embedding ? "vector" : "chat"} size={14} />
-              {running ? "Cancelar" : embedding ? "Testar embedding" : "Enviar"}
+              {running
+                ? tr("Cancelar", "Cancel")
+                : embedding
+                  ? tr("Testar embedding", "Test embedding")
+                  : tr("Enviar", "Send")}
             </button>
           </div>
         </form>
       </div>
 
       <div className="mtest-out">
-        {showMayLoad && <p className="mtest-warn">{MAY_LOAD}</p>}
+        {showMayLoad && <p className="mtest-warn">{mayLoadText()}</p>}
         {agentTraffic.length > 0 && <p className="mtest-warn">{agentTrafficText(agentTraffic)}</p>}
         {!embedding && (
           <div
             className="mtest-answer"
             role="log"
-            aria-label="Resposta do modelo"
+            aria-label={tr("Resposta do modelo", "The model's answer")}
             data-placeholder={!state.answer || undefined}
             tabIndex={0}
           >
-            {answerText || "A resposta aparece aqui."}
+            {answerText || tr("A resposta aparece aqui.", "The answer shows up here.")}
           </div>
         )}
         <div className="mtest-result" role="status" aria-live="polite">
@@ -194,14 +204,20 @@ export function ModelTestCard({
               )}
             </>
           )}
-          {running && <span className="mtest-running">Testando…</span>}
+          {running && <span className="mtest-running">{tr("Testando…", "Testing…")}</span>}
           {!r && !running && embedding && (
-            <span className="mtest-idle">O resultado aparece aqui.</span>
+            <span className="mtest-idle">
+              {tr("O resultado aparece aqui.", "The result shows up here.")}
+            </span>
           )}
         </div>
       </div>
 
-      <button className="btn sm mtest-close" onClick={onClose} aria-label="Fechar teste">
+      <button
+        className="btn sm mtest-close"
+        onClick={onClose}
+        aria-label={tr("Fechar teste", "Close test")}
+      >
         <Icon name="x" size={14} />
       </button>
     </section>

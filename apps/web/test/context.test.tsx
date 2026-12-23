@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeView, SettingsView, Snapshot } from "@reator-llm-local/shared";
 import { DashboardView, type DashboardViewProps } from "../src/components/DashboardView.tsx";
-import { LIMIT_CHOICES, limitNote } from "../src/logic/context.ts";
+import { limitChoices, limitNote } from "../src/logic/context.ts";
 
 afterEach(cleanup);
 
@@ -104,7 +104,7 @@ describe("Contexto do Ollama e do LM Studio", () => {
   });
 
   it("says when the choice takes effect", () => {
-    expect(LIMIT_CHOICES.map((c) => c.value)).toEqual([null, 32768, 16384, 8192, 4096]);
+    expect(limitChoices().map((c) => c.value)).toEqual([null, 32768, 16384, 8192, 4096]);
     expect(limitNote(runtime())).not.toMatch(/Desligue/);
     expect(limitNote(runtime({ state: "running" }))).toMatch(/Desligue e ligue o Ollama/);
     expect(limitNote(runtime({ state: "running", externallyStarted: true }))).toMatch(

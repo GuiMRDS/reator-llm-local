@@ -4,10 +4,9 @@
  */
 import { link, lstat, mkdir, realpath, rename, unlink } from "node:fs/promises";
 import path from "node:path";
-import type { HostInfo } from "@reator-llm-local/shared";
+import { tr, type HostInfo } from "@reator-llm-local/shared";
 import { isInside, pathKey } from "../paths.ts";
 import type { RecycledFile } from "../recycle-bin.ts";
-import { tr } from "@reator-llm-local/shared";
 
 export interface Trash {
   /** Moves files to the trash; when one can't go, those already moved come back. */

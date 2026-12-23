@@ -1,15 +1,16 @@
 import { useState } from "react";
-import type {
-  Action,
-  AssistantQuery,
-  AssistantView,
-  ExecutionProfile,
-  LlamaCppSettings as LlamaCppSettingsValue,
-  LoadCheck,
-  LoadCheckRuntime,
-  SettingsView,
-  Snapshot,
-  UsageView,
+import {
+  tr,
+  type Action,
+  type AssistantQuery,
+  type AssistantView,
+  type ExecutionProfile,
+  type LlamaCppSettings as LlamaCppSettingsValue,
+  type LoadCheck,
+  type LoadCheckRuntime,
+  type SettingsView,
+  type Snapshot,
+  type UsageView,
 } from "@reator-llm-local/shared";
 import type { ModelTest } from "../hooks/useModelTest.ts";
 import { agentsOn } from "../logic/agents.ts";
@@ -51,11 +52,11 @@ export interface ControlViewProps {
 }
 
 type Filter = "all" | "chat" | "embedding" | "loaded";
-const FILTERS: [Filter, string][] = [
-  ["all", "Todos"],
+const filters = (): [Filter, string][] => [
+  ["all", tr("Todos", "All")],
   ["chat", "Chat"],
   ["embedding", "Embedding"],
-  ["loaded", "Na memória"],
+  ["loaded", tr("Na memória", "In memory")],
 ];
 
 /** Title revealed letter by letter (Reator). */
@@ -131,21 +132,23 @@ export function ControlView({
     <>
       <section className="hero">
         <div>
-          <span className="label">Painel de runtimes</span>
-          <RevealTitle lines={["Seus modelos,", "sob controle."]} />
+          <span className="label">{tr("Painel de runtimes", "Runtime panel")}</span>
+          <RevealTitle
+            lines={[tr("Seus modelos,", "Your models,"), tr("sob controle.", "under control.")]}
+          />
         </div>
         <div className="stats">
           <div className="stat">
             <b>{running}</b>
-            <span>ligados</span>
+            <span>{tr("ligados", "on")}</span>
           </div>
           <div className="stat">
             <b>{models.length}</b>
-            <span>modelos</span>
+            <span>{tr("modelos", "models")}</span>
           </div>
           <div className="stat">
             <b>{models.filter(({ m }) => m.loaded).length}</b>
-            <span>na memória</span>
+            <span>{tr("na memória", "in memory")}</span>
           </div>
         </div>
       </section>
@@ -166,11 +169,11 @@ export function ControlView({
       <section className="models">
         <div className="section-head">
           <div>
-            <span className="label">Biblioteca local</span>
-            <h2>Modelos</h2>
+            <span className="label">{tr("Biblioteca local", "Local library")}</span>
+            <h2>{tr("Modelos", "Models")}</h2>
           </div>
           <div className="chips">
-            {FILTERS.map(([f, label]) => (
+            {filters().map(([f, label]) => (
               <button
                 key={f}
                 className={`chip ${filter === f ? "on" : ""}`}
@@ -184,14 +187,16 @@ export function ControlView({
         </div>
         <div className="table">
           <div className="thead label">
-            <span>Modelo</span>
-            <span>Tamanho</span>
-            <span>Memória</span>
+            <span>{tr("Modelo", "Model")}</span>
+            <span>{tr("Tamanho", "Size")}</span>
+            <span>{tr("Memória", "Memory")}</span>
             <span />
           </div>
           <div className="tbody">
             {visible.length === 0 ? (
-              <div className="empty">Nenhum modelo neste filtro.</div>
+              <div className="empty">
+                {tr("Nenhum modelo neste filtro.", "No models in this filter.")}
+              </div>
             ) : (
               visible.map(({ r, m }, i) => (
                 <ModelRow

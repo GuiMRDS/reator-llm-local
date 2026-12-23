@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { LoadCheck, LoadCheckRuntime } from "@reator-llm-local/shared";
+import { tr, type LoadCheck, type LoadCheckRuntime } from "@reator-llm-local/shared";
 import { limitButton, limitHint, loadRiskText } from "../logic/context.ts";
 import { Dialog } from "./Dialog.tsx";
 
@@ -26,7 +26,11 @@ export function LoadRiskDialog({
   const [error, setError] = useState<string | null>(null);
   const limit = check.suggestedLimit;
   return (
-    <Dialog title="Memória insuficiente" label={modelId} onClose={onClose}>
+    <Dialog
+      title={tr("Memória insuficiente", "Not enough memory")}
+      label={modelId}
+      onClose={onClose}
+    >
       <div className="cfg">
         <p>{loadRiskText(check, modelId)}</p>
         {limit !== null && <p className="cfg-hint">{limitHint(runtimeId, limit)}</p>}
@@ -37,7 +41,7 @@ export function LoadRiskDialog({
         )}
         <div className="cfg-foot">
           <button type="button" className="btn sm" onClick={onClose}>
-            Cancelar
+            {tr("Cancelar", "Cancel")}
           </button>
           <button
             type="button"
@@ -48,7 +52,7 @@ export function LoadRiskDialog({
               onClose();
             }}
           >
-            Carregar assim mesmo
+            {tr("Carregar assim mesmo", "Load anyway")}
           </button>
           {limit !== null && (
             <button

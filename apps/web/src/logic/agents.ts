@@ -2,7 +2,13 @@
  * Pure rules for the "Agentes" tab (ADR-0013): token totals of the Gateway, and what each
  * agent needs to use a local model through it.
  */
-import type { LiveRequest, Snapshot, UsageDay, UsageRecord } from "@reator-llm-local/shared";
+import {
+  tr,
+  type LiveRequest,
+  type Snapshot,
+  type UsageDay,
+  type UsageRecord,
+} from "@reator-llm-local/shared";
 import type { ClientConfig } from "./integrations.ts";
 import { fmtNum } from "./present.ts";
 
@@ -70,14 +76,18 @@ export function fmtTokens(n: number | null, estimated = false): string {
 /** "1,2 mil" / "3,4 mi" for the big totals. */
 export function fmtCompact(n: number): string {
   if (n < 10_000) return fmtNum(n);
-  if (n < 1_000_000) return `${fmtNum(n / 1000, 1)} mil`;
-  return `${fmtNum(n / 1_000_000, 1)} mi`;
+  if (n < 1_000_000) return tr(`${fmtNum(n / 1000, 1)} mil`, `${fmtNum(n / 1000, 1)}K`);
+  return tr(`${fmtNum(n / 1_000_000, 1)} mi`, `${fmtNum(n / 1_000_000, 1)}M`);
 }
 
 export const OUTCOME_TEXT: Record<UsageRecord["outcome"], string> = {
   ok: "ok",
-  error: "erro",
-  cancelled: "cancelado",
+  get error() {
+    return tr("erro", "error");
+  },
+  get cancelled() {
+    return tr("cancelado", "cancelled");
+  },
 };
 
 export const API_TEXT: Record<UsageRecord["api"], string> = {
@@ -89,8 +99,11 @@ export const API_TEXT: Record<UsageRecord["api"], string> = {
 /** "1 pedido em andamento" / "Nenhum pedido em andamento". */
 export function liveLabel(count: number): string {
   return count === 0
-    ? "Nenhum pedido em andamento"
-    : `${count} pedido${count === 1 ? "" : "s"} em andamento`;
+    ? tr("Nenhum pedido em andamento", "No requests in progress")
+    : tr(
+        `${count} pedido${count === 1 ? "" : "s"} em andamento`,
+        `${count} request${count === 1 ? "" : "s"} in progress`,
+      );
 }
 
 /**
@@ -108,7 +121,7 @@ export function gatewayConfigs(
     {
       id: "gw-claude-code",
       name: "Claude Code",
-      where: "No PowerShell, antes de abrir o claude",
+      where: tr("No PowerShell, antes de abrir o claude", "In PowerShell, before opening claude"),
       snippets: [
         {
           label: "Terminal",
@@ -119,15 +132,21 @@ export function gatewayConfigs(
           ].join("\n"),
         },
       ],
-      note: "Usa a API da Anthropic do Runtime (Ollama 0.14 ou mais novo). Escolha um modelo com suporte a ferramentas e contexto grande.",
+      note: tr(
+        "Usa a API da Anthropic do Runtime (Ollama 0.14 ou mais novo). Escolha um modelo com suporte a ferramentas e contexto grande.",
+        "Uses the Runtime's Anthropic API (Ollama 0.14 or newer). Choose a model with tool support and a large context.",
+      ),
     },
     {
       id: "gw-opencode",
       name: "OpenCode",
-      where: "opencode.json, na pasta do projeto ou em ~/.config/opencode",
+      where: tr(
+        "opencode.json, na pasta do projeto ou em ~/.config/opencode",
+        "opencode.json, in the project's folder or in ~/.config/opencode",
+      ),
       snippets: [
         {
-          label: "Arquivo",
+          label: tr("Arquivo", "File"),
           text: JSON.stringify(
             {
               $schema: "https://opencode.ai/config.json",
@@ -151,7 +170,7 @@ export function gatewayConfigs(
     {
       id: "gw-aider",
       name: "Aider",
-      where: "No terminal, na pasta do projeto",
+      where: tr("No terminal, na pasta do projeto", "In the terminal, in the project's folder"),
       snippets: [
         {
           label: "Terminal",
@@ -163,10 +182,10 @@ export function gatewayConfigs(
     {
       id: "gw-continue",
       name: "Continue",
-      where: "~/.continue/config.yaml, em models",
+      where: tr("~/.continue/config.yaml, em models", "~/.continue/config.yaml, under models"),
       snippets: [
         {
-          label: "Arquivo",
+          label: tr("Arquivo", "File"),
           text: [
             "models:",
             `  - name: ${model} (Reator)`,
@@ -182,7 +201,10 @@ export function gatewayConfigs(
     {
       id: "gw-cline",
       name: "Cline",
-      where: "Configurações do Cline › API Provider: OpenAI Compatible",
+      where: tr(
+        "Configurações do Cline › API Provider: OpenAI Compatible",
+        "Cline's settings › API Provider: OpenAI Compatible",
+      ),
       snippets: [
         { label: "Base URL", text: v1 },
         { label: "API Key", text: "cline" },
@@ -192,15 +214,21 @@ export function gatewayConfigs(
     },
     {
       id: "gw-other",
-      name: "Outro",
-      where: "Qualquer agente que aceite um endereço base",
+      name: tr("Outro", "Other"),
+      where: tr(
+        "Qualquer agente que aceite um endereço base",
+        "Any agent that accepts a base address",
+      ),
       snippets: [
         { label: "OpenAI", text: v1 },
         { label: "Ollama", text: base },
         { label: "Anthropic", text: base },
-        { label: "API key", text: "o nome do agente" },
+        { label: "API key", text: tr("o nome do agente", "the agent's name") },
       ],
-      note: "A API key vira o nome do agente no Reator: não é senha e não é conferida. O Cursor não usa o Gateway: ele só alcança modelos por um endereço público.",
+      note: tr(
+        "A API key vira o nome do agente no Reator: não é senha e não é conferida. O Cursor não usa o Gateway: ele só alcança modelos por um endereço público.",
+        "The API key becomes the agent's name in the Reator: it isn't a password and isn't checked. Cursor doesn't use the Gateway: it only reaches models at a public address.",
+      ),
     },
   ];
 }
@@ -220,11 +248,20 @@ export function servingText(live: LiveRequest[], snapshot: Snapshot | null): str
   const seen = new Map<string, string>();
   for (const l of live) {
     const where = snapshot?.runtimes.find((r) => r.id === l.runtimeId)?.displayName ?? l.runtimeId;
-    seen.set(`${l.agent}|${l.modelId}|${where}`, `${l.agent} (${l.modelId} no ${where})`);
+    seen.set(
+      `${l.agent}|${l.modelId}|${where}`,
+      tr(`${l.agent} (${l.modelId} no ${where})`, `${l.agent} (${l.modelId} on ${where})`),
+    );
   }
-  return `Atendendo ${[...seen.values()].join(", ")}`;
+  return tr(
+    `Atendendo ${[...seen.values()].join(", ")}`,
+    `Serving ${[...seen.values()].join(", ")}`,
+  );
 }
 
 /** "opencode está usando este modelo pelo Gateway agora: …" (ADR-0013). */
 export const agentTrafficText = (agents: string[]) =>
-  `${agents.join(", ")} ${agents.length === 1 ? "está" : "estão"} usando este modelo pelo Gateway agora: o teste divide a máquina e mede menos que o normal.`;
+  tr(
+    `${agents.join(", ")} ${agents.length === 1 ? "está" : "estão"} usando este modelo pelo Gateway agora: o teste divide a máquina e mede menos que o normal.`,
+    `${agents.join(", ")} ${agents.length === 1 ? "is" : "are"} using this model through the Gateway now: the test shares the machine and measures less than usual.`,
+  );

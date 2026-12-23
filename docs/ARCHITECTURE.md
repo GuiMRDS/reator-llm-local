@@ -55,7 +55,7 @@ flowchart LR
   LA -->|lms server/load/unload| LM
 ```
 
-`packages/shared` holds the zod schemas (Snapshot, Action, Notice, Metrics, ActivityEvent, Settings) used by both the Daemon and the web UI, and in `@reator-llm-local/shared/mcp` the inputs and outputs of the MCP tools. `i18n.ts` holds the app's language (ADR-0023): one current language per process and `tr(pt, en)`, called when the text is needed, never while a module loads.
+`packages/shared` holds the zod schemas (Snapshot, Action, Notice, Metrics, ActivityEvent, Settings) used by both the Daemon and the web UI, and in `@reator-llm-local/shared/mcp` the inputs and outputs of the MCP tools. `i18n.ts` holds the app's language (ADR-0023): one current language per process and `tr(pt, en)`, called when the text is needed, never while a module loads. The page takes its language from the settings the Daemon sends (`logic/language.ts`) and keeps it in `localStorage` only for the first paint; `apps/web/test/language.test.tsx` reads the sources and fails on a Portuguese text without its English, or on a `tr` that runs at load.
 
 ## Modules
 

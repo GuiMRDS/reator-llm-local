@@ -1,4 +1,4 @@
-import type { LocalServer } from "@reator-llm-local/shared";
+import { tr, type LocalServer } from "@reator-llm-local/shared";
 
 /** Pure rules for the "Servidores" tab. */
 
@@ -12,17 +12,19 @@ export interface Endpoint {
 /** The addresses an app needs, per API the server speaks. */
 export function endpointsOf(s: LocalServer): Endpoint[] {
   const out: Endpoint[] = [];
-  if (s.apis.includes("openai")) out.push({ label: "Compatível com OpenAI", value: `${s.url}/v1` });
-  if (s.apis.includes("ollama")) out.push({ label: "API do Ollama", value: s.url });
+  if (s.apis.includes("openai"))
+    out.push({ label: tr("Compatível com OpenAI", "OpenAI compatible"), value: `${s.url}/v1` });
+  if (s.apis.includes("ollama"))
+    out.push({ label: tr("API do Ollama", "Ollama API"), value: s.url });
   return out;
 }
 
 export const sourceLabel = (s: LocalServer): string =>
   s.runtimeId
-    ? "controlado pelo Reator"
+    ? tr("controlado pelo Reator", "controlled by the Reator")
     : s.source === "manual"
-      ? "adicionado por você"
-      : "descoberto";
+      ? tr("adicionado por você", "added by you")
+      : tr("descoberto", "discovered");
 
 /** Online first; among them the ones the Reator controls; then by name. */
 export function sortServers(list: LocalServer[]): LocalServer[] {

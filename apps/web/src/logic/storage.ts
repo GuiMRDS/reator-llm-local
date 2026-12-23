@@ -2,16 +2,18 @@
  * Pure rules for the "Armazenamento" tab (ADR-0016): drives, models on the disk, Removidos and
  * the download in progress. No React.
  */
-import type {
-  Action,
-  HostInfo,
-  RemovedModel,
-  Snapshot,
-  StorageDrive,
-  StorageModel,
+import {
+  tr,
+  type Action,
+  type HostInfo,
+  type RemovedModel,
+  type Snapshot,
+  type StorageDrive,
+  type StorageModel,
 } from "@reator-llm-local/shared";
 import { fromTrash, theTrash, theTrashOfSystem, toTrash, UNKNOWN_HOST } from "./host.ts";
 import { fmtNum, formatBytes } from "./present.ts";
+import { clockText, dayText } from "./dates.ts";
 
 /** "C:" from "C:\\"; "/" stays. */
 export const driveName = (root: string) => root.replace(/[\\/]+$/, "") || root;
@@ -26,14 +28,20 @@ export function driveShares(d: StorageDrive): { models: number; other: number; f
 
 /** "13 GB livres de 250 GB · modelos 24 GB". */
 export function driveLine(d: StorageDrive): string {
-  return `${formatBytes(d.freeBytes)} livres de ${formatBytes(d.totalBytes)} · modelos ${formatBytes(d.modelsBytes)}`;
+  return tr(
+    `${formatBytes(d.freeBytes)} livres de ${formatBytes(d.totalBytes)} · modelos ${formatBytes(d.modelsBytes)}`,
+    `${formatBytes(d.freeBytes)} free of ${formatBytes(d.totalBytes)} · models ${formatBytes(d.modelsBytes)}`,
+  );
 }
 
 /** The warning of a drive running out of space, or null. */
 export function driveWarning(d: StorageDrive): string | null {
   if (!d.low) return null;
   const pct = d.totalBytes > 0 ? (d.freeBytes / d.totalBytes) * 100 : 0;
-  return `Pouco espaço no disco ${driveName(d.root)} ${formatBytes(d.freeBytes)} livres (${fmtNum(pct, 0)}%).`;
+  return tr(
+    `Pouco espaço no disco ${driveName(d.root)} ${formatBytes(d.freeBytes)} livres (${fmtNum(pct, 0)}%).`,
+    `Low space on disk ${driveName(d.root)} ${formatBytes(d.freeBytes)} free (${fmtNum(pct, 0)}%).`,
+  );
 }
 
 export const runtimeName = (snapshot: Snapshot | null, id: string) =>
@@ -44,7 +52,9 @@ export const goesToRecycleBin = (runtimeId: string) => runtimeId !== "ollama";
 
 /** The confirm button of "Apagar": "Mover para a Lixeira" or "Apagar do disco". */
 export const deleteLabel = (runtimeId: string, host: HostInfo = UNKNOWN_HOST) =>
-  goesToRecycleBin(runtimeId) ? `Mover ${toTrash(host)}` : "Apagar do disco";
+  goesToRecycleBin(runtimeId)
+    ? tr(`Mover ${toTrash(host)}`, `Move ${toTrash(host)}`)
+    : tr("Apagar do disco", "Delete from disk");
 
 /** What the confirmation says will happen. */
 export function deleteSummary(
@@ -54,8 +64,14 @@ export function deleteSummary(
 ): string {
   const size = formatBytes(m.freedBytes ?? m.sizeBytes);
   return goesToRecycleBin(m.runtimeId)
-    ? `O arquivo vai para ${theTrashOfSystem(host)} (${size}). O espaço só volta quando você esvaziar ${theTrash(host)}.`
-    : `O ${runtime} apaga o modelo e libera cerca de ${size}. Para tê-lo de volta, baixe de novo.`;
+    ? tr(
+        `O arquivo vai para ${theTrashOfSystem(host)} (${size}). O espaço só volta quando você esvaziar ${theTrash(host)}.`,
+        `The file goes to ${theTrashOfSystem(host)} (${size}). The space only comes back when you empty ${theTrash(host)}.`,
+      )
+    : tr(
+        `O ${runtime} apaga o modelo e libera cerca de ${size}. Para tê-lo de volta, baixe de novo.`,
+        `${runtime} deletes the model and frees about ${size}. To have it back, download it again.`,
+      );
 }
 
 /** The download-again command with the repository the user typed (GGUFs), or as it is. */
@@ -70,14 +86,14 @@ export const REPO_PATTERN = /^[\w.-]+\/[\w.-]+$/;
 
 /** "Apagado pelo Reator" / "Sumiu fora do Reator". */
 export const removedHow = (e: RemovedModel) =>
-  e.how === "reator" ? "Apagado pelo Reator" : "Sumiu fora do Reator";
+  e.how === "reator"
+    ? tr("Apagado pelo Reator", "Deleted by the Reator")
+    : tr("Sumiu fora do Reator", "Disappeared outside the Reator");
 
 /** "07/12 às 18:43". */
 export function when(iso: string): string {
-  const d = new Date(iso);
-  const date = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-  const time = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  return `${date} às ${time}`;
+  const [date, time] = [dayText(iso), clockText(iso)];
+  return tr(`${date} às ${time}`, `${date} at ${time}`);
 }
 
 /** The download running on a Runtime now, with how far it went. */
@@ -99,9 +115,12 @@ export function pullsNow(snapshot: Snapshot | null): PullNow[] {
     const text =
       fraction === null
         ? p.kind === "recover"
-          ? "Recuperando…"
-          : "Preparando o download…"
-        : `Baixando · ${fmtNum(fraction * 100, 0)}% (${formatBytes(g!.completed)} de ${formatBytes(g!.total)})`;
+          ? tr("Recuperando…", "Recovering…")
+          : tr("Preparando o download…", "Preparing the download…")
+        : tr(
+            `Baixando · ${fmtNum(fraction * 100, 0)}% (${formatBytes(g!.completed)} de ${formatBytes(g!.total)})`,
+            `Downloading · ${fmtNum(fraction * 100, 0)}% (${formatBytes(g!.completed)} of ${formatBytes(g!.total)})`,
+          );
     return [{ runtimeId: r.id, modelId: p.modelId, fraction, text }];
   });
 }
@@ -129,13 +148,23 @@ export function recoverOption(
     modelId: e.modelId,
     ...(e.recovery === "download" && e.reinstall.repo ? { repo: e.reinstall.repo } : {}),
   };
-  const busy = r?.pendingAction ? "Aguarde a operação em andamento." : null;
+  const busy = r?.pendingAction
+    ? tr("Aguarde a operação em andamento.", "Wait for the operation in progress.")
+    : null;
   switch (e.recovery) {
     case "recycle":
-      return { label: `Restaurar ${fromTrash(host)}`, ok: !busy, hint: busy, action };
+      return {
+        label: tr(`Restaurar ${fromTrash(host)}`, `Restore ${fromTrash(host)}`),
+        ok: !busy,
+        hint: busy,
+        action,
+      };
     case "download":
       return {
-        label: `Baixar do Hugging Face${e.sizeBytes === null ? "" : ` (${formatBytes(e.sizeBytes)})`}`,
+        label: tr(
+          `Baixar do Hugging Face${e.sizeBytes === null ? "" : ` (${formatBytes(e.sizeBytes)})`}`,
+          `Download from Hugging Face${e.sizeBytes === null ? "" : ` (${formatBytes(e.sizeBytes)})`}`,
+        ),
         ok: !busy,
         hint: busy,
         action,
@@ -143,9 +172,14 @@ export function recoverOption(
     case "pull": {
       const off = !r || r.state !== "running";
       return {
-        label: "Baixar de novo",
+        label: tr("Baixar de novo", "Download again"),
         ok: !off && !busy,
-        hint: off ? `Ligue o ${r?.displayName ?? e.runtimeId} para baixar.` : busy,
+        hint: off
+          ? tr(
+              `Ligue o ${r?.displayName ?? e.runtimeId} para baixar.`,
+              `Start ${r?.displayName ?? e.runtimeId} to download.`,
+            )
+          : busy,
         action,
       };
     }
@@ -153,7 +187,10 @@ export function recoverOption(
       return {
         label: null,
         ok: false,
-        hint: `Fora ${fromTrash(host)} e sem repositório: copie o comando para baixar de novo.`,
+        hint: tr(
+          `Fora ${fromTrash(host)} e sem repositório: copie o comando para baixar de novo.`,
+          `Gone ${fromTrash(host)} and no repository: copy the command to download it again.`,
+        ),
         action: null,
       };
   }

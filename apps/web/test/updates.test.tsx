@@ -6,7 +6,7 @@ import type { UpdatesBridge } from "../src/api/desktop-updates.ts";
 import { desktopUpdates } from "../src/api/desktop-updates.ts";
 import { DashboardView } from "../src/components/DashboardView.tsx";
 import { useUpdates } from "../src/hooks/useUpdates.ts";
-import { CONSENT_TEXT, needsConsent, updateCard } from "../src/logic/update.ts";
+import { consentText, needsConsent, updateCard } from "../src/logic/update.ts";
 
 afterEach(cleanup);
 
@@ -200,7 +200,7 @@ describe("words (logic)", () => {
   it("the portable exe never replaces itself, and the consent text stays exact", () => {
     const card = updateCard(status({ step: "available", version: "1.2.0", notes: null }, true));
     expect(card?.body).toMatch(/versão portátil .* não se substitui/);
-    expect(CONSENT_TEXT).toMatch(/^O Reator pergunta ao GitHub Releases se há versão nova\./);
+    expect(consentText()).toMatch(/^O Reator pergunta ao GitHub Releases se há versão nova\./);
     expect(updateCard(status({ step: "idle" }))).toBeNull();
     expect(updateCard(status({ step: "latest", checkedAt: "x" }))?.title).toBe(
       "Você está na versão mais recente (1.1.0).",

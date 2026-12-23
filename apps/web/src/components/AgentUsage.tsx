@@ -1,4 +1,4 @@
-import type { Snapshot, UsageView } from "@reator-llm-local/shared";
+import { tr, type Snapshot, type UsageView } from "@reator-llm-local/shared";
 import {
   API_TEXT,
   fmtCompact,
@@ -10,6 +10,7 @@ import {
 } from "../logic/agents.ts";
 import { fmtMs } from "../logic/model-test.ts";
 import { fmtNum } from "../logic/present.ts";
+import { clockText } from "../logic/dates.ts";
 
 export interface AgentUsageProps {
   usage: UsageView | null;
@@ -20,12 +21,7 @@ export interface AgentUsageProps {
   now?: number;
 }
 
-const clock = (iso: string) =>
-  new Date(iso).toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+const clock = (iso: string) => clockText(iso, true);
 
 const runtimeName = (snapshot: Snapshot | null, id: string) =>
   snapshot?.runtimes.find((r) => r.id === id)?.displayName ?? id;
@@ -36,15 +32,15 @@ function Totals({ label, t }: { label: string; t: TokenTotals }) {
       <span className="label">{label}</span>
       <dl>
         <div>
-          <dt>Entrada</dt>
+          <dt>{tr("Entrada", "Input")}</dt>
           <dd>{fmtCompact(t.inputTokens)}</dd>
         </div>
         <div>
-          <dt>Saída</dt>
+          <dt>{tr("Saída", "Output")}</dt>
           <dd>{fmtCompact(t.outputTokens)}</dd>
         </div>
         <div>
-          <dt>Pedidos</dt>
+          <dt>{tr("Pedidos", "Requests")}</dt>
           <dd>{fmtNum(t.requests)}</dd>
         </div>
       </dl>
@@ -67,12 +63,12 @@ export function AgentUsage({ usage, snapshot, gatewayOn, onConfigure, now }: Age
         <div className="agu-live" aria-labelledby="agu-live-title">
           <div className="hist-bar">
             <span className="label" id="agu-live-title">
-              Ao vivo
+              {tr("Ao vivo", "Live")}
             </span>
             <p>{liveLabel(live.length)}</p>
           </div>
           {live.length > 0 && (
-            <ul aria-label="Pedidos em andamento">
+            <ul aria-label={tr("Pedidos em andamento", "Requests in progress")}>
               {live.map((l) => (
                 <li key={l.id}>
                   <i aria-hidden="true" />
@@ -84,7 +80,7 @@ export function AgentUsage({ usage, snapshot, gatewayOn, onConfigure, now }: Age
                     {l.tokensPerSecond !== null
                       ? `${fmtNum(l.tokensPerSecond, 1)} tokens/s`
                       : l.firstTokenMs === null
-                        ? "aguardando o 1º token"
+                        ? tr("aguardando o 1º token", "waiting for the 1st token")
                         : `${fmtNum(l.outputTokens)} tokens`}
                   </span>
                 </li>
@@ -94,18 +90,21 @@ export function AgentUsage({ usage, snapshot, gatewayOn, onConfigure, now }: Age
         </div>
         <div className="tbody agu-sums">
           <div className="agu-totals">
-            <Totals label="Hoje" t={totals.today} />
-            <Totals label="Últimos 7 dias" t={totals.week} />
+            <Totals label={tr("Hoje", "Today")} t={totals.today} />
+            <Totals label={tr("Últimos 7 dias", "Last 7 days")} t={totals.week} />
           </div>
           {totals.byAgent.length > 0 ? (
             <>
-              <table className="agu-table" aria-label="Tokens por agente, 7 dias">
+              <table
+                className="agu-table"
+                aria-label={tr("Tokens por agente, 7 dias", "Tokens per agent, 7 days")}
+              >
                 <thead>
                   <tr>
-                    <th scope="col">Agente</th>
-                    <th scope="col">Entrada</th>
-                    <th scope="col">Saída</th>
-                    <th scope="col">Pedidos</th>
+                    <th scope="col">{tr("Agente", "Agent")}</th>
+                    <th scope="col">{tr("Entrada", "Input")}</th>
+                    <th scope="col">{tr("Saída", "Output")}</th>
+                    <th scope="col">{tr("Pedidos", "Requests")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -119,13 +118,16 @@ export function AgentUsage({ usage, snapshot, gatewayOn, onConfigure, now }: Age
                   ))}
                 </tbody>
               </table>
-              <table className="agu-table" aria-label="Tokens por modelo, 7 dias">
+              <table
+                className="agu-table"
+                aria-label={tr("Tokens por modelo, 7 dias", "Tokens per model, 7 days")}
+              >
                 <thead>
                   <tr>
-                    <th scope="col">Modelo</th>
-                    <th scope="col">Entrada</th>
-                    <th scope="col">Saída</th>
-                    <th scope="col">Pedidos</th>
+                    <th scope="col">{tr("Modelo", "Model")}</th>
+                    <th scope="col">{tr("Entrada", "Input")}</th>
+                    <th scope="col">{tr("Saída", "Output")}</th>
+                    <th scope="col">{tr("Pedidos", "Requests")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -146,13 +148,18 @@ export function AgentUsage({ usage, snapshot, gatewayOn, onConfigure, now }: Age
           ) : (
             <div className="empty">
               {gatewayOn ? (
-                "Nenhum pedido pelo Gateway nos últimos 7 dias."
+                tr(
+                  "Nenhum pedido pelo Gateway nos últimos 7 dias.",
+                  "No requests through the Gateway in the last 7 days.",
+                )
               ) : (
                 <>
-                  O Gateway está desligado: os tokens só são contados quando o agente usa o modelo
-                  local pelo Reator.{" "}
+                  {tr(
+                    "O Gateway está desligado: os tokens só são contados quando o agente usa o modelo local pelo Reator.",
+                    "The Gateway is off: tokens are only counted when the agent uses the local model through the Reator.",
+                  )}{" "}
                   <button className="btn sm" onClick={onConfigure}>
-                    Configurar
+                    {tr("Configurar", "Configure")}
                   </button>
                 </>
               )}
@@ -160,23 +167,30 @@ export function AgentUsage({ usage, snapshot, gatewayOn, onConfigure, now }: Age
           )}
         </div>
         <p className="foot-note intg-foot">
-          Tokens que os agentes gastaram nos modelos locais pelo Gateway. Os da nuvem (API da
-          Anthropic, OpenAI) não passam pelo Reator.
+          {tr(
+            "Tokens que os agentes gastaram nos modelos locais pelo Gateway. Os da nuvem (API da Anthropic, OpenAI) não passam pelo Reator.",
+            "Tokens the agents spent on local models through the Gateway. Cloud ones (Anthropic's API, OpenAI) don't go through the Reator.",
+          )}
         </p>
       </section>
 
       <section className="table agu-recent" aria-labelledby="agu-recent-title">
         <div className="hist-bar">
           <span className="label" id="agu-recent-title">
-            Últimos pedidos
+            {tr("Últimos pedidos", "Latest requests")}
           </span>
-          <p>Mais recentes primeiro. Guarda 7 dias, só os números.</p>
+          <p>
+            {tr(
+              "Mais recentes primeiro. Guarda 7 dias, só os números.",
+              "Newest first. Keeps 7 days, only the numbers.",
+            )}
+          </p>
         </div>
         <div className="tbody">
           {recent.length === 0 ? (
-            <div className="empty">Nenhum pedido ainda.</div>
+            <div className="empty">{tr("Nenhum pedido ainda.", "No requests yet.")}</div>
           ) : (
-            <ul className="agu-list" aria-label="Últimos pedidos">
+            <ul className="agu-list" aria-label={tr("Últimos pedidos", "Latest requests")}>
               {recent.map((r) => (
                 <li key={r.id} data-outcome={r.outcome}>
                   <time dateTime={r.at}>{clock(r.at)}</time>
@@ -189,14 +203,22 @@ export function AgentUsage({ usage, snapshot, gatewayOn, onConfigure, now }: Age
                       </span>
                     </div>
                     <div className="agu-facts">
-                      <span>entrada {fmtTokens(r.inputTokens)}</span>
+                      <span>
+                        {tr("entrada", "input")} {fmtTokens(r.inputTokens)}
+                      </span>
                       {r.kind === "chat" && (
-                        <span>saída {fmtTokens(r.outputTokens, r.estimated)}</span>
+                        <span>
+                          {tr("saída", "output")} {fmtTokens(r.outputTokens, r.estimated)}
+                        </span>
                       )}
                       {r.tokensPerSecond !== null && (
                         <span>{fmtNum(r.tokensPerSecond, 1)} tokens/s</span>
                       )}
-                      {r.firstTokenMs !== null && <span>1º token em {fmtMs(r.firstTokenMs)}</span>}
+                      {r.firstTokenMs !== null && (
+                        <span>
+                          {tr("1º token em", "1st token in")} {fmtMs(r.firstTokenMs)}
+                        </span>
+                      )}
                       <span>total {fmtMs(r.durationMs)}</span>
                       {r.outcome !== "ok" && (
                         <span className="agu-outcome">

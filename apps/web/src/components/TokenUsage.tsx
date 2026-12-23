@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ActivityEvent, RuntimeView, UsageView } from "@reator-llm-local/shared";
+import { tr, type ActivityEvent, type RuntimeView, type UsageView } from "@reator-llm-local/shared";
 import { fmtCompact } from "../logic/agents.ts";
 import { formatDuration } from "../logic/history.ts";
 import { fmtNum } from "../logic/present.ts";
@@ -37,29 +37,38 @@ function DailyChart({ daily }: { daily: DailyTokens[] }) {
   return (
     <div className="pc tu-chart" style={{ ["--c" as string]: "var(--yellow)" }}>
       <div className="pc-cap">
-        <span>Tokens por dia</span>
+        <span>{tr("Tokens por dia", "Tokens per day")}</span>
         <span className="pc-cap-right">
-          {!asTable && `máx. ${fmtCompact(max)}`}
+          {!asTable && tr(`máx. ${fmtCompact(max)}`, `max. ${fmtCompact(max)}`)}
           <button
             className="pc-mode"
             aria-pressed={asTable}
             onClick={() => setAsTable((v) => !v)}
-            title={asTable ? "Ver como gráfico" : "Ver os valores em tabela"}
+            title={
+              asTable
+                ? tr("Ver como gráfico", "Show as a chart")
+                : tr("Ver os valores em tabela", "Show the values in a table")
+            }
           >
-            {asTable ? "Gráfico" : "Tabela"}
+            {asTable ? tr("Gráfico", "Chart") : tr("Tabela", "Table")}
           </button>
         </span>
       </div>
       {asTable ? (
-        <div className="pc-table" tabIndex={0} role="region" aria-label="Tokens por dia em tabela">
+        <div
+          className="pc-table"
+          tabIndex={0}
+          role="region"
+          aria-label={tr("Tokens por dia em tabela", "Tokens per day as a table")}
+        >
           <table>
-            <caption>Tokens por dia</caption>
+            <caption>{tr("Tokens por dia", "Tokens per day")}</caption>
             <thead>
               <tr>
-                <th scope="col">Dia</th>
-                <th scope="col">Pedidos</th>
-                <th scope="col">Entrada</th>
-                <th scope="col">Saída</th>
+                <th scope="col">{tr("Dia", "Day")}</th>
+                <th scope="col">{tr("Pedidos", "Requests")}</th>
+                <th scope="col">{tr("Entrada", "Input")}</th>
+                <th scope="col">{tr("Saída", "Output")}</th>
               </tr>
             </thead>
             <tbody>
@@ -84,7 +93,10 @@ function DailyChart({ daily }: { daily: DailyTokens[] }) {
           }}
           onPointerLeave={() => setHover(null)}
           role="img"
-          aria-label={`Tokens por dia, ${daily.length} dias, ${busy} com uso. Use o botão Tabela para ver os valores.`}
+          aria-label={tr(
+            `Tokens por dia, ${daily.length} dias, ${busy} com uso. Use o botão Tabela para ver os valores.`,
+            `Tokens per day, ${daily.length} days, ${busy} with usage. Use the Table button to see the values.`,
+          )}
         >
           <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
             {[1, 2, 3].map((i) => (
@@ -107,19 +119,24 @@ function DailyChart({ daily }: { daily: DailyTokens[] }) {
             <line className="pc-base" x1="0" x2={W} y1={H - 0.5} y2={H - 0.5} />
           </svg>
           {busy === 0 && (
-            <p className="tu-none">Nenhum pedido de agente pelo Gateway neste período.</p>
+            <p className="tu-none">
+              {tr(
+                "Nenhum pedido de agente pelo Gateway neste período.",
+                "No agent requests through the Gateway in this period.",
+              )}
+            </p>
           )}
           {hd && (
             <div className="pc-tip" style={{ left: `${Math.min(84, Math.max(16, hx))}%` }}>
               <div className="pc-tip-time">{hd.label}</div>
               <div className="pc-tip-row">
-                Entrada <b>{fmtNum(hd.inputTokens)}</b>
+                {tr("Entrada", "Input")} <b>{fmtNum(hd.inputTokens)}</b>
               </div>
               <div className="pc-tip-row">
-                Saída <b>{fmtNum(hd.outputTokens)}</b>
+                {tr("Saída", "Output")} <b>{fmtNum(hd.outputTokens)}</b>
               </div>
               <div className="pc-tip-row">
-                Pedidos <b>{fmtNum(hd.requests)}</b>
+                {tr("Pedidos", "Requests")} <b>{fmtNum(hd.requests)}</b>
               </div>
             </div>
           )}
@@ -147,7 +164,7 @@ export function TokenUsage({ usage, events, runtimes, now }: TokenUsageProps) {
   return (
     <div className="tu">
       <div className="tu-top">
-        <div className="chips" role="group" aria-label="Período">
+        <div className="chips" role="group" aria-label={tr("Período", "Period")}>
           {USAGE_PERIODS.map((p) => (
             <button
               key={p.id}
@@ -159,17 +176,17 @@ export function TokenUsage({ usage, events, runtimes, now }: TokenUsageProps) {
             </button>
           ))}
         </div>
-        <dl className="tu-sums" aria-label="Totais do período">
+        <dl className="tu-sums" aria-label={tr("Totais do período", "Totals for the period")}>
           <div>
-            <dt>Pedidos</dt>
+            <dt>{tr("Pedidos", "Requests")}</dt>
             <dd>{fmtNum(t.requests)}</dd>
           </div>
           <div>
-            <dt>Entrada</dt>
+            <dt>{tr("Entrada", "Input")}</dt>
             <dd>{fmtCompact(t.inputTokens)}</dd>
           </div>
           <div>
-            <dt>Saída</dt>
+            <dt>{tr("Saída", "Output")}</dt>
             <dd>{fmtCompact(t.outputTokens)}</dd>
           </div>
           <div>
@@ -177,7 +194,7 @@ export function TokenUsage({ usage, events, runtimes, now }: TokenUsageProps) {
             <dd className="tu-total">{fmtCompact(t.inputTokens + t.outputTokens)}</dd>
           </div>
           <div>
-            <dt>Testes</dt>
+            <dt>{tr("Testes", "Tests")}</dt>
             <dd>{fmtNum(t.tests)}</dd>
           </div>
         </dl>
@@ -193,22 +210,27 @@ export function TokenUsage({ usage, events, runtimes, now }: TokenUsageProps) {
         <div className="tbody">
           {report.rows.length === 0 ? (
             <div className="empty">
-              Nenhum token neste período. Os pedidos dos agentes pelo Gateway e os Testes de modelo
-              aparecem aqui.
+              {tr(
+                "Nenhum token neste período. Os pedidos dos agentes pelo Gateway e os Testes de modelo aparecem aqui.",
+                "No tokens in this period. Agent requests through the Gateway and Model tests show up here.",
+              )}
             </div>
           ) : (
-            <table className="agu-table tu-table" aria-label="Tokens por modelo">
+            <table
+              className="agu-table tu-table"
+              aria-label={tr("Tokens por modelo", "Tokens per model")}
+            >
               <thead>
                 <tr>
-                  <th scope="col">Modelo</th>
-                  <th scope="col">Pedidos</th>
-                  <th scope="col">Entrada</th>
-                  <th scope="col">Saída</th>
+                  <th scope="col">{tr("Modelo", "Model")}</th>
+                  <th scope="col">{tr("Pedidos", "Requests")}</th>
+                  <th scope="col">{tr("Entrada", "Input")}</th>
+                  <th scope="col">{tr("Saída", "Output")}</th>
                   <th scope="col">Total</th>
-                  <th scope="col">Tempo</th>
-                  <th scope="col">Saída/s</th>
-                  <th scope="col">Mais usou</th>
-                  <th scope="col">Testes</th>
+                  <th scope="col">{tr("Tempo", "Time")}</th>
+                  <th scope="col">{tr("Saída/s", "Output/s")}</th>
+                  <th scope="col">{tr("Mais usou", "Top user")}</th>
+                  <th scope="col">{tr("Testes", "Tests")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -235,9 +257,10 @@ export function TokenUsage({ usage, events, runtimes, now }: TokenUsageProps) {
           )}
         </div>
         <p className="foot-note">
-          Pedidos, entrada e saída: o que os agentes gastaram pelo Gateway (o Reator guarda 90
-          dias). "Saída/s" divide os tokens de saída pelo tempo dos pedidos, contando a leitura da
-          pergunta. Testes: os Testes de modelo do Histórico (últimos 200 eventos), fora da soma.
+          {tr(
+            'Pedidos, entrada e saída: o que os agentes gastaram pelo Gateway (o Reator guarda 90 dias). "Saída/s" divide os tokens de saída pelo tempo dos pedidos, contando a leitura da pergunta. Testes: os Testes de modelo do Histórico (últimos 200 eventos), fora da soma.',
+            'Requests, input and output: what the agents spent through the Gateway (the Reator keeps 90 days). "Output/s" divides the output tokens by the time of the requests, counting the reading of the question. Tests: the Model tests in the History (last 200 events), not in the sum.',
+          )}
         </p>
       </div>
     </div>

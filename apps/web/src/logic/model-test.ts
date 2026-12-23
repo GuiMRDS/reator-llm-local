@@ -1,4 +1,5 @@
 import {
+  tr,
   MODEL_TEST_MAX_TOKENS,
   type ModelTestEvent,
   type ModelTestResult,
@@ -78,32 +79,48 @@ export interface Metric {
 export function resultMetrics(r: ModelTestResult): Metric[] {
   const out: Metric[] = [];
   if (r.testKind === "embedding") {
-    if (r.dimensions !== null) out.push({ label: "Dimensões", value: fmtNum(r.dimensions) });
+    if (r.dimensions !== null)
+      out.push({ label: tr("Dimensões", "Dimensions"), value: fmtNum(r.dimensions) });
   } else {
-    if (r.firstTokenMs !== null) out.push({ label: "1º token", value: fmtMs(r.firstTokenMs) });
+    if (r.firstTokenMs !== null)
+      out.push({ label: tr("1º token", "1st token"), value: fmtMs(r.firstTokenMs) });
     if (r.tokensPerSecond !== null) {
-      out.push({ label: "Velocidade", value: fmtSpeed(r.tokensPerSecond, r.estimated) });
+      out.push({
+        label: tr("Velocidade", "Speed"),
+        value: fmtSpeed(r.tokensPerSecond, r.estimated),
+      });
     }
-    if (r.tokens !== null) out.push({ label: "Tokens gerados", value: fmtNum(r.tokens) });
+    if (r.tokens !== null)
+      out.push({ label: tr("Tokens gerados", "Tokens generated"), value: fmtNum(r.tokens) });
   }
-  if (r.totalMs > 0) out.push({ label: "Tempo total", value: fmtMs(r.totalMs) });
+  if (r.totalMs > 0) out.push({ label: tr("Tempo total", "Total time"), value: fmtMs(r.totalMs) });
   return out;
 }
 
 /** The one line the screen reader announces when the test ends. */
 export function resultHeadline(r: ModelTestResult): string {
-  if (r.outcome === "cancelled") return "Teste cancelado.";
-  if (r.outcome === "failed") return r.reason ?? "O teste falhou.";
-  if (r.testKind === "embedding") return "O modelo gerou o embedding.";
-  return r.reasoningOnly ? "O modelo respondeu só com raciocínio." : "O modelo respondeu.";
+  if (r.outcome === "cancelled") return tr("Teste cancelado.", "Test cancelled.");
+  if (r.outcome === "failed") return r.reason ?? tr("O teste falhou.", "The test failed.");
+  if (r.testKind === "embedding")
+    return tr("O modelo gerou o embedding.", "The model generated the embedding.");
+  return r.reasoningOnly
+    ? tr("O modelo respondeu só com raciocínio.", "The model answered with reasoning only.")
+    : tr("O modelo respondeu.", "The model answered.");
 }
 
 /** Shown in place of an answer when every token went to reasoning. */
-export const REASONING_ONLY = `O modelo só gerou raciocínio dentro do limite de ${MODEL_TEST_MAX_TOKENS} tokens.`;
+export const reasoningOnly = () =>
+  tr(
+    `O modelo só gerou raciocínio dentro do limite de ${MODEL_TEST_MAX_TOKENS} tokens.`,
+    `The model only generated reasoning within the limit of ${MODEL_TEST_MAX_TOKENS} tokens.`,
+  );
 
 /** Warning for servers that can't say which models are in memory. */
-export const MAY_LOAD =
-  "Este servidor não informa o que está na memória; ele pode carregar o modelo para responder.";
+export const mayLoadText = () =>
+  tr(
+    "Este servidor não informa o que está na memória; ele pode carregar o modelo para responder.",
+    "This server doesn't say what is in memory; it may load the model to answer.",
+  );
 
 export const testTargetKey = (t: TestTarget) =>
   t.kind === "runtime" ? `rt:${t.runtimeId}/${t.modelId}` : `srv:${t.url}/${t.modelId}`;

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { Notice } from "@reator-llm-local/shared";
+import { tr, type Notice } from "@reator-llm-local/shared";
 import { Icon } from "./Icon.tsx";
 
 export interface NoticeListProps {
@@ -13,7 +13,7 @@ const AUTO_DISMISS_MS = 7000;
 export function NoticeList({ notices, onDismiss }: NoticeListProps) {
   const visible = notices.slice(0, 4);
   return (
-    <div className="toasts" aria-label="Avisos" aria-live="polite">
+    <div className="toasts" aria-label={tr("Avisos", "Notices")} aria-live="polite">
       {visible.map((n) => (
         <Toast key={n.id} notice={n} onDismiss={onDismiss} />
       ))}
@@ -30,7 +30,7 @@ function Toast({ notice: n, onDismiss }: { notice: Notice; onDismiss: (id: strin
     <div className="toast" data-l={n.level}>
       <Icon name={n.level === "info" ? "check" : "alert"} size={18} />
       <span>{n.message}</span>
-      <button aria-label="Dispensar" onClick={() => onDismiss(n.id)}>
+      <button aria-label={tr("Dispensar", "Dismiss")} onClick={() => onDismiss(n.id)}>
         <Icon name="x" size={16} />
       </button>
     </div>

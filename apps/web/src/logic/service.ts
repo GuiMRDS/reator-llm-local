@@ -1,4 +1,4 @@
-import type { RuntimeService } from "@reator-llm-local/shared";
+import { tr, type RuntimeService } from "@reator-llm-local/shared";
 
 /**
  * A Runtime run by a system service (ADR-0019): what the card says and the command the user
@@ -22,10 +22,14 @@ export function stopCommand(s: RuntimeService): string {
 
 export function serviceNote(s: RuntimeService | null | undefined): ServiceNote | null {
   if (!s) return null;
-  const by = s.manager === "launchd" ? "pelo launchd" : "pelo systemd";
+  const by =
+    s.manager === "launchd" ? tr("pelo launchd", "by launchd") : tr("pelo systemd", "by systemd");
   return {
-    badge: "serviço do sistema",
-    text: `Serviço do sistema (${s.name}, ${by}): o Reator carrega e testa os modelos, mas não desliga serviços. Para desligar:`,
+    badge: tr("serviço do sistema", "system service"),
+    text: tr(
+      `Serviço do sistema (${s.name}, ${by}): o Reator carrega e testa os modelos, mas não desliga serviços. Para desligar:`,
+      `System service (${s.name}, ${by}): the Reator loads and tests its models, but doesn't stop services. To stop it:`,
+    ),
     command: stopCommand(s),
   };
 }

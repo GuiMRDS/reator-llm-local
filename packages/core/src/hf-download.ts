@@ -171,7 +171,12 @@ export async function downloadFromHf(o: HfDownloadOptions): Promise<void> {
     try {
       const res = await fetchFn(url, { signal: o.signal });
       if (!res.ok || !res.body) {
-        throw new Error(`O Hugging Face respondeu ${res.status} ao baixar ${f.path}.`);
+        throw new Error(
+          tr(
+            `O Hugging Face respondeu ${res.status} ao baixar ${f.path}.`,
+            `Hugging Face answered ${res.status} when downloading ${f.path}.`,
+          ),
+        );
       }
       handle = await open(part, "w");
       const reader = res.body.getReader();
