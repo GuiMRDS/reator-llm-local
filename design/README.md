@@ -1,10 +1,10 @@
 # Design — Reator LLM Local
 
-| Arquivo                     | O que é                                                                                        |
-| --------------------------- | ---------------------------------------------------------------------------------------------- |
-| `reator/design-system.html` | **Design system Reator** (amarelo `#FCD34D` + ciano `#3FD8FF`), o mesmo aplicado em `apps/web` |
-| `shared/`                   | Fontes locais (Inter, Space Grotesk, Geist Mono), ícones SVG e o daemon simulado (`mock.js`)   |
+| File                        | What it is                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| `reator/design-system.html` | **Reator design system** (yellow `#FCD34D` + cyan `#3FD8FF`), the same one applied in `apps/web` |
+| `shared/`                   | Local fonts (Inter, Space Grotesk, Geist Mono), SVG icons and the simulated daemon (`mock.js`)   |
 
-O ícone do app fica em `apps/desktop/assets/icon.svg` (com `.ico` e `.png` gerados dele) e em `apps/web/public/icon.svg`.
+The app's icon is in `apps/desktop/assets/icon.svg` (with the `.ico` and `.png` generated from it) and in `apps/web/public/icon.svg`.
 
-Tudo é HTML, CSS e JavaScript puro, offline. Abra o arquivo direto no navegador.
+Everything is plain HTML, CSS and JavaScript, offline. Open the file directly in a browser.
