@@ -19,6 +19,7 @@ import {
   McpListModelsInput,
   McpListModelsOutput,
   McpListServersOutput,
+  McpNoInput,
   McpRecommendInput,
   McpRecommendOutput,
   McpResourcesOutput,
@@ -160,6 +161,7 @@ function createMcpServer(
       title: "Reator status",
       description:
         "State of the Daemon and of each local AI Runtime (Ollama, LM Studio): installed, running, version, and the action or model test in progress, if any. Read-only.",
+      inputSchema: McpNoInput,
       outputSchema: McpStatusOutput,
       annotations: READ_ONLY,
     },
@@ -193,6 +195,7 @@ function createMcpServer(
       title: "Machine resources",
       description:
         "Latest sample (every ~2.5 s) of CPU, RAM, GPU and VRAM, used and free, and how much the local AI Runtimes' processes use. Bytes and percentages (0-100).",
+      inputSchema: McpNoInput,
       outputSchema: McpResourcesOutput,
       annotations: READ_ONLY,
     },
@@ -209,6 +212,7 @@ function createMcpServer(
       title: "Local AI servers",
       description:
         "AI servers answering on this machine's well-known ports and the addresses the user added (maybe other machines), with their Ollama and OpenAI-compatible base URLs and the models they expose. Read-only: returns the Reator's last check (every 15 s).",
+      inputSchema: McpNoInput,
       outputSchema: McpListServersOutput,
       annotations: READ_ONLY,
     },
@@ -304,8 +308,6 @@ function createMcpServer(
 
 /** The control tools (ADR-0012): the Supervisor's Ações and Teste de modelo, nothing else. */
 function registerControlTools(server: McpServer, view: ReatorReadView, ctl: ControlOptions) {
-  const CHANGES = { readOnlyHint: false, idempotentHint: false, openWorldHint: false } as const;
-
   const act = (tool: string, action: McpAllowedAction) => async (extra: ToolExtra) => {
     if (ctl.level() !== "control") {
       return toolError(
@@ -346,7 +348,12 @@ function registerControlTools(server: McpServer, view: ReatorReadView, ctl: Cont
         "Starts a local AI Runtime (Ollama, LM Studio), like the Reator's 'Ligar' button. Ollama's first start can take ~40 s.",
       inputSchema: McpRuntimeInput,
       outputSchema: McpActionOutput,
-      annotations: { ...CHANGES, destructiveHint: false, idempotentHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     ({ runtimeId }, extra) => act("start_runtime", { kind: "start", runtimeId })(extra),
   );
@@ -358,7 +365,12 @@ function registerControlTools(server: McpServer, view: ReatorReadView, ctl: Cont
         "Stops a Runtime, like 'Desligar'. Every model it has in memory goes away, for every app using it.",
       inputSchema: McpRuntimeInput,
       outputSchema: McpActionOutput,
-      annotations: { ...CHANGES, destructiveHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     ({ runtimeId }, extra) => act("stop_runtime", { kind: "stop", runtimeId })(extra),
   );
@@ -370,7 +382,12 @@ function registerControlTools(server: McpServer, view: ReatorReadView, ctl: Cont
         "Loads a model into memory (RAM/VRAM) so it answers fast, like 'Carregar'. Takes up to a minute; check get_resources for free VRAM first.",
       inputSchema: McpModelInput,
       outputSchema: McpActionOutput,
-      annotations: { ...CHANGES, destructiveHint: false, idempotentHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     ({ runtimeId, modelId }, extra) =>
       act("load_model", { kind: "load", runtimeId, modelId })(extra),
@@ -383,7 +400,12 @@ function registerControlTools(server: McpServer, view: ReatorReadView, ctl: Cont
         "Takes a model out of memory, like 'Descarregar'. Never touches the model's files.",
       inputSchema: McpModelInput,
       outputSchema: McpActionOutput,
-      annotations: { ...CHANGES, destructiveHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     ({ runtimeId, modelId }, extra) =>
       act("unload_model", { kind: "unload", runtimeId, modelId })(extra),
@@ -396,7 +418,12 @@ function registerControlTools(server: McpServer, view: ReatorReadView, ctl: Cont
         "Stops what is starting the Runtime or loading a model on it, and undoes it, like 'Cancelar'. Also stops a model test.",
       inputSchema: McpRuntimeInput,
       outputSchema: McpActionOutput,
-      annotations: { ...CHANGES, destructiveHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     ({ runtimeId }, extra) => act("cancel", { kind: "cancel", runtimeId })(extra),
   );
@@ -408,7 +435,12 @@ function registerControlTools(server: McpServer, view: ReatorReadView, ctl: Cont
         "Teste de modelo: one short fixed question (or one embedding) to a model that is already loaded, returning time to first token, tokens per second and total time. Never loads the model; holds the Runtime like an action while it runs.",
       inputSchema: McpModelInput,
       outputSchema: McpTestOutput,
-      annotations: { ...CHANGES, destructiveHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ runtimeId, modelId }, extra) => {
       if (ctl.level() !== "control") {

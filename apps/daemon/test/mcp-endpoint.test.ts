@@ -317,6 +317,22 @@ describe("MCP endpoint, end to end (ADR-0011, ADR-0012)", () => {
     for (const t of CONTROL_TOOLS) expect(names).not.toContain(t);
   });
 
+  it("declares the four hints and an input schema on every tool", async () => {
+    await start("control");
+    const client = await connect();
+    const { tools } = await client.listTools();
+    expect(tools).toHaveLength(13);
+    for (const t of tools) {
+      expect(t.annotations, t.name).toMatchObject({
+        readOnlyHint: expect.any(Boolean),
+        destructiveHint: expect.any(Boolean),
+        idempotentHint: expect.any(Boolean),
+        openWorldHint: expect.any(Boolean),
+      });
+      expect(t.inputSchema.type, t.name).toBe("object");
+    }
+  });
+
   it("at the control level, runs Ações through the Supervisor and shows each one", async () => {
     await start("control");
     const perform = vi.spyOn(w.supervisor, "perform");
