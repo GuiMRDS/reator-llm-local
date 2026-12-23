@@ -19,6 +19,9 @@ export const McpEndpoints = z.object({
 });
 export type McpEndpoints = z.infer<typeof McpEndpoints>;
 
+/** Tools without arguments declare a schema too, so every tool states its input. */
+export const McpNoInput = {};
+
 /* ---- get_status ---- */
 
 export const McpStatusRuntime = z.object({
