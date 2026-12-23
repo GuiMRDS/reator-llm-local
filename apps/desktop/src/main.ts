@@ -13,8 +13,14 @@ import {
   type MenuItemConstructorOptions,
   type UtilityProcess,
 } from "electron";
-import type { UpdateStatus } from "@reator-llm-local/shared";
-import { daemonEnv, frameOf, hasTrayHost, NO_SANDBOX_MESSAGE } from "./system.ts";
+import {
+  languageFor,
+  LANGUAGES,
+  setLanguage,
+  tr,
+  type UpdateStatus,
+} from "@reator-llm-local/shared";
+import { daemonEnv, frameOf, hasTrayHost, noSandboxMessage } from "./system.ts";
 import { startUpdates } from "./updater-electron.ts";
 import type { UpdateController } from "./updates.ts";
 
@@ -25,6 +31,15 @@ const DAEMON_ENTRY =
   process.env.REATOR_LLM_LOCAL_DAEMON ??
   process.env.LLM_LOCAL_DAEMON ??
   path.resolve(__dirname, "..", "..", "daemon", "dist", "daemon.mjs");
+
+/**
+ * The system's display language (ADR-0023), for what the shell says before the Daemon answers and
+ * for the Daemon it starts, which can't ask the system itself.
+ */
+const systemLanguage = () =>
+  process.env.REATOR_LLM_LOCAL_SYSTEM_LANGUAGE ??
+  app.getPreferredSystemLanguages()[0] ??
+  app.getLocale();
 
 let ownDaemon: UtilityProcess | null = null;
 let daemonLog = "";
@@ -47,7 +62,7 @@ async function ensureDaemon(): Promise<void> {
   if (await isOurDaemon()) return;
 
   const child = utilityProcess.fork(DAEMON_ENTRY, [], {
-    env: daemonEnv(process.env),
+    env: { ...daemonEnv(process.env), REATOR_LLM_LOCAL_SYSTEM_LANGUAGE: systemLanguage() },
     stdio: ["ignore", "pipe", "pipe"],
     serviceName: "Reator Daemon",
   });
@@ -67,7 +82,9 @@ async function ensureDaemon(): Promise<void> {
     if (exited) break;
     await new Promise((r) => setTimeout(r, 200));
   }
-  throw new Error(daemonLog.trim() || "O daemon não respondeu em 15s.");
+  throw new Error(
+    daemonLog.trim() || tr("O daemon não respondeu em 15s.", "The daemon didn't answer in 15 s."),
+  );
 }
 
 const ICON = path.resolve(
@@ -123,24 +140,27 @@ function trayMenu(status: UpdateStatus | null) {
   const s = status?.state;
   const update: MenuItemConstructorOptions[] = [];
   if (s?.step === "available") {
-    update.push({ label: `Versão ${s.version} disponível…`, click: showWindow });
+    update.push({
+      label: tr(`Versão ${s.version} disponível…`, `Version ${s.version} available…`),
+      click: showWindow,
+    });
   } else if (s?.step === "ready") {
     update.push({
-      label: `Reiniciar e atualizar para ${s.version}`,
+      label: tr(`Reiniciar e atualizar para ${s.version}`, `Restart and update to ${s.version}`),
       click: () => void updates?.install(),
     });
   }
   update.push({
-    label: "Procurar atualização agora",
+    label: tr("Procurar atualização agora", "Check for an update now"),
     enabled: s?.step !== "checking" && s?.step !== "downloading",
     click: checkForUpdate,
   });
   return Menu.buildFromTemplate([
-    { label: "Abrir Reator LLM Local", click: showWindow },
+    { label: tr("Abrir Reator LLM Local", "Open Reator LLM Local"), click: showWindow },
     { type: "separator" },
     ...update,
     { type: "separator" },
-    { label: "Sair", click: quitApp },
+    { label: tr("Sair", "Quit"), click: quitApp },
   ]);
 }
 
@@ -151,40 +171,59 @@ function trayMenu(status: UpdateStatus | null) {
 function createAppMenu() {
   if (process.platform === "win32") return;
   const edit: MenuItemConstructorOptions = {
-    label: "Editar",
+    label: tr("Editar", "Edit"),
     submenu: [
-      { role: "undo", label: "Desfazer" },
-      { role: "redo", label: "Refazer" },
+      { role: "undo", label: tr("Desfazer", "Undo") },
+      { role: "redo", label: tr("Refazer", "Redo") },
       { type: "separator" },
-      { role: "cut", label: "Recortar" },
-      { role: "copy", label: "Copiar" },
-      { role: "paste", label: "Colar" },
-      { role: "selectAll", label: "Selecionar tudo" },
+      { role: "cut", label: tr("Recortar", "Cut") },
+      { role: "copy", label: tr("Copiar", "Copy") },
+      { role: "paste", label: tr("Colar", "Paste") },
+      { role: "selectAll", label: tr("Selecionar tudo", "Select all") },
     ],
   };
   const own: MenuItemConstructorOptions = {
     label: "Reator",
     submenu: [
-      { label: "Procurar atualização agora", click: checkForUpdate },
+      { label: tr("Procurar atualização agora", "Check for an update now"), click: checkForUpdate },
       { type: "separator" },
       ...(MAC
         ? ([
-            { role: "hide", label: "Ocultar o Reator" },
-            { role: "hideOthers", label: "Ocultar os outros" },
+            { role: "hide", label: tr("Ocultar o Reator", "Hide Reator") },
+            { role: "hideOthers", label: tr("Ocultar os outros", "Hide others") },
             { type: "separator" },
           ] satisfies MenuItemConstructorOptions[])
         : []),
-      { label: "Sair", accelerator: "CmdOrCtrl+Q", click: quitApp },
+      { label: tr("Sair", "Quit"), accelerator: "CmdOrCtrl+Q", click: quitApp },
     ],
   };
   const windowMenu: MenuItemConstructorOptions = {
-    label: "Janela",
+    label: tr("Janela", "Window"),
     submenu: [
-      { role: "minimize", label: "Minimizar" },
-      { role: "close", label: "Fechar" },
+      { role: "minimize", label: tr("Minimizar", "Minimize") },
+      { role: "close", label: tr("Fechar", "Close") },
     ],
   };
   Menu.setApplicationMenu(Menu.buildFromTemplate([own, edit, windowMenu]));
+}
+
+/** The Daemon's language in use, for the menus; the shell keeps its own when it doesn't answer. */
+async function readLanguage(): Promise<void> {
+  try {
+    const res = await fetch(`${URL_BASE}/api/settings`, { signal: AbortSignal.timeout(2000) });
+    const body = (await res.json()) as { language?: { current?: unknown } } | null;
+    const current = LANGUAGES.find((l) => l === body?.language?.current);
+    if (current) setLanguage(current);
+  } catch {
+    // The system's language stays.
+  }
+}
+
+/** The user picked another language on screen: the menus follow. */
+async function onLanguageChanged() {
+  await readLanguage();
+  createAppMenu();
+  tray?.setContextMenu(trayMenu(updates?.status() ?? null));
 }
 
 /** The menu bar on macOS and the panels on Linux show the image at its own size. */
@@ -216,8 +255,11 @@ function onUpdateStatus(status: UpdateStatus) {
   if (s.step === "available" && toldAboutVersion !== s.version) {
     toldAboutVersion = s.version;
     notify(
-      `Versão ${s.version} do Reator disponível`,
-      "Abra o Reator para ver o que mudou e decidir se quer baixar.",
+      tr(`Versão ${s.version} do Reator disponível`, `Reator version ${s.version} available`),
+      tr(
+        "Abra o Reator para ver o que mudou e decidir se quer baixar.",
+        "Open the Reator to see what changed and decide whether to download it.",
+      ),
     );
   }
   // Portable: the checked .exe is in Downloads; show it, the user opens it when they want.
@@ -265,13 +307,22 @@ function createWindow() {
     // Say it once per run, so closing doesn't look like quitting.
     if (!toldAboutTray) {
       toldAboutTray = true;
-      const where = MAC ? "na barra de menus" : trayVisible ? "na bandeja" : "minimizado";
-      const how = trayVisible
-        ? `use Sair no ícone ${MAC ? "da barra de menus" : "da bandeja"}`
-        : "use Reator > Sair (Ctrl+Q)";
+      const where = MAC
+        ? tr("na barra de menus", "in the menu bar")
+        : trayVisible
+          ? tr("na bandeja", "in the tray")
+          : tr("minimizado", "minimized");
+      const how = !trayVisible
+        ? tr("use Reator > Sair (Ctrl+Q)", "use Reator > Quit (Ctrl+Q)")
+        : MAC
+          ? tr("use Sair no ícone da barra de menus", "use Quit on the menu bar icon")
+          : tr("use Sair no ícone da bandeja", "use Quit on the tray icon");
       notify(
-        `Reator LLM Local continua ${where}`,
-        `Métricas e histórico seguem sendo medidos. Para encerrar, ${how}.`,
+        tr(`Reator LLM Local continua ${where}`, `Reator LLM Local is still running ${where}`),
+        tr(
+          `Métricas e histórico seguem sendo medidos. Para encerrar, ${how}.`,
+          `Metrics and history are still being recorded. To quit, ${how}.`,
+        ),
       );
     }
   });
@@ -298,11 +349,12 @@ if (!app.requestSingleInstanceLock()) {
   app.setAppUserModelId("local.reator-llm-local");
 
   void app.whenReady().then(async () => {
+    setLanguage(languageFor(systemLanguage()));
     // The AppImage launcher drops the sandbox by itself where the system restricts it
     // (Ubuntu 24.04). The Reator doesn't run without it.
     if (process.env.APPIMAGE && app.commandLine.hasSwitch("no-sandbox")) {
-      console.error(NO_SANDBOX_MESSAGE);
-      dialog.showErrorBox("Reator LLM Local", NO_SANDBOX_MESSAGE);
+      console.error(noSandboxMessage());
+      dialog.showErrorBox("Reator LLM Local", noSandboxMessage());
       app.quit();
       return;
     }
@@ -313,16 +365,20 @@ if (!app.requestSingleInstanceLock()) {
     } catch (err) {
       dialog.showErrorBox(
         "Reator LLM Local",
-        `Não foi possível iniciar o daemon.\n\n${err instanceof Error ? err.message : String(err)}`,
+        tr(
+          `Não foi possível iniciar o daemon.\n\n${err instanceof Error ? err.message : String(err)}`,
+          `Couldn't start the daemon.\n\n${err instanceof Error ? err.message : String(err)}`,
+        ),
       );
       app.quit();
       return;
     }
     if (process.platform === "linux") trayVisible = await hasTrayHost();
+    await readLanguage();
     createAppMenu();
     createTray();
     createWindow();
-    updates = startUpdates({ urlBase: URL_BASE, onStatus: onUpdateStatus });
+    updates = startUpdates({ urlBase: URL_BASE, onStatus: onUpdateStatus, onLanguageChanged });
   });
 
   // The window only hides (tray), so this fires on "Sair" or a system shutdown.

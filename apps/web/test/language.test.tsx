@@ -2,20 +2,31 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import ts from "typescript";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLanguage, type SettingsView } from "@reator-llm-local/shared";
+import { LanguageMenu } from "../src/components/LanguageMenu.tsx";
 import { DashboardView } from "../src/components/DashboardView.tsx";
 import { clockText, dayText } from "../src/logic/dates.ts";
 import { followSettings, startLanguage } from "../src/logic/language.ts";
 import { formatBytes, stateLabel } from "../src/logic/present.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
-const SOURCES = ["apps/web/src", "apps/daemon/src", "packages/core/src", "packages/shared/src"];
-/** Not translated: the MCP's answers name the screen, a fixed input, and a key on disk. */
+const SOURCES = [
+  "apps/web/src",
+  "apps/daemon/src",
+  "apps/desktop/src",
+  "packages/core/src",
+  "packages/shared/src",
+];
+/**
+ * Not translated: the MCP's answers name the screen, a fixed input, a key on
+ * disk, addresses, and the name of the language itself. */
 const LEFT_ALONE = [
   /^apps\/daemon\/src\/mcp\/(tools|endpoint|control)\.ts/,
   /gera embeddings\.$/,
   /^sem GPU$/,
+  /^https?:/,
+  /^Português$/,
 ];
 const PORTUGUESE =
   /[ãõáéíóúâêôàç]|\b(de|do|da|para|com|sem|em|pelo|modelos?|ligad[oa]s?|ligar|desligar|carregar|baixar|apagar|testar|nenhum|uso|teste|tempo|erro)\b/i;
@@ -92,6 +103,22 @@ describe("the page's language (ADR-0023)", () => {
     expect(shown()).toEqual(["5,2 GB", "07/12", "18:43:07"]);
     setLanguage("en");
     expect(shown()).toEqual(["5.2 GB", "12/07", "18:43:07"]);
+  });
+
+  it("lets the user pick a language, or go back to the system's", () => {
+    const onChoose = vi.fn(() => Promise.resolve(null));
+    const { rerender } = render(<LanguageMenu choice={null} onChoose={onChoose} />);
+    // The button says it in both, for whoever can't read the current language.
+    fireEvent.click(screen.getByRole("button", { name: "Idioma / Language" }));
+    expect(
+      screen.getByRole("radio", { name: "Seguir o sistema" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "English" }));
+    expect(onChoose).toHaveBeenLastCalledWith("en");
+    setLanguage("en");
+    rerender(<LanguageMenu choice="en" onChoose={onChoose} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Follow the system" }));
+    expect(onChoose).toHaveBeenLastCalledWith(null);
   });
 
   it("changes the screen at once, staying on the same tab", () => {

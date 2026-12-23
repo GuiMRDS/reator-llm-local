@@ -3,6 +3,7 @@
  * a unit test.
  */
 import { execFile } from "node:child_process";
+import { tr } from "@reator-llm-local/shared";
 
 /** Who draws the window's buttons, and where the page leaves room for them. */
 export type WindowFrame = "right" | "left" | "native";
@@ -36,8 +37,11 @@ export function daemonEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   return out;
 }
 
-export const NO_SANDBOX_MESSAGE =
-  "Este Linux não deixa um AppImage usar a proteção do Chromium (sandbox), e o Reator não abre sem ela.\n\nInstale o pacote .deb da mesma versão: ele registra a permissão que falta. No Ubuntu 24.04 ou mais novo, use sempre o .deb.";
+export const noSandboxMessage = () =>
+  tr(
+    "Este Linux não deixa um AppImage usar a proteção do Chromium (sandbox), e o Reator não abre sem ela.\n\nInstale o pacote .deb da mesma versão: ele registra a permissão que falta. No Ubuntu 24.04 ou mais novo, use sempre o .deb.",
+    "This Linux doesn't let an AppImage use Chromium's protection (sandbox), and the Reator doesn't open without it.\n\nInstall the .deb package of the same version: it registers the missing permission. On Ubuntu 24.04 or newer, always use the .deb.",
+  );
 
 /**
  * Whether the desktop shows tray icons (Linux): GNOME needs an extension for it, and without

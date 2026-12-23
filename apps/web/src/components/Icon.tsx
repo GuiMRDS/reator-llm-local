@@ -20,6 +20,14 @@ const PATHS = {
     </>
   ),
   terminal: <path d="M4 6l6 6-6 6M12 18h8" />,
+  /** The app's language (ADR-0023): a globe. */
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
+    </>
+  ),
   /** A new version of the Reator (ADR-0018): two arrows going round. */
   update: (
     <>

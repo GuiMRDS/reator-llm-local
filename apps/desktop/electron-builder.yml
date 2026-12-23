@@ -57,9 +57,11 @@ nsis:
   uninstallerIcon: assets/icon.ico
   installerHeaderIcon: assets/icon.ico
   language: "1046"
+  # The language of Windows (ADR-0023); the first one when it is neither.
   installerLanguages:
+    - en_US
     - pt_BR
-  multiLanguageInstaller: false
+  multiLanguageInstaller: true
   deleteAppDataOnUninstall: false
   include: build/installer.nsh
   artifactName: Reator-LLM-Local-Setup-${version}.${ext}
@@ -69,7 +71,7 @@ linux:
   icon: assets/icon.png
   executableName: reator-llm-local
   category: Development
-  synopsis: Painel local para ver e controlar os Runtimes de IA da máquina
+  synopsis: Local panel to watch and control the AI Runtimes on this machine
   maintainer: Guilherme Marinho <GuiMRDS@users.noreply.github.com>
   # Never --no-sandbox, electron-builder's default for AppImage. Its launcher still adds it by
   # itself where the system restricts the sandbox; main.ts refuses to run then.

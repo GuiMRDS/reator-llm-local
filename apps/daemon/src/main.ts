@@ -71,9 +71,11 @@ function metricsSourceFor(p: NodeJS.Platform) {
 
 const SHUTDOWN_GRACE_MS = 3000;
 
-// The system's language (ADR-0023). Portuguese unless told otherwise while the web and the desktop
-// app are only in Portuguese: following the system now would mix the two languages on screen.
-const systemLanguage = languageFor(env("SYSTEM_LANGUAGE") ?? "pt-BR");
+// The system's language (ADR-0023). The desktop app says it, because it can ask for the display
+// language; on its own, Node only knows the regional format.
+const systemLanguage = languageFor(
+  env("SYSTEM_LANGUAGE") ?? Intl.DateTimeFormat().resolvedOptions().locale,
+);
 setLanguage(systemLanguage);
 
 // Everything that differs between Windows, Linux and macOS outside metrics and processes:

@@ -7,7 +7,12 @@
  * never restarts by itself, and never switches a Runtime off: the installer replaces the app,
  * the Runtimes keep running (ADR-0006) and the new Daemon adopts them.
  */
-import type { UpdateSettings, UpdateStatus, UpdateStep } from "@reator-llm-local/shared";
+import {
+  tr,
+  type UpdateSettings,
+  type UpdateStatus,
+  type UpdateStep,
+} from "@reator-llm-local/shared";
 
 /** The release feed (electron-updater against GitHub Releases). */
 export interface UpdateFeed {
@@ -78,17 +83,29 @@ export function notesText(notes: unknown): string | null {
 /** The error in the user's words, for the step that failed. */
 export function explain(err: unknown, stage: "check" | "download"): string {
   const msg = err instanceof Error ? err.message : String(err);
-  if (/sha512 checksum mismatch|sha256|não confere/i.test(msg)) {
-    return "O arquivo baixado não confere com o código publicado no release e foi descartado. Tente baixar de novo.";
+  if (/sha512 checksum mismatch|sha-?256|não confere/i.test(msg)) {
+    return tr(
+      "O arquivo baixado não confere com o código publicado no release e foi descartado. Tente baixar de novo.",
+      "The downloaded file doesn't match the code published in the release and was discarded. Try downloading it again.",
+    );
   }
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ECONNRESET|net::|fetch failed|getaddrinfo/i.test(msg)) {
     return stage === "check"
-      ? "Não foi possível falar com o GitHub. Confira a internet e tente de novo."
-      : "O download parou: a conexão com o GitHub caiu. Tente de novo.";
+      ? tr(
+          "Não foi possível falar com o GitHub. Confira a internet e tente de novo.",
+          "Couldn't reach GitHub. Check the internet connection and try again.",
+        )
+      : tr(
+          "O download parou: a conexão com o GitHub caiu. Tente de novo.",
+          "The download stopped: the connection to GitHub dropped. Try again.",
+        );
   }
   return stage === "check"
-    ? `Não foi possível verificar se há versão nova: ${msg}`
-    : `Não foi possível baixar a atualização: ${msg}`;
+    ? tr(
+        `Não foi possível verificar se há versão nova: ${msg}`,
+        `Couldn't check for a new version: ${msg}`,
+      )
+    : tr(`Não foi possível baixar a atualização: ${msg}`, `Couldn't download the update: ${msg}`);
 }
 
 /** Why the installer didn't open, and what the user can do. */
@@ -97,17 +114,15 @@ export function blockedMessage(err: unknown): string {
   // What Smart App Control's block looks like to `spawn` (measured: UNKNOWN, Code Integrity
   // event 3077). Its verdict is per file, so the same file is refused from Explorer too.
   if (code === "UNKNOWN" || code === "EACCES" || code === "EPERM") {
-    return (
-      "O Controle Inteligente de Aplicativos do Windows bloqueou o instalador, que ainda não é " +
-      "assinado. Ele decide pela reputação de cada arquivo, então abrir pela pasta também é " +
-      "recusado. Continue nesta versão: nada mudou nela, e uma próxima versão pode passar. " +
-      "Não desligue essa proteção por causa do Reator."
+    return tr(
+      "O Controle Inteligente de Aplicativos do Windows bloqueou o instalador, que ainda não é assinado. Ele decide pela reputação de cada arquivo, então abrir pela pasta também é recusado. Continue nesta versão: nada mudou nela, e uma próxima versão pode passar. Não desligue essa proteção por causa do Reator.",
+      "Windows Smart App Control blocked the installer, which isn't signed yet. It decides by each file's reputation, so opening it from the folder is refused too. Stay on this version: nothing changed in it, and a next version may pass. Don't turn this protection off because of the Reator.",
     );
   }
-  return (
-    "Não foi possível abrir o instalador" +
-    (typeof code === "string" ? ` (${code})` : "") +
-    ". O arquivo foi baixado e conferido e continua na pasta: abra-a e execute-o."
+  const why = typeof code === "string" ? ` (${code})` : "";
+  return tr(
+    `Não foi possível abrir o instalador${why}. O arquivo foi baixado e conferido e continua na pasta: abra-a e execute-o.`,
+    `Couldn't open the installer${why}. The file was downloaded and checked and is still in the folder: open it and run the file.`,
   );
 }
 

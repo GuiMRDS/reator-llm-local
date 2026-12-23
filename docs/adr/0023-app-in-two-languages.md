@@ -1,6 +1,6 @@
 # The app in Portuguese and English
 
-Status: **decided**, for 2.1.0. Amends the rule that everything the app shows is Brazilian Portuguese.
+Status: **in effect** from 2.1.0. Amends the rule that everything the app shows is Brazilian Portuguese.
 
 ## Decided
 
@@ -11,6 +11,7 @@ The app speaks **Brazilian Portuguese and English**. It follows the system (Port
 - **One current language per process.** `tr` is called when the text is needed, never while a module loads.
 - **Numbers, dates and the decimal separator follow the language** ("5,2 GB" / "5.2 GB").
 - **What is already written stays as it is.** Events in the Histórico, notes in `profiles.json` and logs keep the language of the moment they were recorded.
+- **The installer follows Windows** by itself, before there is a Daemon to ask; the first language of its list, English, serves any other.
 - **Not translated:** what the MCP answers (always English, ADR-0011), names on disk (`…-portatil.exe`, the data folder), model and Runtime names, and errors that come from a Runtime.
 
 ## Why
@@ -32,6 +33,6 @@ The Daemon first, then the web, then the desktop app and the installer. Until th
 
 ## Consequences
 
-- Every user-facing text is written twice. AGENTS.md changes its Language section when the translation is complete.
+- Every user-facing text is written twice. AGENTS.md says how, and a test reads the sources for what was missed.
 - A test may set the language, and must put it back; the default without a choice is pt-BR, so the existing tests keep reading Portuguese.
 - The Histórico of someone who switches shows both languages until the old events leave (200 kept).

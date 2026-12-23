@@ -1,6 +1,6 @@
 // The in-app update (ADR-0018): every step waits for the user, nothing installs by itself.
 import { describe, expect, it, vi } from "vitest";
-import type { UpdateSettings, UpdateStatus } from "@reator-llm-local/shared";
+import { setLanguage, type UpdateSettings, type UpdateStatus } from "@reator-llm-local/shared";
 import {
   UpdateController,
   blockedMessage,
@@ -241,6 +241,18 @@ describe("words", () => {
     ).toBe("Corrigido\n• O Daemon fecha com a página aberta.\n• A & B");
     expect(notesText([{ version: "1.2.0", note: "<p>Um</p>" }])).toBe("Um");
     expect(notesText(null)).toBeNull();
+  });
+
+  it("explains errors in English too, a failed checksum included (ADR-0023)", () => {
+    setLanguage("en");
+    try {
+      expect(explain(new Error("SHA-256 doesn't match the release's"), "download")).toMatch(
+        /^The downloaded file doesn't match/,
+      );
+      expect(blockedMessage({ code: "UNKNOWN" })).toMatch(/^Windows Smart App Control blocked/);
+    } finally {
+      setLanguage("pt-BR");
+    }
   });
 
   it("explains errors in the user's words", () => {
