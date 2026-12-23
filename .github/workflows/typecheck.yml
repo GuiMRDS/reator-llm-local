@@ -1,7 +1,7 @@
 # TypeScript typecheck on every PR into main and every push to main.
-# Doesn't depend on the OS (.gitattributes forces LF everywhere): the required check runs on
-# Linux, which starts and installs faster; Windows and macOS run it too, as their own checks,
-# so a platform-specific type or import (ADR-0008) shows up where it breaks.
+# The first job runs on Linux, which starts and installs faster; Windows and macOS run it too,
+# as their own checks, so a platform-specific type or import (ADR-0008) shows up where it
+# breaks. The ruleset of main requires the three by name.
 name: Typecheck
 
 on:
