@@ -4,6 +4,8 @@ import {
   BrowserWindow,
   dialog,
   Menu,
+  nativeImage,
+  Notification,
   session,
   shell,
   Tray,
@@ -12,6 +14,7 @@ import {
   type UtilityProcess,
 } from "electron";
 import type { UpdateStatus } from "@reator-llm-local/shared";
+import { daemonEnv, frameOf, hasTrayHost, NO_SANDBOX_MESSAGE } from "./system.ts";
 import { startUpdates } from "./updater-electron.ts";
 import type { UpdateController } from "./updates.ts";
 
@@ -44,7 +47,7 @@ async function ensureDaemon(): Promise<void> {
   if (await isOurDaemon()) return;
 
   const child = utilityProcess.fork(DAEMON_ENTRY, [], {
-    env: { ...process.env },
+    env: daemonEnv(process.env),
     stdio: ["ignore", "pipe", "pipe"],
     serviceName: "Reator Daemon",
   });
@@ -74,14 +77,35 @@ const ICON = path.resolve(
   process.platform === "win32" ? "icon.ico" : "icon.png",
 );
 
+const FRAME = frameOf(process.platform);
+const MAC = process.platform === "darwin";
+
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
 /** Set by "Sair": only then does closing the window really quit. */
 let quitting = false;
 let toldAboutTray = false;
+/** Linux desktops without tray icons: closing minimizes instead of hiding. */
+let trayVisible = true;
 let updates: UpdateController | null = null;
 /** The version whose "disponível" balloon was shown (once per version). */
 let toldAboutVersion: string | null = null;
+
+/** A balloon from the tray on Windows, the system's notification elsewhere. */
+function notify(title: string, content: string) {
+  if (process.platform === "win32") tray?.displayBalloon({ iconType: "info", title, content });
+  else if (Notification.isSupported()) new Notification({ title, body: content }).show();
+}
+
+function quitApp() {
+  quitting = true;
+  app.quit();
+}
+
+function checkForUpdate() {
+  showWindow();
+  void updates?.checkNow();
+}
 
 function showWindow() {
   if (!win) return;
@@ -109,31 +133,79 @@ function trayMenu(status: UpdateStatus | null) {
   update.push({
     label: "Procurar atualização agora",
     enabled: s?.step !== "checking" && s?.step !== "downloading",
-    click: () => {
-      showWindow();
-      void updates?.checkNow();
-    },
+    click: checkForUpdate,
   });
   return Menu.buildFromTemplate([
     { label: "Abrir Reator LLM Local", click: showWindow },
     { type: "separator" },
     ...update,
     { type: "separator" },
-    {
-      label: "Sair",
-      click: () => {
-        quitting = true;
-        app.quit();
-      },
-    },
+    { label: "Sair", click: quitApp },
   ]);
 }
 
+/**
+ * The application menu. On macOS it is where copy, paste and quit live; on Linux it is the way
+ * to quit when there is no tray. Windows has none: the page is the title bar.
+ */
+function createAppMenu() {
+  if (process.platform === "win32") return;
+  const edit: MenuItemConstructorOptions = {
+    label: "Editar",
+    submenu: [
+      { role: "undo", label: "Desfazer" },
+      { role: "redo", label: "Refazer" },
+      { type: "separator" },
+      { role: "cut", label: "Recortar" },
+      { role: "copy", label: "Copiar" },
+      { role: "paste", label: "Colar" },
+      { role: "selectAll", label: "Selecionar tudo" },
+    ],
+  };
+  const own: MenuItemConstructorOptions = {
+    label: "Reator",
+    submenu: [
+      { label: "Procurar atualização agora", click: checkForUpdate },
+      { type: "separator" },
+      ...(MAC
+        ? ([
+            { role: "hide", label: "Ocultar o Reator" },
+            { role: "hideOthers", label: "Ocultar os outros" },
+            { type: "separator" },
+          ] satisfies MenuItemConstructorOptions[])
+        : []),
+      { label: "Sair", accelerator: "CmdOrCtrl+Q", click: quitApp },
+    ],
+  };
+  const windowMenu: MenuItemConstructorOptions = {
+    label: "Janela",
+    submenu: [
+      { role: "minimize", label: "Minimizar" },
+      { role: "close", label: "Fechar" },
+    ],
+  };
+  Menu.setApplicationMenu(Menu.buildFromTemplate([own, edit, windowMenu]));
+}
+
+/** The menu bar on macOS and the panels on Linux show the image at its own size. */
+function trayIcon() {
+  if (process.platform === "win32") return ICON;
+  const size = MAC ? 18 : 24;
+  const full = nativeImage.createFromPath(ICON);
+  const icon = full.resize({ width: size, height: size, quality: "best" });
+  icon.addRepresentation({
+    scaleFactor: 2,
+    buffer: full.resize({ width: size * 2, height: size * 2, quality: "best" }).toPNG(),
+  });
+  return icon;
+}
+
 function createTray() {
-  tray = new Tray(ICON);
+  tray = new Tray(trayIcon());
   tray.setToolTip("Reator LLM Local");
   tray.setContextMenu(trayMenu(null));
-  tray.on("click", showWindow);
+  // On macOS a click already opens the menu.
+  if (!MAC) tray.on("click", showWindow);
 }
 
 /** Each update step goes to the window, the tray menu and, once per version, a balloon. */
@@ -143,19 +215,19 @@ function onUpdateStatus(status: UpdateStatus) {
   const s = status.state;
   if (s.step === "available" && toldAboutVersion !== s.version) {
     toldAboutVersion = s.version;
-    tray?.displayBalloon({
-      iconType: "info",
-      title: `Versão ${s.version} do Reator disponível`,
-      content: "Abra o Reator para ver o que mudou e decidir se quer baixar.",
-    });
+    notify(
+      `Versão ${s.version} do Reator disponível`,
+      "Abra o Reator para ver o que mudou e decidir se quer baixar.",
+    );
   }
   // Portable: the checked .exe is in Downloads; show it, the user opens it when they want.
   if (s.step === "saved") shell.showItemInFolder(s.file);
 }
 
 function createWindow() {
-  // Reator look: graphite window, no white flash, title bar drawn by the UI itself
-  // (its top bar is the drag region) with the native buttons tinted to match.
+  // Reator look: graphite window, no white flash. On Windows and macOS the title bar is drawn
+  // by the UI itself (its top bar is the drag region) around the native buttons; on Linux the
+  // desktop draws its own.
   win = new BrowserWindow({
     width: 1320,
     height: 860,
@@ -165,9 +237,16 @@ function createWindow() {
     icon: ICON,
     show: false,
     backgroundColor: "#07080a",
-    titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#07080a", symbolColor: "#959ba4", height: 40 },
-    autoHideMenuBar: true,
+    ...(FRAME === "right" && {
+      titleBarStyle: "hidden" as const,
+      titleBarOverlay: { color: "#07080a", symbolColor: "#959ba4", height: 40 },
+    }),
+    ...(FRAME === "left" && {
+      titleBarStyle: "hidden" as const,
+      trafficLightPosition: { x: 20, y: 24 },
+    }),
+    // Without a tray, the menu is the way to quit: it stays in sight.
+    autoHideMenuBar: trayVisible,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -181,16 +260,19 @@ function createWindow() {
   w.on("close", (e) => {
     if (quitting) return;
     e.preventDefault();
-    w.hide();
+    if (trayVisible) w.hide();
+    else w.minimize();
     // Say it once per run, so closing doesn't look like quitting.
-    if (!toldAboutTray && tray) {
+    if (!toldAboutTray) {
       toldAboutTray = true;
-      tray.displayBalloon({
-        iconType: "info",
-        title: "Reator LLM Local continua na bandeja",
-        content:
-          "Métricas e histórico seguem sendo medidos. Para encerrar, use Sair no ícone da bandeja.",
-      });
+      const where = MAC ? "na barra de menus" : trayVisible ? "na bandeja" : "minimizado";
+      const how = trayVisible
+        ? `use Sair no ícone ${MAC ? "da barra de menus" : "da bandeja"}`
+        : "use Reator > Sair (Ctrl+Q)";
+      notify(
+        `Reator LLM Local continua ${where}`,
+        `Métricas e histórico seguem sendo medidos. Para encerrar, ${how}.`,
+      );
     }
   });
   // External links open in the real browser, never inside the shell.
@@ -202,18 +284,28 @@ function createWindow() {
   w.webContents.on("will-navigate", (e, url) => {
     if (new URL(url).origin !== new URL(URL_BASE).origin) e.preventDefault();
   });
-  void w.loadURL(`${URL_BASE}/?shell=desktop`);
+  void w.loadURL(`${URL_BASE}/?shell=desktop&frame=${FRAME}`);
 }
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", showWindow);
+  // macOS: a click on the Dock's icon.
+  app.on("activate", showWindow);
 
   // Own taskbar identity (otherwise Windows groups it under Electron's icon).
   app.setAppUserModelId("local.reator-llm-local");
 
   void app.whenReady().then(async () => {
+    // The AppImage launcher drops the sandbox by itself where the system restricts it
+    // (Ubuntu 24.04). The Reator doesn't run without it.
+    if (process.env.APPIMAGE && app.commandLine.hasSwitch("no-sandbox")) {
+      console.error(NO_SANDBOX_MESSAGE);
+      dialog.showErrorBox("Reator LLM Local", NO_SANDBOX_MESSAGE);
+      app.quit();
+      return;
+    }
     // The UI needs no camera, mic, notifications, etc.: deny every permission request.
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, callback) => callback(false));
     try {
@@ -226,6 +318,8 @@ if (!app.requestSingleInstanceLock()) {
       app.quit();
       return;
     }
+    if (process.platform === "linux") trayVisible = await hasTrayHost();
+    createAppMenu();
     createTray();
     createWindow();
     updates = startUpdates({ urlBase: URL_BASE, onStatus: onUpdateStatus });

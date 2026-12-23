@@ -50,15 +50,21 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
       return {
         ...base,
         title: `Versão ${st.version} disponível`,
-        body: s.portable
-          ? `Você usa a versão portátil (${s.current}): ela não se substitui. O novo arquivo vai para a pasta Downloads, conferido pelo SHA-256 do release.`
-          : `Você está na ${s.current}. O download é feito em segundo plano e conferido pelo SHA-512 do release; instalar é outro clique.`,
+        body: s.pageOnly
+          ? `Você está na ${s.current}. Baixe a nova na página do release e instale por cima: seus dados continuam. O Reator não baixa nem instala nada sozinho aqui.`
+          : s.portable
+            ? `Você usa a versão portátil (${s.current}): ela não se substitui. O novo arquivo vai para a pasta Downloads, conferido pelo SHA-256 do release.`
+            : `Você está na ${s.current}. O download é feito em segundo plano e conferido pelo SHA-512 do release; instalar é outro clique.`,
         notes:
           lines.length > MAX_NOTES
             ? [...lines.slice(0, MAX_NOTES), `… e mais ${fmtNum(lines.length - MAX_NOTES)}`]
             : lines,
         actions: [
-          { id: "download", label: "Baixar", primary: true },
+          {
+            id: "download",
+            label: s.pageOnly ? "Abrir a página do release" : "Baixar",
+            primary: true,
+          },
           { id: "skip", label: "Agora não" },
         ],
       };
