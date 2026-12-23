@@ -1,11 +1,15 @@
-# Builds the Linux (AppImage, .deb) and macOS (.dmg) packages (ADR-0022). The Windows ones are
-# in installer.yml. Runs on PRs that touch packaging and on demand; not a required check.
+# Builds the Linux (AppImage, .deb) and macOS (.dmg) packages and tests them on a clean machine
+# (ADR-0022): install, open, Ollama round trip, Ollama as a system service, uninstall. The
+# Windows ones are in installer.yml. Runs on PRs that touch packaging and on demand; not a
+# required check: it downloads Ollama and a model.
 name: Packages
 
 on:
   pull_request:
     paths:
       - "apps/desktop/**"
+      - "scripts/packages-smoke.mjs"
+      - "scripts/lib/**"
       - ".github/workflows/packages.yml"
   workflow_dispatch:
 
@@ -33,6 +37,16 @@ jobs:
             release/*.deb
           if-no-files-found: error
           retention-days: 14
+      - name: Virtual screen
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb xauth openbox wmctrl imagemagick dbus-x11
+      - name: Clean-machine test
+        run: ./scripts/on-virtual-screen.sh node scripts/packages-smoke.mjs --ollama
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: packages-smoke-linux
+          path: smoke-out/
+          retention-days: 14
 
   macos:
     name: Packages (macOS)
@@ -51,4 +65,12 @@ jobs:
           name: packages-macos
           path: release/*.dmg
           if-no-files-found: error
+          retention-days: 14
+      - name: Clean-machine test
+        run: node scripts/packages-smoke.mjs --ollama
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: packages-smoke-macos
+          path: smoke-out/
           retention-days: 14

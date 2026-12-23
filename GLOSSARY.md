@@ -17,7 +17,7 @@ A situação atual de um Runtime: não instalado, desligado, ligando, ligado, de
 _Avoid_: status online/offline
 
 **Iniciado externamente** (_externallyStarted_):
-Um Runtime que está ligado sem ter sido ligado pelo Daemon (pela bandeja do sistema, pelo boot ou pelo usuário).
+Um Runtime que está ligado sem ter sido ligado pelo Daemon (pela bandeja do sistema, pelo boot, por um serviço do sistema ou pelo usuário).
 
 ## Modelos
 
@@ -57,7 +57,7 @@ A lista dos Modelos que saíram do disco, apagados pelo Reator ou sumidos por fo
 _Avoid_: nuvem, lixeira
 
 **Recuperar** (_recover_):
-A Ação que traz de volta um Modelo dos Removidos: da Lixeira (GGUF), baixando do Hugging Face (llama.cpp, quando não está mais na Lixeira) ou baixando de novo pelo Ollama. Só o usuário pede; nunca escreve por cima de um arquivo que já existe.
+A Ação que traz de volta um Modelo dos Removidos: da lixeira do sistema (GGUF), baixando do Hugging Face (llama.cpp, quando não está mais na Lixeira) ou baixando de novo pelo Ollama. Só o usuário pede; nunca escreve por cima de um arquivo que já existe.
 _Avoid_: restaurar (é só um dos caminhos), desfazer
 
 **Teste de modelo** (_ModelTest_):
