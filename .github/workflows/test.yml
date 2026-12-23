@@ -1,6 +1,6 @@
 # Tests on every PR into main and every push to main, on Windows, Ubuntu and macOS (ADR-0008).
-# "Tests" (Windows) keeps its name, the one the ruleset requires; the other systems are their
-# own jobs, so each shows as its own check.
+# "Tests" is the Windows one; the other systems are their own jobs, so each shows as its own
+# check. The ruleset of main requires the three by name.
 name: Tests
 
 on:

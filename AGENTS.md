@@ -54,6 +54,7 @@ These hold the security and the user's promises. A change that bends one is an A
 ## Workflow
 
 - One branch per change → commits → PR → CI green → merge. The user decides commits, pushes and merges; ask when they haven't said.
+- **Never skip CI.** Merge only when every check that ran on the PR is green, on the three systems, the packaging ones included. Pending or cancelled is not green: run it again and wait. A real failure is fixed, never worked around.
 - Commit messages: `type(scope): summary` (`feat`, `fix`, `design`, `docs`, `chore`, `ci`) with a body that says why.
 - PR bodies use **Summary** (diff-style sketch), **Evidence** (before/after, real output) and **Merge Danger** (door, blast radius).
 - A decision that is hard to reverse gets an ADR in `docs/adr/` (next number) and a line in `docs/README.md`; new domain words go to `GLOSSARY.md`.
