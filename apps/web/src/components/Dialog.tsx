@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
+import { tr } from "@reator-llm-local/shared";
 
 export interface DialogProps {
   title: string;
@@ -70,7 +71,7 @@ export function Dialog({ title, label, onClose, children, className }: DialogPro
             {label && <span className="label">{label}</span>}
             <h2 id={titleId}>{title}</h2>
           </div>
-          <button className="btn sm" aria-label="Fechar" onClick={onClose}>
+          <button className="btn sm" aria-label={tr("Fechar", "Close")} onClick={onClose}>
             <Icon name="x" size={14} />
           </button>
         </header>

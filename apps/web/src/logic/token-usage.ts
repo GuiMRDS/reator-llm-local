@@ -3,17 +3,41 @@
  * model and per day over a period, beside the Testes de modelo the Histórico kept (ADR-0010).
  * Numbers only, as the Daemon keeps them.
  */
-import type { ActivityEvent, RuntimeView, UsageDay } from "@reator-llm-local/shared";
+import { tr, type ActivityEvent, type RuntimeView, type UsageDay } from "@reator-llm-local/shared";
 import { localDay } from "./agents.ts";
 
 export type UsagePeriod = "today" | "7d" | "30d" | "90d";
 
 /** The periods the user picks from, and how many local days each covers (today included). */
 export const USAGE_PERIODS: { id: UsagePeriod; label: string; days: number }[] = [
-  { id: "today", label: "Hoje", days: 1 },
-  { id: "7d", label: "7 dias", days: 7 },
-  { id: "30d", label: "30 dias", days: 30 },
-  { id: "90d", label: "90 dias", days: 90 },
+  {
+    id: "today",
+    get label() {
+      return tr("Hoje", "Today");
+    },
+    days: 1,
+  },
+  {
+    id: "7d",
+    get label() {
+      return tr("7 dias", "7 days");
+    },
+    days: 7,
+  },
+  {
+    id: "30d",
+    get label() {
+      return tr("30 dias", "30 days");
+    },
+    days: 30,
+  },
+  {
+    id: "90d",
+    get label() {
+      return tr("90 dias", "90 days");
+    },
+    days: 90,
+  },
 ];
 
 const DAY_MS = 24 * 3600_000;
@@ -68,7 +92,8 @@ export interface TokenUsageReport {
   daily: DailyTokens[];
 }
 
-const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+const shortDay = (day: string) =>
+  tr(`${day.slice(8, 10)}/${day.slice(5, 7)}`, `${day.slice(5, 7)}/${day.slice(8, 10)}`);
 
 /**
  * One row per model and Runtime (their names don't match across Runtimes), most tokens first,

@@ -3,11 +3,10 @@ import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, realpathSync }
 import os from "node:os";
 import path from "node:path";
 import { nameKey, pathKey } from "./paths.ts";
-import type { RuntimeService } from "@reator-llm-local/shared";
+import { tr, type RuntimeService } from "@reator-llm-local/shared";
 import type { RecycledFile } from "./recycle-bin.ts";
 import { systemTrash, type Trash } from "./trash/index.ts";
 import { exeOfPid, listProcesses, serviceOfPid } from "./unix-processes.ts";
-import { tr } from "@reator-llm-local/shared";
 
 export interface RunResult {
   exitCode: number | null;

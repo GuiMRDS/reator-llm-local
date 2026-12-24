@@ -86,7 +86,8 @@ export async function readGgufSummary(file: string): Promise<GgufSummary> {
 export function summarize(files: string[], headers: GgufHeader[]): GgufSummary {
   const meta = headers[0]!.metadata;
   const arch = str(meta.get("general.architecture"));
-  if (!arch) throw new GgufFormatError(files[0]!, "sem general.architecture");
+  if (!arch)
+    throw new GgufFormatError(files[0]!, tr("sem general.architecture", "no general.architecture"));
   const k = (key: string) => meta.get(`${arch}.${key}`);
 
   const layers = num(k("block_count")) ?? 0;

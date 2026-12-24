@@ -1,9 +1,10 @@
 import { useEffect, useId, useState } from "react";
-import type {
-  AssistantQuery,
-  AssistantView,
-  ExecutionProfile,
-  KvCacheType,
+import {
+  tr,
+  type AssistantQuery,
+  type AssistantView,
+  type ExecutionProfile,
+  type KvCacheType,
 } from "@reator-llm-local/shared";
 import {
   budgetLine,
@@ -98,7 +99,12 @@ export function MemoryAssistant({
   const largestFit = view?.largestFit ?? null;
 
   return (
-    <Dialog title="Assistente de memória" label={modelId} onClose={onClose} className="wide">
+    <Dialog
+      title={tr("Assistente de memória", "Memory assistant")}
+      label={modelId}
+      onClose={onClose}
+      className="wide"
+    >
       <div className="asst">
         {view && (
           <div className="asst-facts">
@@ -110,7 +116,7 @@ export function MemoryAssistant({
 
         <div className="asst-opts">
           <label className="cfg-field">
-            <span className="label">Contexto</span>
+            <span className="label">{tr("Contexto", "Context")}</span>
             <select
               value={contextSize ?? view?.contextSize ?? ""}
               onChange={(e) => setContextSize(Number(e.target.value))}
@@ -128,11 +134,15 @@ export function MemoryAssistant({
               checked={kvCache === "q8_0"}
               onChange={(e) => setKvCache(e.target.checked ? "q8_0" : "f16")}
             />
-            Cache KV menor (q8_0): quase metade da memória do contexto
+            {tr(
+              "Cache KV menor (q8_0): quase metade da memória do contexto",
+              "Smaller KV cache (q8_0): almost half the context's memory",
+            )}
           </label>
           {view && (
             <span className="asst-dim">
-              Cache para este contexto: {formatBytes(view.model.kvBytes)}
+              {tr("Cache para este contexto:", "Cache for this context:")}{" "}
+              {formatBytes(view.model.kvBytes)}
             </span>
           )}
         </div>
@@ -142,12 +152,16 @@ export function MemoryAssistant({
             {error}
           </p>
         )}
-        {!view && !error && <p className="asst-dim">Lendo o modelo e a memória livre…</p>}
+        {!view && !error && (
+          <p className="asst-dim">
+            {tr("Lendo o modelo e a memória livre…", "Reading the model and the free memory…")}
+          </p>
+        )}
         {fit && largestFit !== null && (
           <div className="asst-fit" role="status">
             <p>{fit}</p>
             <button type="button" className="btn sm" onClick={() => setContextSize(largestFit)}>
-              Usar {fmtNum(largestFit)} tokens
+              {tr("Usar", "Use")} {fmtNum(largestFit)} tokens
             </button>
           </div>
         )}
@@ -160,7 +174,12 @@ export function MemoryAssistant({
 
         {view && view.profiles.length > 0 && (
           <fieldset className="asst-profiles">
-            <legend className="label">Perfis de execução, do mais rápido ao mais econômico</legend>
+            <legend className="label">
+              {tr(
+                "Perfis de execução, do mais rápido ao mais econômico",
+                "Execution profiles, from the fastest to the most frugal",
+              )}
+            </legend>
             {view.profiles.map((p, i) => {
               const measured = measuredLine(p);
               return (
@@ -207,7 +226,10 @@ export function MemoryAssistant({
 
         {chosen && (
           <>
-            <CopyField label="Comando do llama-server" value={chosen.command} />
+            <CopyField
+              label={tr("Comando do llama-server", "llama-server command")}
+              value={chosen.command}
+            />
             {needsConfirm && status === "idle" && view && (
               <label className="asst-check asst-confirm">
                 <input
@@ -230,24 +252,26 @@ export function MemoryAssistant({
         <div className="cfg-foot">
           {status === "loaded" ? (
             <>
-              <span className="asst-dim">O modelo está na memória.</span>
+              <span className="asst-dim">
+                {tr("O modelo está na memória.", "The model is in memory.")}
+              </span>
               <button type="button" className="btn sm primary" onClick={onTest}>
-                Testar agora
+                {tr("Testar agora", "Test now")}
               </button>
             </>
           ) : status === "loading" ? (
             <>
               <span className="asst-dim" role="status">
-                Carregando…
+                {tr("Carregando…", "Loading…")}
               </span>
               <button type="button" className="btn sm danger" onClick={onCancelLoad}>
-                Cancelar
+                {tr("Cancelar", "Cancel")}
               </button>
             </>
           ) : (
             <>
               <button type="button" className="btn sm" onClick={onClose}>
-                Fechar
+                {tr("Fechar", "Close")}
               </button>
               <button
                 type="button"
@@ -259,7 +283,7 @@ export function MemoryAssistant({
                   void onLoad(chosen.profile).then(setLoadError);
                 }}
               >
-                Carregar com este perfil
+                {tr("Carregar com este perfil", "Load with this profile")}
               </button>
             </>
           )}

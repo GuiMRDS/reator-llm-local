@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
-import type { RuntimeView } from "@reator-llm-local/shared";
-import { LIMIT_CHOICES, limitNote } from "../logic/context.ts";
+import { tr, type RuntimeView } from "@reator-llm-local/shared";
+import { limitChoices, limitNote } from "../logic/context.ts";
 import { Dialog } from "./Dialog.tsx";
 
 export interface ContextSettingsProps {
@@ -21,8 +21,8 @@ export function ContextSettings({ runtime, limit, onSave, onClose }: ContextSett
 
   return (
     <Dialog
-      title={`Configurar ${runtime.displayName}`}
-      label="Contexto dos modelos"
+      title={tr(`Configurar ${runtime.displayName}`, `Configure ${runtime.displayName}`)}
+      label={tr("Contexto dos modelos", "Model context")}
       onClose={onClose}
     >
       <form
@@ -38,7 +38,9 @@ export function ContextSettings({ runtime, limit, onSave, onClose }: ContextSett
         }}
       >
         <label className="cfg-field">
-          <span className="label">Contexto do {runtime.displayName}</span>
+          <span className="label">
+            {tr("Contexto do", "Context of")} {runtime.displayName}
+          </span>
           <select
             value={value ?? ""}
             aria-describedby={note}
@@ -47,7 +49,7 @@ export function ContextSettings({ runtime, limit, onSave, onClose }: ContextSett
               setError(null);
             }}
           >
-            {LIMIT_CHOICES.map((c) => (
+            {limitChoices().map((c) => (
               <option key={c.value ?? "max"} value={c.value ?? ""}>
                 {c.label}
               </option>
@@ -64,10 +66,10 @@ export function ContextSettings({ runtime, limit, onSave, onClose }: ContextSett
         )}
         <div className="cfg-foot">
           <button type="button" className="btn sm" onClick={onClose}>
-            Cancelar
+            {tr("Cancelar", "Cancel")}
           </button>
           <button className="btn sm primary" disabled={busy}>
-            Salvar
+            {tr("Salvar", "Save")}
           </button>
         </div>
       </form>

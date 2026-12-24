@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import type {
-  LlamaCppSettings as LlamaCppSettingsValue,
-  LoadCheck,
-  LoadCheckRuntime,
-  AssistantQuery,
-  AssistantView,
-  ExecutionProfile,
-  Action,
-  ActivityEvent,
-  LocalServer,
-  Metrics,
-  Notice,
-  SettingsView,
-  Snapshot,
-  McpLevel,
-  StorageView as StorageViewData,
-  UsageView,
+import {
+  tr,
+  type LlamaCppSettings as LlamaCppSettingsValue,
+  type LoadCheck,
+  type LoadCheckRuntime,
+  type AssistantQuery,
+  type AssistantView,
+  type ExecutionProfile,
+  type Action,
+  type ActivityEvent,
+  type LocalServer,
+  type Metrics,
+  type Notice,
+  type SettingsView,
+  type Snapshot,
+  type McpLevel,
+  type StorageView as StorageViewData,
+  type UsageView,
 } from "@reator-llm-local/shared";
 import type { ModelTest } from "../hooks/useModelTest.ts";
 import { hostOf } from "../logic/host.ts";
@@ -87,13 +88,13 @@ export interface DashboardViewProps {
 }
 
 type Tab = "control" | "usage" | "storage" | "servers" | "history" | "agents";
-const TABS: [Tab, string][] = [
-  ["control", "Controle"],
-  ["usage", "Desempenho"],
-  ["storage", "Armazenamento"],
-  ["servers", "Servidores"],
-  ["history", "Histórico"],
-  ["agents", "Agentes"],
+const tabs = (): [Tab, string][] => [
+  ["control", tr("Controle", "Control")],
+  ["usage", tr("Desempenho", "Performance")],
+  ["storage", tr("Armazenamento", "Storage")],
+  ["servers", tr("Servidores", "Servers")],
+  ["history", tr("Histórico", "History")],
+  ["agents", tr("Agentes", "Agents")],
 ];
 
 export function DashboardView({
@@ -126,6 +127,7 @@ export function DashboardView({
   onForgetRemoved = () => {},
   updates,
 }: DashboardViewProps) {
+  const allTabs = tabs();
   const [tab, setTab] = useState<Tab>("control");
   /** The first update question, closed without an answer: asked again next time. */
   const [consentClosed, setConsentClosed] = useState(false);
@@ -151,27 +153,27 @@ export function DashboardView({
         <div
           className="chips tabs"
           role="tablist"
-          aria-label="Seções"
+          aria-label={tr("Seções", "Sections")}
           onKeyDown={(e) => {
             // Arrow keys move between tabs (Home/End jump), like any tab strip.
-            const i = TABS.findIndex(([k]) => k === tab);
+            const i = allTabs.findIndex(([k]) => k === tab);
             const next =
               e.key === "ArrowRight"
-                ? (i + 1) % TABS.length
+                ? (i + 1) % allTabs.length
                 : e.key === "ArrowLeft"
-                  ? (i - 1 + TABS.length) % TABS.length
+                  ? (i - 1 + allTabs.length) % allTabs.length
                   : e.key === "Home"
                     ? 0
                     : e.key === "End"
-                      ? TABS.length - 1
+                      ? allTabs.length - 1
                       : -1;
             if (next < 0) return;
             e.preventDefault();
-            setTab(TABS[next]![0]);
-            document.getElementById(`tab-${TABS[next]![0]}`)?.focus();
+            setTab(allTabs[next]![0]);
+            document.getElementById(`tab-${allTabs[next]![0]}`)?.focus();
           }}
         >
-          {TABS.map(([key, label]) => (
+          {allTabs.map(([key, label]) => (
             <button
               key={key}
               id={`tab-${key}`}
@@ -188,10 +190,17 @@ export function DashboardView({
         </div>
         <span
           className={`live ${connected ? "" : "off"}`}
-          title={connected ? "Conectado ao daemon em 127.0.0.1:4317" : undefined}
+          title={
+            connected
+              ? tr(
+                  "Conectado ao daemon em 127.0.0.1:4317",
+                  "Connected to the daemon at 127.0.0.1:4317",
+                )
+              : undefined
+          }
         >
           <i />
-          {connected ? "ao vivo" : "sem conexão"}
+          {connected ? tr("ao vivo", "live") : tr("sem conexão", "no connection")}
         </span>
         <span className="spacer" />
         <ActivityMenu events={events} onOpenHistory={() => setTab("history")} />
@@ -251,7 +260,7 @@ export function DashboardView({
             host={hostOf(settings)}
           />
         ) : !snapshot ? (
-          <p className="empty">Conectando ao daemon…</p>
+          <p className="empty">{tr("Conectando ao daemon…", "Connecting to the daemon…")}</p>
         ) : (
           <ControlView
             snapshot={snapshot}

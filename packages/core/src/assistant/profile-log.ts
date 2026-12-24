@@ -42,6 +42,7 @@ export interface MachineIdentity {
 }
 
 export const fileKey = (f: FileIdentity) => `${f.name}|${f.sizeBytes}|${Math.round(f.mtimeMs)}`;
+/** Kept in profiles.json: "sem GPU" is part of the key, not a text to translate. */
 export const machineKey = (m: MachineIdentity) =>
   `${m.gpuName ?? "sem GPU"}|${m.vramTotalBytes ?? 0}|${Math.round(m.ramTotalBytes / 2 ** 30)}`;
 

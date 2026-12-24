@@ -1,27 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type {
-  Action,
-  ActivityEvent,
-  AssistantQuery,
-  AssistantView,
-  ExecutionProfile,
-  LoadCheck,
-  LoadCheckRuntime,
-  LocalServer,
-  Metrics,
-  Notice,
-  SettingsView,
-  UpdateSettings,
-  Snapshot,
-  McpLevel,
-  GatewaySettings,
-  LlamaCppSettings,
-  UsageView,
-  StorageView,
+import {
+  tr,
+  type Action,
+  type ActivityEvent,
+  type AssistantQuery,
+  type AssistantView,
+  type ExecutionProfile,
+  type LoadCheck,
+  type LoadCheckRuntime,
+  type LocalServer,
+  type Metrics,
+  type Notice,
+  type SettingsView,
+  type UpdateSettings,
+  type Snapshot,
+  type McpLevel,
+  type GatewaySettings,
+  type LlamaCppSettings,
+  type UsageView,
+  type StorageView,
 } from "@reator-llm-local/shared";
 import { createDaemonClient, DaemonError, type DaemonClient } from "../api/daemon-client.ts";
 import { limitSteps } from "../logic/context.ts";
 import { useModelTest, type ModelTest } from "./useModelTest.ts";
+import { followSettings } from "../logic/language.ts";
 
 const MAX_NOTICES = 20;
 /** ~6 minutes of samples at the daemon's ~2.5 s pace. */
@@ -123,7 +125,10 @@ export function useDashboard(client?: DaemonClient): Dashboard {
         onSnapshot: setSnapshot,
         onActivity: setEvents,
         onServers: setServers,
-        onSettings: setSettings,
+        onSettings: (next) => {
+          followSettings(next);
+          setSettings(next);
+        },
         onUsage: setUsage,
         onNotice: pushNotice,
         onConnectionChange: setConnected,
@@ -213,7 +218,10 @@ export function useDashboard(client?: DaemonClient): Dashboard {
         id: `local-${++localSeq}`,
         level: "warning",
         runtimeId: null,
-        message: `Não foi possível limpar o histórico: ${err instanceof Error ? err.message : String(err)}`,
+        message: tr(
+          `Não foi possível limpar o histórico: ${err instanceof Error ? err.message : String(err)}`,
+          `Couldn't clear the history: ${err instanceof Error ? err.message : String(err)}`,
+        ),
         at: new Date().toISOString(),
       });
     }
@@ -227,7 +235,10 @@ export function useDashboard(client?: DaemonClient): Dashboard {
         id: `local-${++localSeq}`,
         level: "warning",
         runtimeId: null,
-        message: `Não foi possível limpar o uso de tokens: ${err instanceof Error ? err.message : String(err)}`,
+        message: tr(
+          `Não foi possível limpar o uso de tokens: ${err instanceof Error ? err.message : String(err)}`,
+          `Couldn't clear the token usage: ${err instanceof Error ? err.message : String(err)}`,
+        ),
         at: new Date().toISOString(),
       });
     }
@@ -321,7 +332,8 @@ export function useDashboard(client?: DaemonClient): Dashboard {
 
   const assistant = useCallback((q: AssistantQuery) => {
     const c = clientRef.current;
-    if (!c.assistant) return Promise.reject(new Error("Assistente indisponível."));
+    if (!c.assistant)
+      return Promise.reject(new Error(tr("Assistente indisponível.", "Assistant unavailable.")));
     return c.assistant(q);
   }, []);
 

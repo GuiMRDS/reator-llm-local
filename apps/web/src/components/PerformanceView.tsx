@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { servingText } from "../logic/agents.ts";
-import type { LiveRequest, Metrics, Snapshot } from "@reator-llm-local/shared";
+import { tr, type LiveRequest, type Metrics, type Snapshot } from "@reator-llm-local/shared";
 import { formatBytes } from "../logic/present.ts";
 import { perfResources, type PerfResource } from "../logic/performance.ts";
 import { PerfChart } from "./PerfChart.tsx";
@@ -136,10 +136,10 @@ function Column({
         )}
       </header>
       {resources.length === 0 ? (
-        <p className="empty">Nenhum servidor de IA instalado.</p>
+        <p className="empty">{tr("Nenhum servidor de IA instalado.", "No AI server installed.")}</p>
       ) : (
         <>
-          <nav className="perf-rail" aria-label={`Recursos: ${title}`}>
+          <nav className="perf-rail" aria-label={tr(`Recursos: ${title}`, `Resources: ${title}`)}>
             {resources.map((r) => (
               <button
                 key={r.key}
@@ -173,20 +173,24 @@ export function PerformanceView({ snapshot, metrics, live = [] }: PerformanceVie
   const [aiKey, setAiKey] = useState("agent:all");
   const resources = perfResources(metrics, snapshot?.runtimes ?? []);
   if (!resources.length) {
-    return <p className="empty">Coletando a primeira leitura do computador…</p>;
+    return (
+      <p className="empty">
+        {tr("Coletando a primeira leitura do computador…", "Taking the computer's first reading…")}
+      </p>
+    );
   }
   return (
     <div className="perf2">
       <Column
-        title="Computador"
-        label="Hardware desta máquina"
+        title={tr("Computador", "Computer")}
+        label={tr("Hardware desta máquina", "This machine's hardware")}
         resources={resources.filter((r) => r.group === "machine")}
         selected={machineKey}
         onSelect={setMachineKey}
       />
       <Column
-        title="IA local"
-        label="Servidores de IA rodando aqui"
+        title={tr("IA local", "Local AI")}
+        label={tr("Servidores de IA rodando aqui", "AI servers running here")}
         resources={resources.filter((r) => r.group === "agent")}
         selected={aiKey}
         onSelect={setAiKey}

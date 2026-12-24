@@ -1,20 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import type { ActivityEvent } from "@reator-llm-local/shared";
+import { tr, type ActivityEvent } from "@reator-llm-local/shared";
 import { activityColor as COLOR, eventDetails, isChange } from "../logic/history.ts";
+import { clockText, dayText } from "../logic/dates.ts";
 
 const SEEN_KEY = "reator-llm-local.activity.seen";
 
 /** Today: hh:mm(:ss). Other days get the date too (the history survives restarts). */
 function when(iso: string, seconds: boolean): string {
   const d = new Date(iso);
-  const t = d.toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-    ...(seconds ? { second: "2-digit" } : {}),
-  });
-  return d.toDateString() === new Date().toDateString()
-    ? t
-    : `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${t}`;
+  const t = clockText(d, seconds);
+  return d.toDateString() === new Date().toDateString() ? t : `${dayText(d)} ${t}`;
 }
 
 /**
@@ -94,7 +89,7 @@ export function ActivityMenu({
         }}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title="Atividade desta sessão"
+        title={tr("Atividade desta sessão", "This session's activity")}
       >
         {last ? (
           <span className="activity-last" key={last.id}>
@@ -103,24 +98,35 @@ export function ActivityMenu({
             <span>{last.text}</span>
           </span>
         ) : (
-          <span className="activity-last idle">sem atividade ainda</span>
+          <span className="activity-last idle">{tr("sem atividade ainda", "no activity yet")}</span>
         )}
         <span className="activity-label">
-          Atividade
-          {unread > 0 && !open && <b aria-label={`${unread} novas`}>{unread}</b>}
+          {tr("Atividade", "Activity")}
+          {unread > 0 && !open && (
+            <b aria-label={tr(`${unread} novas`, `${unread} new`)}>{unread}</b>
+          )}
         </span>
       </button>
 
       {open && (
-        <div className="activity-pop" role="dialog" aria-label="Atividade desta sessão">
+        <div
+          className="activity-pop"
+          role="dialog"
+          aria-label={tr("Atividade desta sessão", "This session's activity")}
+        >
           <div className="activity-head">
-            <b>Atividade</b>
-            <span>últimos {events.length} eventos · salvos pelo daemon</span>
+            <b>{tr("Atividade", "Activity")}</b>
+            <span>
+              {tr("últimos", "last")} {events.length}{" "}
+              {tr("eventos · salvos pelo daemon", "events · saved by the daemon")}
+            </span>
           </div>
           {events.length === 0 ? (
             <p className="activity-empty">
-              Nada mudou ainda. Ligar, desligar, carregar e descarregar aparecem aqui, inclusive
-              quando o runtime faz isso sozinho.
+              {tr(
+                "Nada mudou ainda. Ligar, desligar, carregar e descarregar aparecem aqui, inclusive quando o runtime faz isso sozinho.",
+                "Nothing has changed yet. Starting, stopping, loading and unloading show up here, also when the runtime does it by itself.",
+              )}
             </p>
           ) : (
             <ol className="activity-list">
@@ -143,7 +149,7 @@ export function ActivityMenu({
               onOpenHistory();
             }}
           >
-            Ver histórico completo →
+            {tr("Ver histórico completo →", "See the full history →")}
           </button>
         </div>
       )}

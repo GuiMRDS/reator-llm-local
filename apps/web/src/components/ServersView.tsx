@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useState } from "react";
 import { CopyField } from "./CopyField.tsx";
-import type { LocalServer } from "@reator-llm-local/shared";
+import { tr, type LocalServer } from "@reator-llm-local/shared";
 import type { ModelTest } from "../hooks/useModelTest.ts";
 import { endpointsOf, isLocalAddress, sortServers, sourceLabel } from "../logic/servers.ts";
 import { Icon } from "./Icon.tsx";
@@ -30,10 +30,15 @@ function ModelPicker({
   return (
     <div className="mtest-pick">
       <label htmlFor={id} className="label">
-        Modelo para testar
+        {tr("Modelo para testar", "Model to test")}
       </label>
       <select id={id} value={value} onChange={(e) => onPick(e.target.value)}>
-        {!value && <option value="">Escolha um dos {server.models.length} modelos</option>}
+        {!value && (
+          <option value="">
+            {tr("Escolha um dos", "Choose one of the")} {server.models.length}{" "}
+            {tr("modelos", "models")}
+          </option>
+        )}
         {server.models.map((m) => (
           <option key={m} value={m}>
             {m}
@@ -66,8 +71,14 @@ export function ServersView({ servers, onRefresh, onAdd, onRemove, modelTest }: 
     <section className="srv">
       <header className="view-head">
         <div>
-          <span className="label">{online} respondendo · endereços para conectar seus apps</span>
-          <h2>Servidores</h2>
+          <span className="label">
+            {online}{" "}
+            {tr(
+              "respondendo · endereços para conectar seus apps",
+              "answering · addresses to connect your apps",
+            )}
+          </span>
+          <h2>{tr("Servidores", "Servers")}</h2>
         </div>
         <form
           className="srv-add"
@@ -89,15 +100,15 @@ export function ServersView({ servers, onRefresh, onAdd, onRemove, modelTest }: 
               setError(null);
             }}
             placeholder="http://192.168.0.50:11434"
-            aria-label="Endereço de um servidor de IA"
+            aria-label={tr("Endereço de um servidor de IA", "Address of an AI server")}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "srv-add-error" : undefined}
           />
           <button className="btn sm primary" disabled={busy || !address.trim()}>
-            Adicionar
+            {tr("Adicionar", "Add")}
           </button>
           <button type="button" className="btn sm" onClick={onRefresh}>
-            Verificar agora
+            {tr("Verificar agora", "Check now")}
           </button>
           {error && (
             <span className="srv-error" id="srv-add-error" role="alert">
@@ -111,7 +122,10 @@ export function ServersView({ servers, onRefresh, onAdd, onRemove, modelTest }: 
         <div className="tbody">
           {list.length === 0 ? (
             <div className="empty">
-              Nenhum servidor de IA respondendo. Ligue um no Controle ou adicione um endereço.
+              {tr(
+                "Nenhum servidor de IA respondendo. Ligue um no Controle ou adicione um endereço.",
+                "No AI server is answering. Start one in Control or add an address.",
+              )}
             </div>
           ) : (
             list.map((s) => {
@@ -147,12 +161,14 @@ export function ServersView({ servers, onRefresh, onAdd, onRemove, modelTest }: 
                         <i aria-hidden="true" />
                         <b>{s.name}</b>
                         <span className="srv-state">
-                          {s.online ? "respondendo" : "sem resposta"}
+                          {s.online
+                            ? tr("respondendo", "answering")
+                            : tr("sem resposta", "no answer")}
                         </span>
                       </div>
                       <div className="m-rt">
                         {sourceLabel(s)}
-                        {!isLocalAddress(s.url) && " · outra máquina"}
+                        {!isLocalAddress(s.url) && tr(" · outra máquina", " · another machine")}
                         {s.version && ` · v${s.version}`}
                       </div>
                     </div>
@@ -161,13 +177,14 @@ export function ServersView({ servers, onRefresh, onAdd, onRemove, modelTest }: 
                       {s.online ? (
                         endpointsOf(s).map((e) => <CopyField key={e.label} {...e} />)
                       ) : (
-                        <CopyField label="Endereço" value={s.url} />
+                        <CopyField label={tr("Endereço", "Address")} value={s.url} />
                       )}
                     </div>
 
                     <div className="srv-models">
                       <span className="label">
-                        {s.models.length} modelo{s.models.length === 1 ? "" : "s"}
+                        {s.models.length} {tr("modelo", "model")}
+                        {s.models.length === 1 ? "" : "s"}
                       </span>
                       <div>
                         {s.models.slice(0, 4).map((m) => (
@@ -192,17 +209,17 @@ export function ServersView({ servers, onRefresh, onAdd, onRemove, modelTest }: 
                           }
                         >
                           <Icon name="pulse" size={14} />
-                          Testar conexão
+                          {tr("Testar conexão", "Test connection")}
                         </button>
                       )}
                       {s.source === "manual" && (
                         <button
                           className="btn sm"
                           onClick={() => onRemove(s.url)}
-                          aria-label={`Remover ${s.url}`}
+                          aria-label={tr(`Remover ${s.url}`, `Remove ${s.url}`)}
                         >
                           <Icon name="x" size={14} />
-                          Remover
+                          {tr("Remover", "Remove")}
                         </button>
                       )}
                     </div>
@@ -228,15 +245,19 @@ export function ServersView({ servers, onRefresh, onAdd, onRemove, modelTest }: 
                     <section
                       id={cardId}
                       className="mtest"
-                      aria-label={`Testar conexão: ${s.name}`}
+                      aria-label={tr(`Testar conexão: ${s.name}`, `Test connection: ${s.name}`)}
                       onKeyDown={(e) => e.key === "Escape" && closeTest()}
                     >
                       <header className="mtest-head">
                         <div>
-                          <span className="label">Teste de modelo</span>
+                          <span className="label">{tr("Teste de modelo", "Model test")}</span>
                           <div className="m-rt">{s.name}</div>
                         </div>
-                        <button className="btn sm" onClick={closeTest} aria-label="Fechar teste">
+                        <button
+                          className="btn sm"
+                          onClick={closeTest}
+                          aria-label={tr("Fechar teste", "Close test")}
+                        >
                           <Icon name="x" size={14} />
                         </button>
                       </header>
@@ -250,10 +271,10 @@ export function ServersView({ servers, onRefresh, onAdd, onRemove, modelTest }: 
         </div>
       </div>
       <p className="foot-note">
-        O Reator consulta estes endereços a cada 15 s e nunca liga, desliga, carrega ou descarrega
-        nada num servidor que não controla. "Testar conexão" envia uma pergunta curta ao modelo
-        escolhido (no máximo 64 tokens) e mostra a resposta; o Histórico guarda só os números.
-        Portas verificadas nesta máquina: 11434, 1234, 8080, 8000, 5000, 5001, 1337, 4891.
+        {tr(
+          'O Reator consulta estes endereços a cada 15 s e nunca liga, desliga, carrega ou descarrega nada num servidor que não controla. "Testar conexão" envia uma pergunta curta ao modelo escolhido (no máximo 64 tokens) e mostra a resposta; o Histórico guarda só os números. Portas verificadas nesta máquina: 11434, 1234, 8080, 8000, 5000, 5001, 1337, 4891.',
+          'The Reator checks these addresses every 15 s and never starts, stops, loads or unloads anything on a server it doesn\'t control. "Test connection" sends a short question to the chosen model (at most 64 tokens) and shows the answer; the History keeps only the numbers. Ports checked on this machine: 11434, 1234, 8080, 8000, 5000, 5001, 1337, 4891.',
+        )}
       </p>
     </section>
   );

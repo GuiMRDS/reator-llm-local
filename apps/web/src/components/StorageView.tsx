@@ -1,10 +1,11 @@
 import { useState } from "react";
-import type {
-  Action,
-  HostInfo,
-  Snapshot,
-  StorageModel,
-  StorageView as Storage,
+import {
+  tr,
+  type Action,
+  type HostInfo,
+  type Snapshot,
+  type StorageModel,
+  type StorageView as Storage,
 } from "@reator-llm-local/shared";
 import {
   REPO_PATTERN,
@@ -57,12 +58,18 @@ function DeleteDialog({
   const repoOk = !hasRepo || REPO_PATTERN.test(repo.trim());
   const command = hasRepo ? commandWithRepo(model, repo) : model.reinstall.command;
   return (
-    <Dialog title="Apagar do disco" label={model.modelId} onClose={onClose}>
+    <Dialog
+      title={tr("Apagar do disco", "Delete from disk")}
+      label={model.modelId}
+      onClose={onClose}
+    >
       <div className="sto-dlg">
         <p>{deleteSummary(model, runtime, host)}</p>
         {hasRepo && (
           <label className="cfg-field">
-            <span className="label">Repositório no Hugging Face</span>
+            <span className="label">
+              {tr("Repositório no Hugging Face", "Repository on Hugging Face")}
+            </span>
             <input
               value={repo}
               onChange={(e) => setRepo(e.target.value)}
@@ -71,22 +78,31 @@ function DeleteDialog({
             />
             <span className="sto-dim">
               {model.reinstall.guessed
-                ? "Palpite a partir do arquivo: confira antes de apagar."
-                : "Lido do arquivo."}{" "}
-              Fica guardado em Removidos com o comando abaixo.
+                ? tr(
+                    "Palpite a partir do arquivo: confira antes de apagar.",
+                    "A guess from the file: check it before deleting.",
+                  )
+                : tr("Lido do arquivo.", "Read from the file.")}{" "}
+              {tr(
+                "Fica guardado em Removidos com o comando abaixo.",
+                "It is kept in Removed with the command below.",
+              )}
             </span>
           </label>
         )}
         {command ? (
-          <CopyField label="Para baixar de novo" value={command} />
+          <CopyField label={tr("Para baixar de novo", "To download it again")} value={command} />
         ) : (
           <p className="sto-dim">
-            Não há como saber de onde este arquivo veio: anote a origem antes de apagar.
+            {tr(
+              "Não há como saber de onde este arquivo veio: anote a origem antes de apagar.",
+              "There is no way to know where this file came from: note its source before deleting.",
+            )}
           </p>
         )}
         <div className="sto-dlg-actions">
           <button className="btn sm" onClick={onClose}>
-            Cancelar
+            {tr("Cancelar", "Cancel")}
           </button>
           <button
             className="btn sm danger"
@@ -123,17 +139,18 @@ export function StorageView({
       <header className="view-head">
         <div>
           <span className="label">
-            {total.count} modelo{total.count === 1 ? "" : "s"} · {formatBytes(total.bytes)} no disco
+            {total.count} {tr("modelo", "model")}
+            {total.count === 1 ? "" : "s"} · {formatBytes(total.bytes)} {tr("no disco", "on disk")}
           </span>
-          <h2>Armazenamento</h2>
+          <h2>{tr("Armazenamento", "Storage")}</h2>
         </div>
         <button className="btn sm" onClick={onRefresh}>
-          Atualizar
+          {tr("Atualizar", "Refresh")}
         </button>
       </header>
 
       {!storage ? (
-        <p className="empty">Lendo os discos…</p>
+        <p className="empty">{tr("Lendo os discos…", "Reading the disks…")}</p>
       ) : (
         <>
           <div className="sto-drives">
@@ -156,13 +173,13 @@ export function StorageView({
                   </div>
                   <div className="sto-legend">
                     <span>
-                      <i className="m" /> Modelos
+                      <i className="m" /> {tr("Modelos", "Models")}
                     </span>
                     <span>
-                      <i className="o" /> Outros arquivos
+                      <i className="o" /> {tr("Outros arquivos", "Other files")}
                     </span>
                     <span>
-                      <i className="f" /> Livre
+                      <i className="f" /> {tr("Livre", "Free")}
                     </span>
                   </div>
                   {warn && (
@@ -188,7 +205,7 @@ export function StorageView({
                 className="btn sm"
                 onClick={() => onAction({ kind: "cancel", runtimeId: p.runtimeId })}
               >
-                Cancelar
+                {tr("Cancelar", "Cancel")}
               </button>
             </div>
           ))}
@@ -196,14 +213,24 @@ export function StorageView({
           <div className="sto-cols">
             <div className="table sto-models">
               <div className="hist-bar">
-                <span className="label">Modelos no disco</span>
-                <p>Do maior para o menor. Descarregue um modelo antes de apagar.</p>
+                <span className="label">{tr("Modelos no disco", "Models on disk")}</span>
+                <p>
+                  {tr(
+                    "Do maior para o menor. Descarregue um modelo antes de apagar.",
+                    "Largest first. Unload a model before deleting it.",
+                  )}
+                </p>
               </div>
               <div className="tbody">
                 {storage.models.length === 0 ? (
-                  <div className="empty">Nenhum modelo encontrado nos Runtimes.</div>
+                  <div className="empty">
+                    {tr(
+                      "Nenhum modelo encontrado nos Runtimes.",
+                      "No models found in the Runtimes.",
+                    )}
+                  </div>
                 ) : (
-                  <ul className="sto-list" aria-label="Modelos no disco">
+                  <ul className="sto-list" aria-label={tr("Modelos no disco", "Models on disk")}>
                     {storage.models.map((m) => (
                       <li key={`${m.runtimeId}/${m.modelId}`}>
                         <div className="sto-name">
@@ -219,17 +246,19 @@ export function StorageView({
                           {m.freedBytes !== null &&
                             m.sizeBytes !== null &&
                             m.freedBytes < m.sizeBytes * 0.95 && (
-                              <small>libera {formatBytes(m.freedBytes)}</small>
+                              <small>
+                                {tr("libera", "frees")} {formatBytes(m.freedBytes)}
+                              </small>
                             )}
                         </span>
                         <button
                           className="btn sm"
                           disabled={m.blocked !== null}
                           title={m.blocked ?? undefined}
-                          aria-label={`Apagar ${m.modelId}`}
+                          aria-label={tr(`Apagar ${m.modelId}`, `Delete ${m.modelId}`)}
                           onClick={() => setDeleting(m)}
                         >
-                          Apagar
+                          {tr("Apagar", "Delete")}
                         </button>
                       </li>
                     ))}
@@ -240,20 +269,29 @@ export function StorageView({
 
             <div className="table sto-removed">
               <div className="hist-bar">
-                <span className="label">Removidos</span>
+                <span className="label">{tr("Removidos", "Removed")}</span>
                 <p>
-                  Modelos que saíram do disco: recupere {fromTrash(host)}, baixe de novo ou copie o
-                  comando.
+                  {tr(
+                    "Modelos que saíram do disco: recupere",
+                    "Models that left the disk: recover them",
+                  )}{" "}
+                  {fromTrash(host)}
+                  {tr(
+                    ", baixe de novo ou copie o comando.",
+                    ", download them again or copy the command.",
+                  )}
                 </p>
               </div>
               <div className="tbody">
                 {storage.removed.length === 0 ? (
                   <div className="empty">
-                    Nada removido ainda. O que você apagar aqui, ou sumir dos Runtimes, aparece
-                    nesta lista.
+                    {tr(
+                      "Nada removido ainda. O que você apagar aqui, ou sumir dos Runtimes, aparece nesta lista.",
+                      "Nothing removed yet. What you delete here, or disappears from the Runtimes, shows up in this list.",
+                    )}
                   </div>
                 ) : (
-                  <ul className="sto-list sto-gone" aria-label="Removidos">
+                  <ul className="sto-list sto-gone" aria-label={tr("Removidos", "Removed")}>
                     {storage.removed.map((e) => {
                       return (
                         <li key={e.id}>
@@ -266,9 +304,17 @@ export function StorageView({
                             </span>
                           </div>
                           {e.reinstall.command ? (
-                            <CopyField label="Comando" value={e.reinstall.command} />
+                            <CopyField
+                              label={tr("Comando", "Command")}
+                              value={e.reinstall.command}
+                            />
                           ) : (
-                            <p className="sto-dim">Sem comando conhecido para baixar de novo.</p>
+                            <p className="sto-dim">
+                              {tr(
+                                "Sem comando conhecido para baixar de novo.",
+                                "No known command to download it again.",
+                              )}
+                            </p>
                           )}
                           <div className="sto-gone-actions">
                             <RecoverButton
@@ -279,10 +325,10 @@ export function StorageView({
                             />
                             <button
                               className="btn sm"
-                              aria-label={`Esquecer ${e.modelId}`}
+                              aria-label={tr(`Esquecer ${e.modelId}`, `Forget ${e.modelId}`)}
                               onClick={() => onForget(e.id)}
                             >
-                              Esquecer
+                              {tr("Esquecer", "Forget")}
                             </button>
                           </div>
                         </li>

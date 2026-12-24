@@ -2,12 +2,15 @@
  * The in-app update in the user's words (ADR-0018). Pure: unit-tested. Only the desktop app
  * has an updater; a browser tab on the same address shows none of this.
  */
-import type { SettingsView, UpdateStatus } from "@reator-llm-local/shared";
+import { tr, type SettingsView, type UpdateStatus } from "@reator-llm-local/shared";
 import { fmtNum } from "./present.ts";
 
 /** What the first question says is sent. It must stay exact: it is the app's only promise. */
-export const CONSENT_TEXT =
-  "O Reator pergunta ao GitHub Releases se há versão nova. O GitHub vê o seu endereço IP, como em qualquer site; nada sobre seus modelos, seu histórico ou sua máquina é enviado. Nada é baixado ou instalado sem um clique seu.";
+export const consentText = () =>
+  tr(
+    "O Reator pergunta ao GitHub Releases se há versão nova. O GitHub vê o seu endereço IP, como em qualquer site; nada sobre seus modelos, seu histórico ou sua máquina é enviado. Nada é baixado ou instalado sem um clique seu.",
+    "The Reator asks GitHub Releases whether there is a new version. GitHub sees your IP address, as on any site; nothing about your models, your history or your machine is sent. Nothing is downloaded or installed without a click of yours.",
+  );
 
 /** The first question shows until it is answered, and only in the desktop app. */
 export const needsConsent = (settings: SettingsView | null, inDesktop: boolean) =>
@@ -38,93 +41,136 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
     case "idle":
       return null;
     case "checking":
-      return { ...base, title: "Procurando atualização…", actions: [] };
+      return {
+        ...base,
+        title: tr("Procurando atualização…", "Checking for an update…"),
+        actions: [],
+      };
     case "latest":
       return {
         ...base,
-        title: `Você está na versão mais recente (${s.current}).`,
-        actions: [{ id: "dismiss", label: "Fechar" }],
+        title: tr(
+          `Você está na versão mais recente (${s.current}).`,
+          `You are on the latest version (${s.current}).`,
+        ),
+        actions: [{ id: "dismiss", label: tr("Fechar", "Close") }],
       };
     case "available": {
       const lines = (st.notes ?? "").split("\n").filter(Boolean);
       return {
         ...base,
-        title: `Versão ${st.version} disponível`,
+        title: tr(`Versão ${st.version} disponível`, `Version ${st.version} available`),
         body: s.pageOnly
-          ? `Você está na ${s.current}. Baixe a nova na página do release e instale por cima: seus dados continuam. O Reator não baixa nem instala nada sozinho aqui.`
+          ? tr(
+              `Você está na ${s.current}. Baixe a nova na página do release e instale por cima: seus dados continuam. O Reator não baixa nem instala nada sozinho aqui.`,
+              `You are on ${s.current}. Download the new one from the release page and install it over this one: your data stays. The Reator doesn't download or install anything by itself here.`,
+            )
           : s.portable
-            ? `Você usa a versão portátil (${s.current}): ela não se substitui. O novo arquivo vai para a pasta Downloads, conferido pelo SHA-256 do release.`
-            : `Você está na ${s.current}. O download é feito em segundo plano e conferido pelo SHA-512 do release; instalar é outro clique.`,
+            ? tr(
+                `Você usa a versão portátil (${s.current}): ela não se substitui. O novo arquivo vai para a pasta Downloads, conferido pelo SHA-256 do release.`,
+                `You are using the portable version (${s.current}): it doesn't replace itself. The new file goes to the Downloads folder, checked against the release's SHA-256.`,
+              )
+            : tr(
+                `Você está na ${s.current}. O download é feito em segundo plano e conferido pelo SHA-512 do release; instalar é outro clique.`,
+                `You are on ${s.current}. The download runs in the background and is checked against the release's SHA-512; installing is another click.`,
+              ),
         notes:
           lines.length > MAX_NOTES
-            ? [...lines.slice(0, MAX_NOTES), `… e mais ${fmtNum(lines.length - MAX_NOTES)}`]
+            ? [
+                ...lines.slice(0, MAX_NOTES),
+                tr(
+                  `… e mais ${fmtNum(lines.length - MAX_NOTES)}`,
+                  `… and ${fmtNum(lines.length - MAX_NOTES)} more`,
+                ),
+              ]
             : lines,
         actions: [
           {
             id: "download",
-            label: s.pageOnly ? "Abrir a página do release" : "Baixar",
+            label: s.pageOnly
+              ? tr("Abrir a página do release", "Open the release page")
+              : tr("Baixar", "Download"),
             primary: true,
           },
-          { id: "skip", label: "Agora não" },
+          { id: "skip", label: tr("Agora não", "Not now") },
         ],
       };
     }
     case "downloading":
       return {
         ...base,
-        title: `Baixando a versão ${st.version}…`,
+        title: tr(`Baixando a versão ${st.version}…`, `Downloading version ${st.version}…`),
         body: st.percent === null ? null : `${fmtNum(st.percent)}%`,
         progress: st.percent,
-        actions: [{ id: "cancel", label: "Cancelar" }],
+        actions: [{ id: "cancel", label: tr("Cancelar", "Cancel") }],
       };
     case "ready":
       return {
         ...base,
-        title: "Atualização pronta",
-        body: `A versão ${st.version} foi baixada e conferida. Reiniciar fecha o Reator, instala e abre de novo; os Runtimes e os modelos carregados continuam como estão.`,
+        title: tr("Atualização pronta", "Update ready"),
+        body: tr(
+          `A versão ${st.version} foi baixada e conferida. Reiniciar fecha o Reator, instala e abre de novo; os Runtimes e os modelos carregados continuam como estão.`,
+          `Version ${st.version} was downloaded and checked. Restarting closes the Reator, installs and opens it again; the Runtimes and the loaded models stay as they are.`,
+        ),
         actions: [
-          { id: "install", label: "Reiniciar e atualizar", primary: true },
-          { id: "dismiss", label: "Depois" },
+          {
+            id: "install",
+            label: tr("Reiniciar e atualizar", "Restart and update"),
+            primary: true,
+          },
+          { id: "dismiss", label: tr("Depois", "Later") },
         ],
       };
     case "waiting":
       return {
         ...base,
-        title: "Esperando para reiniciar",
-        body: `Esperando: ${st.reason}. A atualização começa sozinha quando terminar.`,
-        actions: [{ id: "later", label: "Depois" }],
+        title: tr("Esperando para reiniciar", "Waiting to restart"),
+        body: tr(
+          `Esperando: ${st.reason}. A atualização começa sozinha quando terminar.`,
+          `Waiting: ${st.reason}. The update starts by itself when it ends.`,
+        ),
+        actions: [{ id: "later", label: tr("Depois", "Later") }],
       };
     case "saved":
       return {
         ...base,
-        title: `Versão ${st.version} salva`,
-        body: `O arquivo foi conferido e está em ${st.file}. Feche este Reator e abra o novo quando quiser.`,
+        title: tr(`Versão ${st.version} salva`, `Version ${st.version} saved`),
+        body: tr(
+          `O arquivo foi conferido e está em ${st.file}. Feche este Reator e abra o novo quando quiser.`,
+          `The file was checked and is at ${st.file}. Close this Reator and open the new one whenever you like.`,
+        ),
         actions: [
-          { id: "openFolder", label: "Abrir pasta", primary: true },
-          { id: "dismiss", label: "Fechar" },
+          { id: "openFolder", label: tr("Abrir pasta", "Open folder"), primary: true },
+          { id: "dismiss", label: tr("Fechar", "Close") },
         ],
       };
     case "blocked":
       return {
         ...base,
         tone: "alert",
-        title: `A versão ${st.version} não foi instalada`,
+        title: tr(
+          `A versão ${st.version} não foi instalada`,
+          `Version ${st.version} wasn't installed`,
+        ),
         body: st.message,
         actions: [
-          { id: "openFolder", label: "Abrir pasta", primary: true },
-          { id: "install", label: "Tentar de novo" },
-          { id: "dismiss", label: "Fechar" },
+          { id: "openFolder", label: tr("Abrir pasta", "Open folder"), primary: true },
+          { id: "install", label: tr("Tentar de novo", "Try again") },
+          { id: "dismiss", label: tr("Fechar", "Close") },
         ],
       };
     case "error":
       return {
         ...base,
         tone: "alert",
-        title: st.retry === "check" ? "Não foi possível verificar" : "O download falhou",
+        title:
+          st.retry === "check"
+            ? tr("Não foi possível verificar", "Couldn't check")
+            : tr("O download falhou", "The download failed"),
         body: st.message,
         actions: [
-          { id: st.retry, label: "Tentar de novo", primary: true },
-          { id: "dismiss", label: "Fechar" },
+          { id: st.retry, label: tr("Tentar de novo", "Try again"), primary: true },
+          { id: "dismiss", label: tr("Fechar", "Close") },
         ],
       };
   }

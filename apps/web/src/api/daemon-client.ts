@@ -1,4 +1,5 @@
 import {
+  tr,
   Action,
   ActivityEvent,
   AssistantView,
@@ -135,13 +136,16 @@ async function* postTest(
     });
   } catch (err) {
     if (signal.aborted) throw err;
-    throw new DaemonError("network", "Sem conexão com o daemon.");
+    throw new DaemonError(
+      "network",
+      tr("Sem conexão com o daemon.", "No connection to the daemon."),
+    );
   }
   if (!res.ok) {
     const parsed = ApiError.safeParse(await res.json().catch(() => null));
     throw parsed.success
       ? new DaemonError(parsed.data.error, parsed.data.message)
-      : new DaemonError("action_failed", `Erro ${res.status}`);
+      : new DaemonError("action_failed", tr(`Erro ${res.status}`, `Error ${res.status}`));
   }
   yield* readTestStream(res);
 }
@@ -156,13 +160,16 @@ async function post(url: string, body: unknown): Promise<void> {
       body: JSON.stringify(body),
     });
   } catch {
-    throw new DaemonError("network", "Sem conexão com o daemon.");
+    throw new DaemonError(
+      "network",
+      tr("Sem conexão com o daemon.", "No connection to the daemon."),
+    );
   }
   if (res.ok) return;
   const parsed = ApiError.safeParse(await res.json().catch(() => null));
   throw parsed.success
     ? new DaemonError(parsed.data.error, parsed.data.message)
-    : new DaemonError("action_failed", `Erro ${res.status}`);
+    : new DaemonError("action_failed", tr(`Erro ${res.status}`, `Error ${res.status}`));
 }
 
 async function getStorage(baseUrl: string): Promise<StorageView> {
@@ -170,14 +177,17 @@ async function getStorage(baseUrl: string): Promise<StorageView> {
   try {
     res = await fetch(`${baseUrl}/api/storage`);
   } catch {
-    throw new DaemonError("network", "Sem conexão com o daemon.");
+    throw new DaemonError(
+      "network",
+      tr("Sem conexão com o daemon.", "No connection to the daemon."),
+    );
   }
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const parsed = ApiError.safeParse(body);
     throw parsed.success
       ? new DaemonError(parsed.data.error, parsed.data.message)
-      : new DaemonError("action_failed", `Erro ${res.status}`);
+      : new DaemonError("action_failed", tr(`Erro ${res.status}`, `Error ${res.status}`));
   }
   return StorageView.parse(body);
 }
@@ -190,14 +200,17 @@ async function getAssistant(baseUrl: string, q: AssistantQuery): Promise<Assista
   try {
     res = await fetch(`${baseUrl}/api/llamacpp/assistant?${qs.toString()}`);
   } catch {
-    throw new DaemonError("network", "Sem conexão com o daemon.");
+    throw new DaemonError(
+      "network",
+      tr("Sem conexão com o daemon.", "No connection to the daemon."),
+    );
   }
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const parsed = ApiError.safeParse(body);
     throw parsed.success
       ? new DaemonError(parsed.data.error, parsed.data.message)
-      : new DaemonError("action_failed", `Erro ${res.status}`);
+      : new DaemonError("action_failed", tr(`Erro ${res.status}`, `Error ${res.status}`));
   }
   return AssistantView.parse(body);
 }

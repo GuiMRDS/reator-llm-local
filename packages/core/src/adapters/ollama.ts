@@ -3,12 +3,12 @@ import { access, readdir, readFile, rename, unlink, writeFile } from "node:fs/pr
 import path from "node:path";
 import {
   OllamaModelName,
+  tr,
   type ModelKind,
   type ModelTestEvent,
   type ModelTestResult,
-  tr,
+  type RuntimeService,
 } from "@reator-llm-local/shared";
-import type { RuntimeService } from "@reator-llm-local/shared";
 import type { CommandRunner } from "../command-runner.ts";
 import { kvBytes } from "../assistant/plan.ts";
 import { readGgufSummary } from "../gguf/summary.ts";

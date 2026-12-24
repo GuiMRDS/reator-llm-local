@@ -1,8 +1,7 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import type { LlamaCppSettings } from "@reator-llm-local/shared";
+import { tr, type LlamaCppSettings } from "@reator-llm-local/shared";
 import { nameKey, pathKey } from "../../paths.ts";
-import { tr } from "@reator-llm-local/shared";
 
 /** The executable's file name on this platform. */
 export const llamaServerExe = (platform: NodeJS.Platform = process.platform) =>

@@ -1,3 +1,4 @@
+import { tr } from "@reator-llm-local/shared";
 /** Pure rules of the llama.cpp settings dialog (ADR-0014). */
 
 /**
@@ -23,13 +24,16 @@ export function addFolder(
   ignoreCase = true,
 ): { dirs: string[]; error: string | null } {
   const dir = cleanPath(input);
-  if (!dir) return { dirs, error: "Informe o caminho da pasta." };
+  if (!dir) return { dirs, error: tr("Informe o caminho da pasta.", "Give the folder's path.") };
   const key = (d: string) => {
     const k = d.replace(/[\\/]+$/, "");
     return ignoreCase ? k.toLowerCase() : k;
   };
   if (dirs.some((d) => key(d) === key(dir))) {
-    return { dirs, error: "Esta pasta já está na lista." };
+    return {
+      dirs,
+      error: tr("Esta pasta já está na lista.", "This folder is already in the list."),
+    };
   }
   return { dirs: [...dirs, dir], error: null };
 }

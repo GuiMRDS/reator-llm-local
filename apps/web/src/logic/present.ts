@@ -1,14 +1,33 @@
-import type { Model, ModelKind, RuntimeState, RuntimeView } from "@reator-llm-local/shared";
+import {
+  formatNumber,
+  tr,
+  type Model,
+  type ModelKind,
+  type RuntimeState,
+  type RuntimeView,
+} from "@reator-llm-local/shared";
 
 /** Pure presentation rules, shared by any visual design. */
 
 export const stateLabel: Record<RuntimeState, string> = {
-  not_installed: "Não instalado",
-  stopped: "Desligado",
-  starting: "Ligando…",
-  running: "Ligado",
-  stopping: "Desligando…",
-  error: "Erro",
+  get not_installed() {
+    return tr("Não instalado", "Not installed");
+  },
+  get stopped() {
+    return tr("Desligado", "Off");
+  },
+  get starting() {
+    return tr("Ligando…", "Starting…");
+  },
+  get running() {
+    return tr("Ligado", "On");
+  },
+  get stopping() {
+    return tr("Desligando…", "Stopping…");
+  },
+  get error() {
+    return tr("Erro", "Error");
+  },
 };
 
 export const kindLabel: Record<ModelKind, string> = {
@@ -66,8 +85,8 @@ export function modelControls(r: RuntimeView, m: Model): ModelControls {
     testHint: canTest
       ? null
       : m.loaded === null
-        ? "Carregue o modelo para testar."
-        : "Aguarde a operação em andamento.",
+        ? tr("Carregue o modelo para testar.", "Load the model to test it.")
+        : tr("Aguarde a operação em andamento.", "Wait for the operation in progress."),
     pending:
       p === "load" ? "loading" : p === "unload" ? "unloading" : p === "test" ? "testing" : null,
   };
@@ -88,12 +107,12 @@ export interface RowView {
 export function rowView(r: RuntimeView, m: Model, c = modelControls(r, m)): RowView {
   const memory =
     c.pending === "loading"
-      ? { text: "carregando…", busy: true, share: 0 }
+      ? { text: tr("carregando…", "loading…"), busy: true, share: 0 }
       : c.pending === "unloading"
-        ? { text: "descarregando…", busy: true, share: 0 }
+        ? { text: tr("descarregando…", "unloading…"), busy: true, share: 0 }
         : c.loaded
           ? {
-              text: c.pending === "testing" ? "testando…" : (memoryLabel(m) ?? ""),
+              text: c.pending === "testing" ? tr("testando…", "testing…") : (memoryLabel(m) ?? ""),
               busy: false,
               // Share of the GPU budget (8 GB card on the reference machine), never invisible.
               share: m.loaded?.totalBytes
@@ -105,31 +124,35 @@ export function rowView(r: RuntimeView, m: Model, c = modelControls(r, m)): RowV
   if (c.pending === "unloading") return { actions: [], hint: null, memory };
   if (c.loaded) return { actions: ["test", "unload"], hint: null, memory };
   if (r.state === "not_installed") {
-    return { actions: [], hint: `${r.displayName} não encontrado.`, memory };
+    return {
+      actions: [],
+      hint: tr(`${r.displayName} não encontrado.`, `${r.displayName} not found.`),
+      memory,
+    };
   }
   // llama.cpp loads while "Desligado": each model starts its own process.
   const reachable = r.processPerModel || r.state === "running" || r.state === "starting";
-  if (!reachable) return { actions: [], hint: `Ligue o ${r.displayName}.`, memory };
+  if (!reachable)
+    return {
+      actions: [],
+      hint: tr(`Ligue o ${r.displayName}.`, `Start ${r.displayName}.`),
+      memory,
+    };
   return { actions: ["load"], hint: null, memory };
 }
 
-/** "8.2B" → "8,2B": the decimal comma the rest of the screen uses. */
-const ptSize = (v: string) => v.replace(/^(\d+)\.(\d+)/, "$1,$2");
+/** "8.2B" → "8,2B" in Portuguese: the decimal comma the rest of the screen uses. */
+const localSize = (v: string) => tr(v.replace(/^(\d+)\.(\d+)/, "$1,$2"), v);
 
 /** The line under a model's name: "Ollama · qwen3 · 8,2B · Q4_K_M". */
 export function modelDetails(r: RuntimeView, m: Model): string {
-  return [r.displayName, m.family, m.parameterSize && ptSize(m.parameterSize), m.quantization]
+  return [r.displayName, m.family, m.parameterSize && localSize(m.parameterSize), m.quantization]
     .filter((x): x is string => Boolean(x))
     .join(" · ");
 }
 
-/** A number as Brazilians write it: "5,2", "164.716". */
-export function fmtNum(v: number, digits = 0): string {
-  return v.toLocaleString("pt-BR", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
-}
+/** A number as the app's language writes it: "5,2" and "164.716", or "5.2" and "164,716". */
+export const fmtNum = formatNumber;
 
 export function formatBytes(bytes: number | null): string {
   if (bytes === null) return "—";
@@ -147,11 +170,17 @@ export function memoryLabel(m: Model): string | null {
   const l = m.loaded;
   if (!l) return null;
   // The context it runs with, when the Runtime says (ADR-0017).
-  const ctx = l.contextLength ? ` · contexto ${fmtNum(l.contextLength)}` : "";
+  const ctx = l.contextLength
+    ? tr(` · contexto ${fmtNum(l.contextLength)}`, ` · context ${fmtNum(l.contextLength)}`)
+    : "";
   if (l.vramBytes !== null && l.ramBytes !== null) {
     return `${formatBytes(l.vramBytes)} VRAM · ${formatBytes(l.ramBytes)} RAM${ctx}`;
   }
-  return (l.totalBytes !== null ? formatBytes(l.totalBytes) : "memória não informada") + ctx;
+  return (
+    (l.totalBytes !== null
+      ? formatBytes(l.totalBytes)
+      : tr("memória não informada", "memory not reported")) + ctx
+  );
 }
 
 /** Bytes held by a Runtime's loaded instances. */

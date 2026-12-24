@@ -2,7 +2,12 @@ import { ActionCancelledError } from "../errors.ts";
 import { access, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { pathKey, samePath } from "../paths.ts";
-import type { ModelKind, ModelTestEvent, ModelTestResult } from "@reator-llm-local/shared";
+import {
+  tr,
+  type ModelKind,
+  type ModelTestEvent,
+  type ModelTestResult,
+} from "@reator-llm-local/shared";
 import type { CommandRunner } from "../command-runner.ts";
 import { kvBytes } from "../assistant/plan.ts";
 import type { ContextCost } from "../assistant/load-check.ts";
@@ -24,7 +29,6 @@ import type {
   ProviderStatus,
   RuntimeProvider,
 } from "../provider.ts";
-import { tr } from "@reator-llm-local/shared";
 
 export interface LmStudioProviderOptions {
   /** Default http://127.0.0.1:1234 */

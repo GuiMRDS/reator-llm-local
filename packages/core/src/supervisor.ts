@@ -3,20 +3,18 @@ import {
   MODEL_TEST_EMBED_TEXT,
   MODEL_TEST_MAX_TOKENS,
   OllamaModelName,
+  tr,
   type Action,
   type ModelTestEvent,
   type ModelTestResult,
   type ReinstallHint,
-  tr,
-} from "@reator-llm-local/shared";
-import type {
-  Model,
-  Notice,
-  PendingAction,
-  RuntimeService,
-  RuntimeState,
-  RuntimeView,
-  Snapshot,
+  type Model,
+  type Notice,
+  type PendingAction,
+  type RuntimeService,
+  type RuntimeState,
+  type RuntimeView,
+  type Snapshot,
 } from "@reator-llm-local/shared";
 import {
   ActionCancelledError,
@@ -437,7 +435,10 @@ export function createSupervisor(opts: SupervisorOptions): RuntimeSupervisor {
               ),
             );
     }
-    result ??= failedResult(testKind, "O teste terminou sem resultado.");
+    result ??= failedResult(
+      testKind,
+      tr("O teste terminou sem resultado.", "The test ended without a result."),
+    );
     if (signal.aborted && result.outcome !== "cancelled") {
       result = {
         ...result,

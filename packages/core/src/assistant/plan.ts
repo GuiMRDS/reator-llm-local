@@ -1,12 +1,13 @@
-import type {
-  DiskKind,
-  ExecutionProfile,
-  KvCacheType,
-  ProfileKind,
-  SpeedClass,
+import {
+  formatNumber,
+  tr,
+  type DiskKind,
+  type ExecutionProfile,
+  type KvCacheType,
+  type ProfileKind,
+  type SpeedClass,
 } from "@reator-llm-local/shared";
 import type { GgufSummary } from "../gguf/summary.ts";
-import { formatNumber, tr } from "@reator-llm-local/shared";
 
 /**
  * The Assistente de memória's estimate (ADR-0015): pure numbers from a GGUF summary and the

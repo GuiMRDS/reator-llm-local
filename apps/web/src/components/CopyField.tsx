@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { tr } from "@reator-llm-local/shared";
 
 /** One address with a copy button ("Copiado" for a moment after clicking). */
 export function CopyField({ label, value }: { label: string; value: string }) {
@@ -17,9 +18,9 @@ export function CopyField({ label, value }: { label: string; value: string }) {
         onClick={() => {
           void navigator.clipboard?.writeText(value).then(() => setCopied(true));
         }}
-        aria-label={`Copiar ${label}: ${value}`}
+        aria-label={tr(`Copiar ${label}: ${value}`, `Copy ${label}: ${value}`)}
       >
-        {copied ? "Copiado" : "Copiar"}
+        {copied ? tr("Copiado", "Copied") : tr("Copiar", "Copy")}
       </button>
     </div>
   );

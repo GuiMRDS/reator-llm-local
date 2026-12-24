@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { WINDOW_MS, type PerfGraph } from "../logic/performance.ts";
+import { tr } from "@reator-llm-local/shared";
 
 export interface PerfChartProps {
   graph: PerfGraph;
@@ -59,9 +60,13 @@ export function PerfChart({ graph, color, compact = false }: PerfChartProps) {
             className="pc-mode"
             aria-pressed={asTable}
             onClick={() => setAsTable((v) => !v)}
-            title={asTable ? "Ver como gráfico" : "Ver os valores em tabela"}
+            title={
+              asTable
+                ? tr("Ver como gráfico", "Show as a chart")
+                : tr("Ver os valores em tabela", "Show the values in a table")
+            }
           >
-            {asTable ? "Gráfico" : "Tabela"}
+            {asTable ? tr("Gráfico", "Chart") : tr("Tabela", "Table")}
           </button>
         </span>
       </div>
@@ -70,13 +75,16 @@ export function PerfChart({ graph, color, compact = false }: PerfChartProps) {
           className="pc-table"
           tabIndex={0}
           role="region"
-          aria-label={`${graph.title} em tabela`}
+          aria-label={tr(`${graph.title} em tabela`, `${graph.title} as a table`)}
         >
           <table>
-            <caption>{graph.title}, últimos 60 segundos</caption>
+            <caption>
+              {graph.title}
+              {tr(", últimos 60 segundos", ", last 60 seconds")}
+            </caption>
             <thead>
               <tr>
-                <th scope="col">Quando</th>
+                <th scope="col">{tr("Quando", "When")}</th>
                 {graph.series.map((s) => (
                   <th key={s.label} scope="col">
                     {s.label}
@@ -92,7 +100,9 @@ export function PerfChart({ graph, color, compact = false }: PerfChartProps) {
                   const secs = Math.round((end - p.t) / 1000);
                   return (
                     <tr key={p.t}>
-                      <th scope="row">{secs === 0 ? "agora" : `há ${secs} s`}</th>
+                      <th scope="row">
+                        {secs === 0 ? tr("agora", "now") : tr(`há ${secs} s`, `${secs} s ago`)}
+                      </th>
                       {graph.series.map((s) => {
                         const v = s.points[i]?.v ?? null;
                         return <td key={s.label}>{v === null ? "—" : graph.format(v)}</td>;
@@ -118,7 +128,10 @@ export function PerfChart({ graph, color, compact = false }: PerfChartProps) {
           }}
           onPointerLeave={() => setHover(null)}
           role="img"
-          aria-label={`${graph.title}, últimos 60 segundos${lastV === null ? "" : `, agora ${graph.format(lastV)}`}. Use o botão Tabela para ver os valores.`}
+          aria-label={tr(
+            `${graph.title}, últimos 60 segundos${lastV === null ? "" : `, agora ${graph.format(lastV)}`}. Use o botão Tabela para ver os valores.`,
+            `${graph.title}, last 60 seconds${lastV === null ? "" : `, now ${graph.format(lastV)}`}. Use the Table button to see the values.`,
+          )}
         >
           <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
             <defs>
@@ -162,8 +175,11 @@ export function PerfChart({ graph, color, compact = false }: PerfChartProps) {
             <div className="pc-tip" style={{ left: `${Math.min(84, Math.max(16, hx))}%` }}>
               <div className="pc-tip-time">
                 {Math.round((end - hp.t) / 1000) === 0
-                  ? "agora"
-                  : `há ${Math.round((end - hp.t) / 1000)} s`}
+                  ? tr("agora", "now")
+                  : tr(
+                      `há ${Math.round((end - hp.t) / 1000)} s`,
+                      `${Math.round((end - hp.t) / 1000)} s ago`,
+                    )}
               </div>
               {graph.series.map((s) => {
                 const v = s.points[hover!]?.v ?? null;
@@ -191,7 +207,7 @@ export function PerfChart({ graph, color, compact = false }: PerfChartProps) {
               ))}
             </span>
           )}
-          <span>agora</span>
+          <span>{tr("agora", "now")}</span>
         </div>
       )}
     </div>
