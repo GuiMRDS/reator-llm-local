@@ -1,5 +1,7 @@
 # Changelog
 
+[Português](CHANGELOG.pt-BR.md)
+
 Every change the user notices, by version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [Semantic Versioning](https://semver.org/). Each feature points to the decision (ADR) that explains it. Names of tabs and buttons are the ones on screen, in Portuguese, with the English in parentheses.
 
 ## [2.0.0] - 2026-12-22
