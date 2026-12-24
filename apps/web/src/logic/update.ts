@@ -2,7 +2,7 @@
  * The in-app update in the user's words (ADR-0018). Pure: unit-tested. Only the desktop app
  * has an updater; a browser tab on the same address shows none of this.
  */
-import { tr, type SettingsView, type UpdateStatus } from "@reator-llm-local/shared";
+import { language, tr, type SettingsView, type UpdateStatus } from "@reator-llm-local/shared";
 import { fmtNum } from "./present.ts";
 
 /** What the first question says is sent. It must stay exact: it is the app's only promise. */
@@ -33,6 +33,22 @@ export interface UpdateCard {
 
 const MAX_NOTES = 8;
 
+/**
+ * The release's notes in the app's language. scripts/release-notes.mjs writes Portuguese, then
+ * "English", then "SHA-256", each title on a line of its own; the hashes (whose
+ * table repeats "SHA-256") aren't what changed.
+ * Notes without those titles (older releases) come whole.
+ */
+export function notesLines(notes: string | null): string[] {
+  const lines = (notes ?? "").split("\n").filter(Boolean);
+  const hashes = lines.indexOf("SHA-256");
+  const changes = hashes < 0 ? lines : lines.slice(0, hashes);
+  const english = changes.indexOf("English");
+  if (english < 0) return changes;
+  const mine = language() === "en" ? changes.slice(english + 1) : changes.slice(0, english);
+  return mine.length > 0 ? mine : changes;
+}
+
 /** The card for the current step; null when there is nothing to show. */
 export function updateCard(s: UpdateStatus): UpdateCard | null {
   const st = s.state;
@@ -56,7 +72,7 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
         actions: [{ id: "dismiss", label: tr("Fechar", "Close") }],
       };
     case "available": {
-      const lines = (st.notes ?? "").split("\n").filter(Boolean);
+      const lines = notesLines(st.notes);
       return {
         ...base,
         title: tr(`Versão ${st.version} disponível`, `Version ${st.version} available`),
