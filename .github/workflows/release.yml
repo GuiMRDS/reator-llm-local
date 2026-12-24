@@ -2,8 +2,9 @@
 # packages and tests them on a clean machine (without Ollama, so a download outside this
 # repository can't hold a release back). Only when the three pass, one job writes the SHA-256 of
 # every file, creates a draft with the files, the Windows update feed (latest.yml and the
-# installer's .blockmap, ADR-0018), SHA256SUMS.txt and the notes from CHANGELOG.md (ADR-0007),
-# downloads them back to check, and makes the release public. No code signing yet.
+# installer's .blockmap, ADR-0018), SHA256SUMS.txt and the notes in Portuguese and English
+# (scripts/release-notes.mjs, ADR-0007), downloads them back to check, and makes the release
+# public. No code signing yet.
 name: Release
 
 on:
@@ -157,24 +158,7 @@ jobs:
           sha256sum "${files[@]}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
           cd ..
-          node -e '
-            const fs = require("fs");
-            const v = process.env.VERSION;
-            const log = fs.readFileSync("CHANGELOG.md", "utf8");
-            const start = log.indexOf(`## [${v}]`);
-            if (start < 0) { console.error(`CHANGELOG.md has no section for ${v}`); process.exit(1); }
-            const rest = log.slice(start).split("\n").slice(1).join("\n");
-            const end = rest.search(/^## \[|^\[[^\]]+\]: /m);
-            const body = (end < 0 ? rest : rest.slice(0, end)).trim();
-            const sums = fs.readFileSync("release/SHA256SUMS.txt", "utf8").trim().split("\n")
-              .map((l) => { const [h, f] = l.split(/\s+\*?/); return `| \`${f}\` | \`${h}\` |`; });
-            fs.writeFileSync("release-notes.md", [
-              body, "",
-              "### SHA-256", "",
-              "| File | SHA-256 |", "| --- | --- |", ...sums, "",
-              "Check with `Get-FileHash <file>` in PowerShell, `sha256sum <file>` on Linux or `shasum -a 256 <file>` on macOS. The app isn\u2019t signed yet: see \"Download\" in the README.",
-            ].join("\n"));
-          '
+          node scripts/release-notes.mjs "$VERSION" release/SHA256SUMS.txt > release-notes.md
           cat release-notes.md
       # A draft first: the files are downloaded back from the Release and checked against
       # SHA256SUMS.txt, and only then is it made public. A failed check leaves only the draft.

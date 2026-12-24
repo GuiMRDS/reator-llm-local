@@ -18,7 +18,7 @@ Painel local (web + desktop) para ver e controlar os runtimes de IA instalados n
 A documentação do projeto fica em inglês; este guia existe nos dois idiomas.
 
 - Documentação: [docs/](docs/README.md) — arquitetura e decisões (ADRs)
-- Novidades: [CHANGELOG.md](CHANGELOG.md) · próximos passos: [docs/ROADMAP.md](docs/ROADMAP.md)
+- Novidades: [CHANGELOG.pt-BR.md](CHANGELOG.pt-BR.md) · próximos passos: [docs/ROADMAP.md](docs/ROADMAP.md)
 - Vocabulário: [GLOSSARY.md](GLOSSARY.md)
 - Para agentes de código (Claude, Codex, Cursor…): [AGENTS.md](AGENTS.md) — regras, convenções e armadilhas
 - Design system (Reator): [design/reator/design-system.html](design/reator/design-system.html) — abra no navegador
