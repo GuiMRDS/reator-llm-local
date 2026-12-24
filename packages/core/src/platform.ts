@@ -8,6 +8,7 @@ import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import type { HostInfo } from "@reator-llm-local/shared";
 import { caseInsensitivePaths } from "./paths.ts";
+import { tr } from "@reator-llm-local/shared";
 
 export type OsId = "windows" | "linux" | "macos";
 
@@ -56,14 +57,32 @@ const readdirSafe = (dir: string) => {
 };
 
 const WINDOWS_HOST: HostInfo = {
-  trash: { name: "Lixeira", gender: "f", of: "do Windows" },
+  trash: {
+    get name() {
+      return tr("Lixeira", "Recycle Bin");
+    },
+    gender: "f",
+    get of() {
+      return tr("do Windows", "Windows");
+    },
+  },
   llamacpp: {
     install: "winget install ggml.llamacpp",
-    searchHint: "vazio = procurar no PATH e na pasta do winget",
+    get searchHint() {
+      return tr(
+        "vazio = procurar no PATH e na pasta do winget",
+        "empty = look in the PATH and in the winget folder",
+      );
+    },
     signedBuild: {
-      note: "Se o Windows bloquear o build (Controle Inteligente de Aplicativos), aponte um build assinado, como o do LM Studio:",
+      get note() {
+        return tr(
+          "Se o Windows bloquear o build (Controle Inteligente de Aplicativos), aponte um build assinado, como o do LM Studio:",
+          "If Windows blocks the build (Smart App Control), point to a signed one, such as LM Studio's:",
+        );
+      },
       example:
-        "%USERPROFILE%\\.lmstudio\\extensions\\backends\\llama.cpp-win-x86_64-vulkan-avx2-<versão>\\llama-server.exe",
+        "%USERPROFILE%\\.lmstudio\\extensions\\backends\\llama.cpp-win-x86_64-vulkan-avx2-<version>\\llama-server.exe",
     },
   },
   claudeDesktopConfig: "%APPDATA%\\Claude\\claude_desktop_config.json",
@@ -71,10 +90,21 @@ const WINDOWS_HOST: HostInfo = {
 };
 
 const LINUX_HOST: HostInfo = {
-  trash: { name: "Lixeira", gender: "f", of: null },
+  trash: {
+    get name() {
+      return tr("Lixeira", "Trash");
+    },
+    gender: "f",
+    of: null,
+  },
   llamacpp: {
     install: "brew install llama.cpp",
-    searchHint: "vazio = procurar no PATH e no Homebrew",
+    get searchHint() {
+      return tr(
+        "vazio = procurar no PATH e no Homebrew",
+        "empty = look in the PATH and in Homebrew",
+      );
+    },
     signedBuild: null,
   },
   // Claude Desktop has no Linux version.
@@ -83,10 +113,23 @@ const LINUX_HOST: HostInfo = {
 };
 
 const MACOS_HOST: HostInfo = {
-  trash: { name: "Lixo", gender: "m", of: "do macOS" },
+  trash: {
+    get name() {
+      return tr("Lixo", "Trash");
+    },
+    gender: "m",
+    get of() {
+      return tr("do macOS", "macOS");
+    },
+  },
   llamacpp: {
     install: "brew install llama.cpp",
-    searchHint: "vazio = procurar no PATH e no Homebrew",
+    get searchHint() {
+      return tr(
+        "vazio = procurar no PATH e no Homebrew",
+        "empty = look in the PATH and in Homebrew",
+      );
+    },
     signedBuild: null,
   },
   claudeDesktopConfig: "~/Library/Application Support/Claude/claude_desktop_config.json",

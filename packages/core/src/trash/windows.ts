@@ -2,6 +2,7 @@
 import { execFile } from "node:child_process";
 import { listRecycled, restoreRecycled } from "../recycle-bin.ts";
 import type { Trash } from "./trash.ts";
+import { tr } from "@reator-llm-local/shared";
 
 /** Sends each file in $env:REATOR_RECYCLE (JSON array) to the Recycle Bin; prints errors. */
 const RECYCLER = String.raw`
@@ -45,9 +46,15 @@ export function createWindowsTrash(): Trash {
       try {
         parsed = JSON.parse(out) as typeof parsed;
       } catch {
-        parsed = { error: out || "a Lixeira não respondeu" };
+        parsed = { error: out || tr("a Lixeira não respondeu", "the Recycle Bin didn't answer") };
       }
-      if (!parsed.ok) throw new Error(`Não foi possível mover para a Lixeira: ${parsed.error}`);
+      if (!parsed.ok)
+        throw new Error(
+          tr(
+            `Não foi possível mover para a Lixeira: ${parsed.error}`,
+            `Couldn't move to the Recycle Bin: ${parsed.error}`,
+          ),
+        );
     },
     recycled: (dirs) => listRecycled(dirs),
     unrecycle: (files) => restoreRecycled(files),

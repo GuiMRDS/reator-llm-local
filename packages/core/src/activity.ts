@@ -9,6 +9,8 @@ import {
   type RuntimeState,
   type RuntimeUsage,
   type RuntimeView,
+  formatNumber,
+  tr,
 } from "@reator-llm-local/shared";
 import { LIXEIRA, ofTrash, type TrashWords } from "./trash/index.ts";
 
@@ -24,16 +26,16 @@ export interface ActivityChange {
   bytes?: number | null;
 }
 
-const stateVerb: Partial<Record<RuntimeState, string>> = {
-  starting: "ligando",
-  running: "ligado",
-  stopping: "desligando",
-  stopped: "desligado",
-  error: "em erro",
-};
+const stateVerbs = (): Partial<Record<RuntimeState, string>> => ({
+  starting: tr("ligando", "starting"),
+  running: tr("ligado", "on"),
+  stopping: tr("desligando", "stopping"),
+  stopped: tr("desligado", "off"),
+  error: tr("em erro", "in error"),
+});
 
 function gb(bytes: number | null): string {
-  if (bytes === null) return "tamanho não informado";
+  if (bytes === null) return tr("tamanho não informado", "size not reported");
   const units = ["B", "KB", "MB", "GB", "TB"];
   let v = bytes;
   let i = 0;
@@ -42,12 +44,7 @@ function gb(bytes: number | null): string {
     i++;
   }
   const digits = v >= 10 || i === 0 ? 0 : 1;
-  // pt-BR, like the rest of the UI: "5,2 GB".
-  const n = v.toLocaleString("pt-BR", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
-  return `${n} ${units[i]}`;
+  return `${num(v, digits)} ${units[i]}`;
 }
 
 const modelInfo = (
@@ -59,9 +56,8 @@ const modelInfo = (
   kind: m.kind,
 });
 
-/** "42,5": pt-BR, like the rest of the UI. */
-const num = (v: number, digits = 0) =>
-  v.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+/** "42,5" or "42.5", as the current language writes it (ADR-0023). */
+const num = formatNumber;
 
 /** A finished Teste de modelo, as the Histórico keeps it: numbers only, never text. */
 export interface TestRecord {
@@ -90,19 +86,19 @@ export function testChange(r: TestRecord): Omit<ActivityEvent, "id" | "at"> | nu
   };
   const what =
     result.outcome === "failed"
-      ? "teste falhou"
+      ? tr("teste falhou", "test failed")
       : result.testKind === "embedding" && result.dimensions !== null
-        ? `${num(result.dimensions)} dimensões`
+        ? tr(`${num(result.dimensions)} dimensões`, `${num(result.dimensions)} dimensions`)
         : result.tokensPerSecond !== null
           ? `${result.estimated ? "≈ " : ""}${num(result.tokensPerSecond, 1)} tokens/s`
-          : "respondeu";
+          : tr("respondeu", "answered");
   return {
     kind: "tested",
     runtimeId: r.runtimeId,
     ...(r.server ? { server: r.server } : {}),
     modelId: r.modelId,
     ...(r.model ? { model: modelInfo(r.model) } : {}),
-    text: `${r.modelId} testado · ${what}`,
+    text: tr(`${r.modelId} testado · ${what}`, `${r.modelId} tested · ${what}`),
     durationMs: result.totalMs,
     test: summary,
   };
@@ -111,20 +107,22 @@ export function testChange(r: TestRecord): Omit<ActivityEvent, "id" | "at"> | nu
 /** Calls of one client this close together become one "queried" event (ADR-0011). */
 export const QUERY_GROUP_MS = 10 * 60_000;
 export const CLIENT_NAME_MAX = 64;
-export const UNKNOWN_CLIENT = "Cliente desconhecido";
+export const unknownClient = () => tr("Cliente desconhecido", "Unknown client");
 
 /** The name an MCP client gave itself, safe to show: no control characters, 64 at most. */
 export function sanitizeClientName(raw: unknown): string {
-  if (typeof raw !== "string") return UNKNOWN_CLIENT;
+  if (typeof raw !== "string") return unknownClient();
   // eslint-disable-next-line no-control-regex
   const clean = raw.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim();
-  return clean ? clean.slice(0, CLIENT_NAME_MAX) : UNKNOWN_CLIENT;
+  return clean ? clean.slice(0, CLIENT_NAME_MAX) : unknownClient();
 }
 
 /** "Claude Code consultou via MCP · get_status, list_models · 7 chamadas". */
 export function queryText(mcp: NonNullable<ActivityEvent["mcp"]>): string {
-  const calls = `${num(mcp.calls)} chamada${mcp.calls === 1 ? "" : "s"}`;
-  return `${mcp.client} consultou via MCP · ${mcp.tools.join(", ")} · ${calls}`;
+  const s = mcp.calls === 1 ? "" : "s";
+  const calls = tr(`${num(mcp.calls)} chamada${s}`, `${num(mcp.calls)} call${s}`);
+  const verb = tr("consultou via MCP", "queried via MCP");
+  return `${mcp.client} ${verb} · ${mcp.tools.join(", ")} · ${calls}`;
 }
 
 /** One MCP call: who (the name from its `initialize`) and which tool or resource. */
@@ -164,12 +162,12 @@ export function diskChange(
 ): Omit<ActivityEvent, "id" | "at"> {
   const what =
     r.kind === "deleted"
-      ? "apagado do disco"
+      ? tr("apagado do disco", "deleted from the disk")
       : r.kind === "recovered" && r.how === "recycle"
-        ? `recuperado ${ofTrash(trash)}`
+        ? tr(`recuperado ${ofTrash(trash)}`, `recovered ${ofTrash(trash)}`)
         : r.kind === "recovered" && r.how === "download"
-          ? "baixado de novo do Hugging Face"
-          : "baixado de novo";
+          ? tr("baixado de novo do Hugging Face", "downloaded again from Hugging Face")
+          : tr("baixado de novo", "downloaded again");
   return {
     kind: r.kind,
     runtimeId: r.runtimeId,
@@ -181,16 +179,17 @@ export function diskChange(
 }
 
 /** "Claude Code pediu: carregar qwen3:8b". */
-export const agentActionText = (client: string, action: string) => `${client} pediu: ${action}`;
+export const agentActionText = (client: string, action: string) =>
+  tr(`${client} pediu: ${action}`, `${client} asked: ${action}`);
 
-/** What changed between two snapshots, in plain Portuguese. */
+/** What changed between two snapshots, in the user's words. */
 export function diffRuntimes(prev: RuntimeView[] | null, next: RuntimeView[]): ActivityChange[] {
   if (!prev) return [];
   const out: ActivityChange[] = [];
   for (const r of next) {
     const p = prev.find((x) => x.id === r.id);
     if (!p) continue;
-    const verb = stateVerb[r.state];
+    const verb = stateVerbs()[r.state];
     if (p.state !== r.state && verb) {
       out.push({
         kind: r.state as ActivityKind,
@@ -198,7 +197,7 @@ export function diffRuntimes(prev: RuntimeView[] | null, next: RuntimeView[]): A
         // starting → stopped only happens when the user cancels (a failed start ends in error).
         text:
           p.state === "starting" && r.state === "stopped"
-            ? `${r.displayName}: inicialização cancelada`
+            ? tr(`${r.displayName}: inicialização cancelada`, `${r.displayName}: start cancelled`)
             : `${r.displayName} ${verb}`,
       });
     }
@@ -209,22 +208,33 @@ export function diffRuntimes(prev: RuntimeView[] | null, next: RuntimeView[]): A
       const loadingNow = r.pendingAction?.kind === "load" && r.pendingAction.modelId === m.id;
       const loadingBefore = p.pendingAction?.kind === "load" && p.pendingAction.modelId === m.id;
       if (loadingNow && !loadingBefore) {
-        out.push({ ...base, kind: "loading", text: `carregando ${m.id}` });
+        out.push({ ...base, kind: "loading", text: tr(`carregando ${m.id}`, `loading ${m.id}`) });
       }
       if (!pm.loaded && m.loaded) {
         out.push({
           ...base,
           kind: "loaded",
-          text: `${m.id} carregado · ${gb(m.loaded.totalBytes)}`,
+          text: tr(
+            `${m.id} carregado · ${gb(m.loaded.totalBytes)}`,
+            `${m.id} loaded · ${gb(m.loaded.totalBytes)}`,
+          ),
           bytes: m.loaded.totalBytes,
         });
       }
       if (pm.loaded && !m.loaded) {
-        out.push({ ...base, kind: "unloaded", text: `${m.id} saiu da memória` });
+        out.push({
+          ...base,
+          kind: "unloaded",
+          text: tr(`${m.id} saiu da memória`, `${m.id} left memory`),
+        });
       }
       // The load ended without the model in memory: cancelled by the user, or it failed.
       if (loadingBefore && !loadingNow && !pm.loaded && !m.loaded) {
-        out.push({ ...base, kind: "unloaded", text: `carregamento de ${m.id} interrompido` });
+        out.push({
+          ...base,
+          kind: "unloaded",
+          text: tr(`carregamento de ${m.id} interrompido`, `loading of ${m.id} interrupted`),
+        });
       }
     }
   }

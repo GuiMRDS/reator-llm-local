@@ -2,7 +2,7 @@ export { OllamaProvider, type OllamaProviderOptions } from "./ollama.ts";
 export { LmStudioProvider, type LmStudioProviderOptions } from "./lmstudio.ts";
 export {
   LlamaCppProvider,
-  BLOCKED_MESSAGE as LLAMACPP_BLOCKED_MESSAGE,
+  blockedMessage as llamaCppBlockedMessage,
   explainFailure as explainLlamaServerFailure,
   type LlamaCppProviderOptions,
   type LlamaCppConfig,

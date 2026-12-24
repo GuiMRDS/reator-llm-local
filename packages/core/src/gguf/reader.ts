@@ -1,5 +1,6 @@
 import { open, type FileHandle } from "node:fs/promises";
 import path from "node:path";
+import { tr } from "@reator-llm-local/shared";
 
 /**
  * Reads the header of a GGUF file (metadata and tensor list) without touching the weights.
@@ -93,11 +94,13 @@ class Cursor {
   private async ensure(n: number): Promise<void> {
     const have = this.bufStart + this.buf.length - this.pos;
     if (have >= n) return;
-    if (this.pos + n > this.size) throw new GgufFormatError(this.file, "cabeçalho truncado");
+    if (this.pos + n > this.size)
+      throw new GgufFormatError(this.file, tr("cabeçalho truncado", "truncated header"));
     const len = Math.min(Math.max(n, CHUNK), this.size - this.pos);
     const next = Buffer.alloc(len);
     const { bytesRead } = await this.fh.read(next, 0, len, this.pos);
-    if (bytesRead < n) throw new GgufFormatError(this.file, "cabeçalho truncado");
+    if (bytesRead < n)
+      throw new GgufFormatError(this.file, tr("cabeçalho truncado", "truncated header"));
     this.buf = next.subarray(0, bytesRead);
     this.bufStart = this.pos;
   }
@@ -128,7 +131,11 @@ class Cursor {
 
   async string(): Promise<string> {
     const n = await this.u64();
-    if (n > MAX_STRING) throw new GgufFormatError(this.file, "texto grande demais no cabeçalho");
+    if (n > MAX_STRING)
+      throw new GgufFormatError(
+        this.file,
+        tr("texto grande demais no cabeçalho", "text too long in the header"),
+      );
     return (await this.take(n)).toString("utf8");
   }
 
@@ -138,14 +145,18 @@ class Cursor {
       this.pos += n;
       return;
     }
-    if (this.pos + n > this.size) throw new GgufFormatError(this.file, "cabeçalho truncado");
+    if (this.pos + n > this.size)
+      throw new GgufFormatError(this.file, tr("cabeçalho truncado", "truncated header"));
     this.pos += n;
   }
 
   async scalar(type: number): Promise<GgufValue> {
     const size = FIXED_SIZE[type];
     if (size === undefined)
-      throw new GgufFormatError(this.file, `tipo de valor desconhecido ${type}`);
+      throw new GgufFormatError(
+        this.file,
+        tr(`tipo de valor desconhecido ${type}`, `unknown value type ${type}`),
+      );
     const b = await this.take(size);
     switch (type) {
       case T.U8:
@@ -207,13 +218,19 @@ class Cursor {
       if (itemType === T.Str) {
         const len = await this.u64();
         if (len > MAX_STRING)
-          throw new GgufFormatError(this.file, "texto grande demais no cabeçalho");
+          throw new GgufFormatError(
+            this.file,
+            tr("texto grande demais no cabeçalho", "text too long in the header"),
+          );
         this.skip(len);
       } else if (itemType === T.Arr) {
         const inner = await this.u32();
         await this.skipItems(inner, await this.count("itens"));
       } else {
-        throw new GgufFormatError(this.file, `tipo de valor desconhecido ${itemType}`);
+        throw new GgufFormatError(
+          this.file,
+          tr(`tipo de valor desconhecido ${itemType}`, `unknown value type ${itemType}`),
+        );
       }
     }
   }
@@ -225,10 +242,13 @@ export async function readGgufHeader(file: string): Promise<GgufHeader> {
     const { size } = await fh.stat();
     const c = new Cursor(fh, file, size);
     if (size < 24 || (await c.u32()) !== MAGIC)
-      throw new GgufFormatError(file, "não é um arquivo GGUF");
+      throw new GgufFormatError(file, tr("não é um arquivo GGUF", "not a GGUF file"));
     const version = await c.u32();
     if (version !== 2 && version !== 3)
-      throw new GgufFormatError(file, `versão GGUF ${version} não suportada`);
+      throw new GgufFormatError(
+        file,
+        tr(`versão GGUF ${version} não suportada`, `GGUF version ${version} isn't supported`),
+      );
     const tensorCount = await c.count("tensores");
     const kvCount = await c.count("metadados");
 
@@ -244,7 +264,10 @@ export async function readGgufHeader(file: string): Promise<GgufHeader> {
       const name = await c.string();
       const nDims = await c.u32();
       if (nDims > MAX_DIMS)
-        throw new GgufFormatError(file, `tensor ${name} com ${nDims} dimensões`);
+        throw new GgufFormatError(
+          file,
+          tr(`tensor ${name} com ${nDims} dimensões`, `tensor ${name} with ${nDims} dimensions`),
+        );
       const dims: number[] = [];
       for (let d = 0; d < nDims; d++) dims.push(await c.u64());
       const type = await c.u32();
@@ -256,7 +279,7 @@ export async function readGgufHeader(file: string): Promise<GgufHeader> {
     const alignment = typeof alignRaw === "number" && alignRaw > 0 ? alignRaw : DEFAULT_ALIGNMENT;
     const dataOffset = Math.ceil(c.pos / alignment) * alignment;
     const dataSize = size - dataOffset;
-    if (dataSize < 0) throw new GgufFormatError(file, "cabeçalho truncado");
+    if (dataSize < 0) throw new GgufFormatError(file, tr("cabeçalho truncado", "truncated header"));
 
     // Sizes from the distance to the next tensor: exact for every ggml type, known or not.
     const byOffset = raw
@@ -267,7 +290,7 @@ export async function readGgufHeader(file: string): Promise<GgufHeader> {
       const end = k + 1 < byOffset.length ? byOffset[k + 1]!.offset : dataSize;
       const cur = byOffset[k]!;
       if (cur.offset > dataSize || end < cur.offset)
-        throw new GgufFormatError(file, "tensor fora do arquivo");
+        throw new GgufFormatError(file, tr("tensor fora do arquivo", "tensor outside the file"));
       sizes[cur.i] = end - cur.offset;
     }
     return {

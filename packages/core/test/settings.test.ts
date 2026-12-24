@@ -18,7 +18,14 @@ describe("settings.json (ADR-0011)", () => {
   const LC = { serverPath: null, modelDirs: [] };
   const CTX = { ollama: null, lmstudio: null };
   const UPD = { check: null, skipped: null };
-  const OFF = { mcp: { level: "off" }, gateway: GW_OFF, llamacpp: LC, context: CTX, updates: UPD };
+  const OFF = {
+    mcp: { level: "off" },
+    gateway: GW_OFF,
+    llamacpp: LC,
+    context: CTX,
+    updates: UPD,
+    language: null,
+  };
 
   it("starts with the MCP off when there is no file or it is broken", async () => {
     const f = await file();
@@ -38,6 +45,7 @@ describe("settings.json (ADR-0011)", () => {
       llamacpp: LC,
       context: CTX,
       updates: UPD,
+      language: null,
     });
     await writeFile(f, JSON.stringify({ mcp: { enabled: false } }));
     expect(await createFileSettingsStore(f).load()).toEqual(OFF);
@@ -51,6 +59,7 @@ describe("settings.json (ADR-0011)", () => {
       llamacpp: { serverPath: null, modelDirs: [] },
       context: { ollama: 8192, lmstudio: null },
       updates: { check: "auto" as const, skipped: "1.1.1" },
+      language: "en" as const,
     };
     await createFileSettingsStore(f).save(saved);
     expect(JSON.parse(await readFile(f, "utf8"))).toEqual(saved);
@@ -61,6 +70,7 @@ describe("settings.json (ADR-0011)", () => {
       llamacpp: LC,
       context: CTX,
       updates: UPD,
+      language: null,
     });
   });
 });

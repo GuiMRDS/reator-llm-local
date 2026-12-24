@@ -5,6 +5,7 @@ import {
   type LocalServer,
   type ModelTestEvent,
   type ServerApi,
+  tr,
 } from "@reator-llm-local/shared";
 import { ActionCancelledError, conflict, notAllowed, notFound } from "./errors.ts";
 import {
@@ -183,13 +184,19 @@ async function* testServer(
   clock: TestClock | undefined,
 ): AsyncGenerator<ModelTestEvent> {
   const opts = { prompt: input.prompt, maxTokens: MODEL_TEST_MAX_TOKENS, signal };
-  const notInMemory = "O modelo não está na memória deste servidor.";
+  const notInMemory = tr(
+    "O modelo não está na memória deste servidor.",
+    "The model isn't in this server's memory.",
+  );
   if (server.apis.includes("ollama")) {
     let keepAlive: number | null;
     try {
       keepAlive = await ollamaKeepAlive(server.url, input.modelId);
     } catch {
-      yield { type: "result", result: failedResult("chat", "O servidor não respondeu.") };
+      yield {
+        type: "result",
+        result: failedResult("chat", tr("O servidor não respondeu.", "The server didn't answer.")),
+      };
       return;
     }
     if (keepAlive === null) {
@@ -303,7 +310,10 @@ export function createServerDirectory(opts: ServerDirectoryOptions = {}): Server
       const url = normalizeServerUrl(input);
       if (!url)
         throw new InvalidServerUrlError(
-          "Endereço inválido. Use algo como http://192.168.0.50:11434",
+          tr(
+            "Endereço inválido. Use algo como http://192.168.0.50:11434",
+            "Invalid address. Use something like http://192.168.0.50:11434",
+          ),
         );
       if (!manual.includes(url)) {
         manual = [...manual, url];
@@ -324,12 +334,30 @@ export function createServerDirectory(opts: ServerDirectoryOptions = {}): Server
     test(input, signal) {
       const url = normalizeServerUrl(input.url) ?? input.url;
       const server = servers.find((s) => s.url === url);
-      if (!server) throw notFound("Este endereço não está na lista de servidores.");
-      if (!server.online) throw notAllowed("O servidor não está respondendo.");
+      if (!server)
+        throw notFound(
+          tr(
+            "Este endereço não está na lista de servidores.",
+            "This address isn't in the list of servers.",
+          ),
+        );
+      if (!server.online)
+        throw notAllowed(tr("O servidor não está respondendo.", "The server isn't answering."));
       if (!server.models.includes(input.modelId)) {
-        throw notFound(`Modelo desconhecido neste servidor: ${input.modelId}`);
+        throw notFound(
+          tr(
+            `Modelo desconhecido neste servidor: ${input.modelId}`,
+            `Unknown model on this server: ${input.modelId}`,
+          ),
+        );
       }
-      if (testing.has(url)) throw conflict("Já existe um teste em andamento neste servidor.");
+      if (testing.has(url))
+        throw conflict(
+          tr(
+            "Já existe um teste em andamento neste servidor.",
+            "A test is already running on this server.",
+          ),
+        );
       testing.add(url);
       const inner = testServer(server, input, signal, opts.testClock);
       return (async function* () {
@@ -337,7 +365,7 @@ export function createServerDirectory(opts: ServerDirectoryOptions = {}): Server
           yield* inner;
         } catch (err) {
           if (!(err instanceof ActionCancelledError)) throw err;
-          const result = failedResult("chat", "Teste cancelado.");
+          const result = failedResult("chat", tr("Teste cancelado.", "Test cancelled."));
           yield { type: "result", result: { ...result, outcome: "cancelled" } };
         } finally {
           await inner.return(undefined).catch(() => {});

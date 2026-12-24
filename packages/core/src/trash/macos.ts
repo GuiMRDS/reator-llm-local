@@ -17,6 +17,7 @@ import {
   seenFrom,
   type Trash,
 } from "./trash.ts";
+import { tr } from "@reator-llm-local/shared";
 
 const Entry = z.object({
   original: z.string(),
@@ -55,8 +56,15 @@ export function trashItem(file: string): Promise<string> {
         const went = stdout.replace(/\n$/, "");
         if (!err && went.startsWith("/")) return resolve(went);
         const why =
-          stderr.trim() || (err?.signal ? `osascript: ${err.signal}` : "o sistema não respondeu");
-        reject(new Error(`Não foi possível mover para o Lixo: ${why}`));
+          stderr.trim() ||
+          (err?.signal
+            ? `osascript: ${err.signal}`
+            : tr("o sistema não respondeu", "the system didn't answer"));
+        reject(
+          new Error(
+            tr(`Não foi possível mover para o Lixo: ${why}`, `Couldn't move to the Trash: ${why}`),
+          ),
+        );
       },
     );
   });
@@ -148,7 +156,12 @@ export function createMacTrash(o: MacTrashOptions): Trash {
       for (const f of files) {
         // Only what the Reator itself put there.
         if (!known.has(f.binPath) || !f.original.toLowerCase().endsWith(".gguf"))
-          throw new Error(`Não é um arquivo de modelo do Lixo: ${f.original}`);
+          throw new Error(
+            tr(
+              `Não é um arquivo de modelo do Lixo: ${f.original}`,
+              `Not a model file from the Trash: ${f.original}`,
+            ),
+          );
         if (await exists(f.original)) throw alreadyThere(f.original);
       }
       for (const f of files) {
@@ -160,7 +173,10 @@ export function createMacTrash(o: MacTrashOptions): Trash {
             es.map((x) => (x.binPath === f.binPath ? { ...x, blocked: true } : x)),
           );
           throw new Error(
-            `O macOS não deixou o Reator tirar ${path.basename(f.original)} do Lixo. No Finder, abra o Lixo e use "Colocar de volta", ou arraste o arquivo para ${path.dirname(f.original)}.`,
+            tr(
+              `O macOS não deixou o Reator tirar ${path.basename(f.original)} do Lixo. No Finder, abra o Lixo e use "Colocar de volta", ou arraste o arquivo para ${path.dirname(f.original)}.`,
+              `macOS didn't let the Reator take ${path.basename(f.original)} out of the Trash. In Finder, open the Trash and use "Put Back", or drag the file to ${path.dirname(f.original)}.`,
+            ),
             { cause: e },
           );
         }

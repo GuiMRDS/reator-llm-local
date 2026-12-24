@@ -1,4 +1,10 @@
 import { z } from "zod";
+import { LANGUAGES, tr } from "./i18n.ts";
+
+export * from "./i18n.ts";
+
+/** A schema's message in the language of the moment it fails, not of when this module loaded. */
+const msg = (pt: string, en: string) => ({ error: () => tr(pt, en) });
 
 /** Estado do Runtime — see GLOSSARY.md. */
 export const RuntimeState = z.enum([
@@ -120,8 +126,11 @@ export const ExecutionProfile = z.object({
   contextSize: z
     .number()
     .int()
-    .min(512, "Contexto mínimo: 512 tokens.")
-    .max(1_048_576, "Contexto máximo: 1.048.576 tokens."),
+    .min(512, msg("Contexto mínimo: 512 tokens.", "Minimum context: 512 tokens."))
+    .max(
+      1_048_576,
+      msg("Contexto máximo: 1.048.576 tokens.", "Maximum context: 1,048,576 tokens."),
+    ),
   kvCache: KvCacheType,
 });
 export type ExecutionProfile = z.infer<typeof ExecutionProfile>;
@@ -130,14 +139,23 @@ export type ExecutionProfile = z.infer<typeof ExecutionProfile>;
 export const HfRepo = z
   .string()
   .trim()
-  .regex(/^[\w.-]+\/[\w.-]+$/, "Repositório inválido: use dono/repositório.");
+  .regex(
+    /^[\w.-]+\/[\w.-]+$/,
+    msg("Repositório inválido: use dono/repositório.", "Invalid repository: use owner/repository."),
+  );
 
 /** "qwen3:8b", "user/model:tag", "host/ns/model:tag": what `ollama pull` accepts. */
 export const OllamaModelName = z
   .string()
-  .regex(/^[\w.-]+(\/[\w.-]+){0,2}(:[\w.-]+)?$/, "Nome de modelo inválido.")
+  .regex(
+    /^[\w.-]+(\/[\w.-]+){0,2}(:[\w.-]+)?$/,
+    msg("Nome de modelo inválido.", "Invalid model name."),
+  )
   // "." and ".." are folder names, never parts of a model's name.
-  .refine((n) => !n.split(/[/:]/).some((p) => /^\.+$/.test(p)), "Nome de modelo inválido.");
+  .refine(
+    (n) => !n.split(/[/:]/).some((p) => /^\.+$/.test(p)),
+    msg("Nome de modelo inválido.", "Invalid model name."),
+  );
 
 export const Action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("start"), runtimeId: z.string() }),
@@ -377,26 +395,29 @@ export type LocalServer = z.infer<typeof LocalServer>;
 
 /* ---- Teste de modelo (ADR-0010) ---- */
 
-export const MODEL_TEST_DEFAULT_PROMPT = "Responda apenas: OK";
+export const modelTestDefaultPrompt = () => tr("Responda apenas: OK", "Answer only: OK");
 export const MODEL_TEST_PROMPT_MAX = 500;
 /** Fixed limits of every test: tokens of answer, and total time. */
 export const MODEL_TEST_MAX_TOKENS = 64;
 export const MODEL_TEST_TIMEOUT_MS = 60_000;
-/** The sentence an embedding model turns into a vector. */
+/** The sentence an embedding model turns into a vector: the same in both languages. */
 export const MODEL_TEST_EMBED_TEXT = "O Reator confere se este modelo gera embeddings.";
 
 const Prompt = z
   .string()
   .trim()
-  .min(1, "Escreva a pergunta de teste.")
+  .min(1, msg("Escreva a pergunta de teste.", "Write the test question."))
   .max(
     MODEL_TEST_PROMPT_MAX,
-    `A pergunta de teste tem no máximo ${MODEL_TEST_PROMPT_MAX} caracteres.`,
+    msg(
+      `A pergunta de teste tem no máximo ${MODEL_TEST_PROMPT_MAX} caracteres.`,
+      `The test question has at most ${MODEL_TEST_PROMPT_MAX} characters.`,
+    ),
   );
 
 /** Body of POST /api/models/:runtimeId/:modelId/test. */
 export const ModelTestRequest = z.object({
-  prompt: Prompt.default(MODEL_TEST_DEFAULT_PROMPT),
+  prompt: Prompt.default(modelTestDefaultPrompt),
 });
 export type ModelTestRequest = z.infer<typeof ModelTestRequest>;
 
@@ -404,7 +425,7 @@ export type ModelTestRequest = z.infer<typeof ModelTestRequest>;
 export const ServerTestRequest = z.object({
   url: z.string().min(1),
   modelId: z.string().min(1),
-  prompt: Prompt.default(MODEL_TEST_DEFAULT_PROMPT),
+  prompt: Prompt.default(modelTestDefaultPrompt),
 });
 export type ServerTestRequest = z.infer<typeof ServerTestRequest>;
 
@@ -474,7 +495,7 @@ export const LlamaCppSettings = z.object({
   /** Absolute path of llama-server(.exe); null = look in PATH and the winget folder. */
   serverPath: z.string().nullable(),
   /** Folders of .gguf files the user chose (absolute paths). */
-  modelDirs: z.array(z.string()).max(20, "No máximo 20 pastas."),
+  modelDirs: z.array(z.string()).max(20, msg("No máximo 20 pastas.", "At most 20 folders.")),
 });
 export type LlamaCppSettings = z.infer<typeof LlamaCppSettings>;
 
@@ -485,8 +506,8 @@ export type LlamaCppSettings = z.infer<typeof LlamaCppSettings>;
 export const ContextLimit = z
   .number()
   .int()
-  .min(2048, "Contexto mínimo: 2.048 tokens.")
-  .max(1_048_576, "Contexto máximo: 1.048.576 tokens.")
+  .min(2048, msg("Contexto mínimo: 2.048 tokens.", "Minimum context: 2,048 tokens."))
+  .max(1_048_576, msg("Contexto máximo: 1.048.576 tokens.", "Maximum context: 1,048,576 tokens."))
   .nullable();
 export type ContextLimit = z.infer<typeof ContextLimit>;
 
@@ -518,7 +539,10 @@ export const LoadCheckQuery = z.discriminatedUnion("runtimeId", [
   z.object({ runtimeId: z.literal("ollama"), modelId: OllamaModelName }),
   z.object({
     runtimeId: z.literal("lmstudio"),
-    modelId: z.string().min(1, "Nome de modelo inválido.").max(512, "Nome de modelo inválido."),
+    modelId: z
+      .string()
+      .min(1, msg("Nome de modelo inválido.", "Invalid model name."))
+      .max(512, msg("Nome de modelo inválido.", "Invalid model name.")),
   }),
 ]);
 
@@ -529,7 +553,9 @@ export const ContextSettings = z.object({
 export type ContextSettings = z.infer<typeof ContextSettings>;
 
 /** A released version, "1.1.0" (no "v"). */
-export const AppVersion = z.string().regex(/^\d+\.\d+\.\d+(-[\w.]+)?$/, "Versão inválida.");
+export const AppVersion = z
+  .string()
+  .regex(/^\d+\.\d+\.\d+(-[\w.]+)?$/, msg("Versão inválida.", "Invalid version."));
 
 /**
  * The in-app update (ADR-0018). `check`: null until the user answers the first question (nothing
@@ -542,6 +568,10 @@ export const UpdateSettings = z.object({
 });
 export type UpdateSettings = z.infer<typeof UpdateSettings>;
 
+/** The language the user picked (ADR-0023); null = the system's. */
+export const LanguageChoice = z.enum(LANGUAGES).nullable();
+export type LanguageChoice = z.infer<typeof LanguageChoice>;
+
 /** What the user chose, kept in settings.json. Missing parts load with their defaults. */
 export const Settings = z.object({
   mcp: McpSettings,
@@ -549,6 +579,7 @@ export const Settings = z.object({
   llamacpp: LlamaCppSettings.default({ serverPath: null, modelDirs: [] }),
   context: ContextSettings.default({ ollama: null, lmstudio: null }),
   updates: UpdateSettings.default({ check: null, skipped: null }),
+  language: LanguageChoice.default(null),
 });
 export type Settings = z.infer<typeof Settings>;
 /** What a settings file may hold: missing parts take their defaults. */
@@ -560,6 +591,7 @@ export const DEFAULT_SETTINGS: Settings = {
   llamacpp: { serverPath: null, modelDirs: [] },
   context: { ollama: null, lmstudio: null },
   updates: { check: null, skipped: null },
+  language: null,
 };
 
 /** POST /api/settings: any part of the settings; what is left out stays as it is. */
@@ -569,6 +601,7 @@ export const SettingsPatch = z.object({
   llamacpp: LlamaCppSettings.partial().optional(),
   context: ContextSettings.partial().optional(),
   updates: UpdateSettings.partial().optional(),
+  language: LanguageChoice.optional(),
 });
 export type SettingsPatch = z.infer<typeof SettingsPatch>;
 
@@ -625,6 +658,8 @@ export const SettingsView = z.object({
   /** The system's words (ADR-0019); absent from a Daemon older than 2.0. */
   host: HostInfo.optional(),
   updates: UpdateSettings.default({ check: null, skipped: null }),
+  /** The choice, and the language in use; absent from a Daemon older than 2.1. */
+  language: z.object({ choice: LanguageChoice, current: z.enum(LANGUAGES) }).optional(),
 });
 export type SettingsView = z.infer<typeof SettingsView>;
 
@@ -849,7 +884,7 @@ export const ASSISTANT_CONTEXTS = [4096, 8192, 16384, 32768] as const;
 
 /** Query of GET /api/llamacpp/assistant. */
 export const AssistantQuery = z.object({
-  modelId: z.string().min(1, "Informe o modelo."),
+  modelId: z.string().min(1, msg("Informe o modelo.", "Say which model.")),
   /** Left out: the model's own maximum (ADR-0017). */
   contextSize: z.coerce.number().int().min(512).max(1_048_576).optional(),
   kvCache: KvCacheType.default("f16"),

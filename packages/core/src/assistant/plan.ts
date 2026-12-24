@@ -6,6 +6,7 @@ import type {
   SpeedClass,
 } from "@reator-llm-local/shared";
 import type { GgufSummary } from "../gguf/summary.ts";
+import { formatNumber, tr } from "@reator-llm-local/shared";
 
 /**
  * The Assistente de memória's estimate (ADR-0015): pure numbers from a GGUF summary and the
@@ -114,7 +115,8 @@ const RAM_OVERHEAD = 0.5 * GB;
 /** The least RAM the disk profile needs for what it keeps resident besides the experts. */
 const DISK_MIN_RAM = 1 * GB;
 
-export const SLOW_WARNING = "Muito lento: pode levar segundos por palavra.";
+export const slowWarning = () =>
+  tr("Muito lento: pode levar segundos por palavra.", "Very slow: it can take seconds per word.");
 
 /**
  * What a load may take. `total` is what both places hold together: their sum, except on
@@ -207,7 +209,7 @@ function estimateTps(
   return Math.round((factor / seconds) * 10) / 10;
 }
 
-const gb = (b: number) => `${(b / GB).toFixed(1).replace(".", ",")} GB`;
+const gb = (b: number) => `${formatNumber(b / GB, 1)} GB`;
 
 /**
  * Unified memory (ADR-0020): one pool, so moving layers or experts between "VRAM" and "RAM"
@@ -237,8 +239,11 @@ function unifiedPlan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
     );
     profiles.push({
       kind: "gpu",
-      title: "Tudo na GPU",
-      placement: `As ${s.layers} camadas e o cache na memória unificada, calculados pela GPU.`,
+      title: tr("Tudo na GPU", "All on the GPU"),
+      placement: tr(
+        `As ${s.layers} camadas e o cache na memória unificada, calculados pela GPU.`,
+        `All ${s.layers} layers and the cache in unified memory, computed by the GPU.`,
+      ),
       profile: { ...base, cpuMoeLayers: 0 },
       vramBytes: 0,
       ramBytes: all,
@@ -260,8 +265,11 @@ function unifiedPlan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
     );
     profiles.push({
       kind: "experts_disk",
-      title: "Experts no disco",
-      placement: `Atenção na GPU; experts lidos do disco quando a memória não basta (${gb(onDisk)} no disco).`,
+      title: tr("Experts no disco", "Experts on disk"),
+      placement: tr(
+        `Atenção na GPU; experts lidos do disco quando a memória não basta (${gb(onDisk)} no disco).`,
+        `Attention on the GPU; experts read from disk when memory isn't enough (${gb(onDisk)} on disk).`,
+      ),
       // The CPU reads the experts from the mapped file; the GPU would need them all resident.
       profile: { ...base, cpuMoeLayers: s.layers },
       vramBytes: 0,
@@ -269,7 +277,7 @@ function unifiedPlan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
       diskBytes: onDisk,
       tokensPerSecond: tps,
       speed: speedClass(tps),
-      warnings: [SLOW_WARNING],
+      warnings: [slowWarning()],
       needsConfirm: true,
     });
   }
@@ -277,11 +285,19 @@ function unifiedPlan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
   const verdict =
     profiles.length > 0
       ? null
-      : `Não cabe nesta máquina: o modelo precisa de ${gb(all)} e há ${gb(pool)} de memória ` +
-        "unificada para ele (já descontada a margem e o limite da GPU). " +
+      : tr(
+          `Não cabe nesta máquina: o modelo precisa de ${gb(all)} e há ${gb(pool)} de memória unificada para ele (já descontada a margem e o limite da GPU). `,
+          `It doesn't fit this machine: the model needs ${gb(all)} and there are ${gb(pool)} of unified memory for it (margin and GPU limit already taken off). `,
+        ) +
         (moe
-          ? "Feche outros programas ou escolha um contexto menor."
-          : "Escolha uma quantização menor, um contexto menor ou feche outros programas.");
+          ? tr(
+              "Feche outros programas ou escolha um contexto menor.",
+              "Close other programs or choose a smaller context.",
+            )
+          : tr(
+              "Escolha uma quantização menor, um contexto menor ou feche outros programas.",
+              "Choose a smaller quantization, a smaller context, or close other programs.",
+            ));
   return { vramBudgetBytes: pool, ramBudgetBytes: pool, kvBytes: kv, profiles, verdict };
 }
 
@@ -314,7 +330,7 @@ export function plan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
   if (gpuFits) {
     push({
       kind: "gpu",
-      title: "Tudo na GPU",
+      title: tr("Tudo na GPU", "All on the GPU"),
       placement: `As ${L} camadas e o cache na VRAM.`,
       profile: { ...base, gpuLayers: "all", cpuMoeLayers: 0 },
       vramBytes: gpuAll,
@@ -358,8 +374,14 @@ export function plan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
     };
     const placement =
       expertsPlan.n === L
-        ? "Atenção e partes densas na GPU; todos os experts na RAM."
-        : `Atenção e partes densas na GPU; experts de ${expertsPlan.n} de ${L} camadas na RAM.`;
+        ? tr(
+            "Atenção e partes densas na GPU; todos os experts na RAM.",
+            "Attention and dense parts on the GPU; every expert in RAM.",
+          )
+        : tr(
+            `Atenção e partes densas na GPU; experts de ${expertsPlan.n} de ${L} camadas na RAM.`,
+            `Attention and dense parts on the GPU; the experts of ${expertsPlan.n} of ${L} layers in RAM.`,
+          );
     const place = {
       gpuDense: s.bytes.total - s.bytes.embeddings - s.bytes.experts,
       ramDense: 0,
@@ -370,7 +392,7 @@ export function plan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
     if (ram <= b.ram) {
       push({
         kind: "experts_ram",
-        title: "Experts na RAM",
+        title: tr("Experts na RAM", "Experts in RAM"),
         placement,
         profile: p,
         vramBytes: expertsPlan.vram,
@@ -408,17 +430,26 @@ export function plan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
       if (ram <= b.ram) {
         push({
           kind: "partial",
-          title: "Parcial",
+          title: tr("Parcial", "Partial"),
           placement:
             best.k === 0
-              ? `Nenhuma camada coube na VRAM: as ${L} rodam na CPU.`
-              : `${best.k} de ${L} camadas na GPU; o resto na RAM.`,
+              ? tr(
+                  `Nenhuma camada coube na VRAM: as ${L} rodam na CPU.`,
+                  `No layer fit in VRAM: all ${L} run on the CPU.`,
+                )
+              : tr(
+                  `${best.k} de ${L} camadas na GPU; o resto na RAM.`,
+                  `${best.k} of ${L} layers on the GPU; the rest in RAM.`,
+                ),
           profile: { ...base, gpuLayers: best.k, cpuMoeLayers: 0 },
           vramBytes: best.vram,
           ramBytes: ram,
           diskBytes: 0,
           tokensPerSecond: estimateTps(s, m, place, factor),
-          warnings: best.k === 0 ? ["Sem GPU: só a CPU calcula."] : [],
+          warnings:
+            best.k === 0
+              ? [tr("Sem GPU: só a CPU calcula.", "No GPU: only the CPU computes.")]
+              : [],
         });
       }
     }
@@ -443,10 +474,16 @@ export function plan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
       const gpuDense = gpuOk ? s.bytes.total - s.bytes.embeddings - s.bytes.experts : 0;
       push({
         kind: "experts_disk",
-        title: "Experts no disco",
+        title: tr("Experts no disco", "Experts on disk"),
         placement: gpuOk
-          ? `Atenção na GPU; experts lidos do disco quando a RAM não basta (${gb(onDisk)} no disco).`
-          : `Tudo na CPU; experts lidos do disco quando a RAM não basta (${gb(onDisk)} no disco).`,
+          ? tr(
+              `Atenção na GPU; experts lidos do disco quando a RAM não basta (${gb(onDisk)} no disco).`,
+              `Attention on the GPU; experts read from disk when RAM isn't enough (${gb(onDisk)} on disk).`,
+            )
+          : tr(
+              `Tudo na CPU; experts lidos do disco quando a RAM não basta (${gb(onDisk)} no disco).`,
+              `Everything on the CPU; experts read from disk when RAM isn't enough (${gb(onDisk)} on disk).`,
+            ),
         profile: gpuOk
           ? { ...base, gpuLayers: "all", cpuMoeLayers: n }
           : { ...base, gpuLayers: 0, cpuMoeLayers: 0 },
@@ -465,7 +502,7 @@ export function plan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
           },
           factor,
         ),
-        warnings: [SLOW_WARNING],
+        warnings: [slowWarning()],
         needsConfirm: true,
       });
     }
@@ -477,13 +514,24 @@ export function plan(s: GgufSummary, m: Machine, opts: PlanOptions): Plan {
   let verdict: string | null = null;
   if (profiles.length === 0) {
     verdict =
-      `Não cabe nesta máquina: o modelo precisa de ${gb(s.bytes.total + kvAll)} e há ` +
-      `${gb(b.vram)} de VRAM e ${gb(b.ram)} de RAM livres (já descontada a margem). ` +
+      tr(
+        `Não cabe nesta máquina: o modelo precisa de ${gb(s.bytes.total + kvAll)} e há ${gb(b.vram)} de VRAM e ${gb(b.ram)} de RAM livres (já descontada a margem). `,
+        `It doesn't fit this machine: the model needs ${gb(s.bytes.total + kvAll)} and there are ${gb(b.vram)} of VRAM and ${gb(b.ram)} of RAM free (margin already taken off). `,
+      ) +
       (moe && diskNeedsRam !== null
-        ? `Com ${gb(diskNeedsRam + RAM_MARGIN_BYTES)} de RAM livre ele rodaria com os experts no disco (lento). Feche outros programas e abra o Assistente de novo.`
+        ? tr(
+            `Com ${gb(diskNeedsRam + RAM_MARGIN_BYTES)} de RAM livre ele rodaria com os experts no disco (lento). Feche outros programas e abra o Assistente de novo.`,
+            `With ${gb(diskNeedsRam + RAM_MARGIN_BYTES)} of free RAM it would run with the experts on disk (slow). Close other programs and open the assistant again.`,
+          )
         : moe
-          ? "Feche outros programas ou escolha um contexto menor."
-          : "Escolha uma quantização menor, um contexto menor ou feche outros programas.");
+          ? tr(
+              "Feche outros programas ou escolha um contexto menor.",
+              "Close other programs or choose a smaller context.",
+            )
+          : tr(
+              "Escolha uma quantização menor, um contexto menor ou feche outros programas.",
+              "Choose a smaller quantization, a smaller context, or close other programs.",
+            ));
   }
   return { vramBudgetBytes: b.vram, ramBudgetBytes: b.ram, kvBytes: kvAll, profiles, verdict };
 }

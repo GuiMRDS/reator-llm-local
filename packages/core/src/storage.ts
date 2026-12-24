@@ -8,6 +8,7 @@ import {
   type StorageDrive,
   type StorageModel,
   type StorageView,
+  tr,
 } from "@reator-llm-local/shared";
 import type { RuntimeProvider } from "./provider.ts";
 
@@ -347,11 +348,19 @@ const statfsSpace = async (root: string) => {
 
 /** Why "Apagar" is off for this model now, in the user's words; null when it can go. */
 function blockedReason(r: RuntimeView, p: RuntimeProvider, loaded: boolean): string | null {
-  if (!p.deleteModel) return `${r.displayName} não apaga modelos pelo Reator.`;
-  if (loaded) return "Descarregue antes de apagar.";
-  if (r.pendingAction) return `${r.displayName} está ocupado com outra ação.`;
+  if (!p.deleteModel)
+    return tr(
+      `${r.displayName} não apaga modelos pelo Reator.`,
+      `${r.displayName} doesn't delete models through the Reator.`,
+    );
+  if (loaded) return tr("Descarregue antes de apagar.", "Unload it before deleting.");
+  if (r.pendingAction)
+    return tr(
+      `${r.displayName} está ocupado com outra ação.`,
+      `${r.displayName} is busy with another action.`,
+    );
   if (p.diskNeedsRunning && r.state !== "running") {
-    return `Ligue o ${r.displayName} para apagar.`;
+    return tr(`Ligue o ${r.displayName} para apagar.`, `Start ${r.displayName} to delete.`);
   }
   return null;
 }

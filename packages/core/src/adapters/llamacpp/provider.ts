@@ -6,6 +6,7 @@ import {
   ExecutionProfile,
   type ModelTestEvent,
   type ModelTestResult,
+  tr,
 } from "@reator-llm-local/shared";
 import type { CommandRunner } from "../../command-runner.ts";
 import { ActionCancelledError } from "../../errors.ts";
@@ -107,14 +108,17 @@ const HOST = "127.0.0.1";
 /** Plain-language reason from what llama-server (or Windows) printed. */
 export function explainFailure(text: string): string {
   if (/Controle de Aplicativo|Application Control|spawn UNKNOWN/i.test(text)) {
-    return BLOCKED_MESSAGE;
+    return blockedMessage();
   }
   if (
     /out of memory|OutOfDeviceMemory|failed to allocate|unable to allocate|cannot allocate|not enough memory/i.test(
       text,
     )
   ) {
-    return "Sem memória para este perfil: tente um mais econômico.";
+    return tr(
+      "Sem memória para este perfil: tente um mais econômico.",
+      "Not enough memory for this profile: try a more frugal one.",
+    );
   }
   const lines = text
     .split(/\r?\n/)
@@ -122,11 +126,17 @@ export function explainFailure(text: string): string {
     .filter(Boolean);
   const important = lines.filter((l) => /error|failed|erro/i.test(l));
   const pick = (important.length ? important : lines).slice(-3).join(" · ");
-  return pick || "o llama-server terminou sem dizer por quê.";
+  return (
+    pick ||
+    tr("o llama-server terminou sem dizer por quê.", "llama-server ended without saying why.")
+  );
 }
 
-export const BLOCKED_MESSAGE =
-  "O Windows bloqueou este llama-server (Controle Inteligente de Aplicativos): o build não é assinado. Aponte um build assinado em Configurar, como o que vem com o LM Studio.";
+export const blockedMessage = () =>
+  tr(
+    "O Windows bloqueou este llama-server (Controle Inteligente de Aplicativos): o build não é assinado. Aponte um build assinado em Configurar, como o que vem com o LM Studio.",
+    "Windows blocked this llama-server (Smart App Control): the build isn't signed. Point to a signed build in Configure, such as the one that ships with LM Studio.",
+  );
 
 async function exists(p: string): Promise<boolean> {
   try {
@@ -284,9 +294,12 @@ export class LlamaCppProvider implements RuntimeProvider {
       });
       const error =
         r.spawnError === "UNKNOWN" || /Controle de Aplicativo|Application Control/i.test(r.stderr)
-          ? BLOCKED_MESSAGE
+          ? blockedMessage()
           : r.spawnError
-            ? `Não foi possível executar o llama-server (${r.spawnError}).`
+            ? tr(
+                `Não foi possível executar o llama-server (${r.spawnError}).`,
+                `Couldn't run llama-server (${r.spawnError}).`,
+              )
             : null;
       this.checked = { exe: found, mtimeMs, error };
     }
@@ -383,9 +396,17 @@ export class LlamaCppProvider implements RuntimeProvider {
    */
   async deleteModel(modelId: string): Promise<void> {
     const model = await this.modelFile(modelId);
-    if (!model) throw new Error(`Modelo não encontrado nas pastas do llama.cpp: ${modelId}`);
+    if (!model)
+      throw new Error(
+        tr(
+          `Modelo não encontrado nas pastas do llama.cpp: ${modelId}`,
+          `Model not found in llama.cpp's folders: ${modelId}`,
+        ),
+      );
     if ((await this.loadState()).some((r) => r.modelId === modelId)) {
-      throw new Error(`Descarregue ${modelId} antes de apagar.`);
+      throw new Error(
+        tr(`Descarregue ${modelId} antes de apagar.`, `Unload ${modelId} before deleting it.`),
+      );
     }
     await this.opts.runner.recycle(splitParts(model.file) ?? [model.file]);
     this.library = this.library.filter((m) => m.id !== modelId);
@@ -395,7 +416,13 @@ export class LlamaCppProvider implements RuntimeProvider {
   private async recoverPlan(modelId: string) {
     const dirs = this.opts.config().modelDirs;
     const first = fileForId(dirs, modelId);
-    if (!first) throw new Error(`Não é um modelo das pastas do llama.cpp: ${modelId}`);
+    if (!first)
+      throw new Error(
+        tr(
+          `Não é um modelo das pastas do llama.cpp: ${modelId}`,
+          `Not a model from llama.cpp's folders: ${modelId}`,
+        ),
+      );
     const files = splitParts(first) ?? [first];
     const bin = await this.opts.runner.recycled(dirs);
     const inBin = new Map<string, RecycledFile>();
@@ -429,13 +456,21 @@ export class LlamaCppProvider implements RuntimeProvider {
     const { files, inBin } = await this.recoverPlan(modelId);
     for (const f of files) {
       if (await stat(f).catch(() => null)) {
-        throw new Error(`Já existe ${path.basename(f)} na pasta: o modelo já está no disco.`);
+        throw new Error(
+          tr(
+            `Já existe ${path.basename(f)} na pasta: o modelo já está no disco.`,
+            `${path.basename(f)} is already in the folder: the model is on the disk.`,
+          ),
+        );
       }
     }
     const missing = files.filter((f) => !inBin.has(f));
     if (missing.length > 0 && !o.repo) {
       throw new Error(
-        `Os arquivos não estão ${inTrash(this.opts.trash ?? LIXEIRA)} e não há repositório do Hugging Face para baixar.`,
+        tr(
+          `Os arquivos não estão ${inTrash(this.opts.trash ?? LIXEIRA)} e não há repositório do Hugging Face para baixar.`,
+          `The files aren't ${inTrash(this.opts.trash ?? LIXEIRA)} and there is no Hugging Face repository to download from.`,
+        ),
       );
     }
     // Download first: if it fails or is cancelled, nothing came out of the Recycle Bin.
@@ -496,17 +531,28 @@ export class LlamaCppProvider implements RuntimeProvider {
   }
 
   start(): Promise<void> {
-    return Promise.reject(new Error("O llama.cpp liga ao carregar um modelo."));
+    return Promise.reject(
+      new Error(
+        tr("O llama.cpp liga ao carregar um modelo.", "llama.cpp starts when a model is loaded."),
+      ),
+    );
   }
 
   async load(modelId: string, signal?: AbortSignal, options?: LoadOptions): Promise<void> {
     const exe = this.exe ?? (await this.detect()).path;
-    if (!exe) throw new Error("llama-server não encontrado.");
+    if (!exe) throw new Error(tr("llama-server não encontrado.", "llama-server not found."));
     if (this.checked?.error) throw new Error(this.checked.error);
     const model = await this.modelFile(modelId);
-    if (!model) throw new Error(`Modelo não encontrado nas pastas: ${modelId}`);
+    if (!model)
+      throw new Error(
+        tr(
+          `Modelo não encontrado nas pastas: ${modelId}`,
+          `Model not found in the folders: ${modelId}`,
+        ),
+      );
     const list = await this.loadState();
-    if (list.some((r) => r.modelId === modelId)) throw new Error(`${modelId} já está carregado.`);
+    if (list.some((r) => r.modelId === modelId))
+      throw new Error(tr(`${modelId} já está carregado.`, `${modelId} is already loaded.`));
 
     const summary = await this.summaries(model);
     const profile =
@@ -580,7 +626,10 @@ export class LlamaCppProvider implements RuntimeProvider {
       }
       if (!ready) {
         await kill();
-        const why = `O llama-server não respondeu em ${Math.round(limitMs / 1000)} s.`;
+        const why = tr(
+          `O llama-server não respondeu em ${Math.round(limitMs / 1000)} s.`,
+          `llama-server didn't answer in ${Math.round(limitMs / 1000)} s.`,
+        );
         report(why);
         throw new Error(why);
       }
@@ -603,7 +652,13 @@ export class LlamaCppProvider implements RuntimeProvider {
         timeoutMs: this.t.stopMs,
         intervalMs: this.pollMs,
       });
-      if (!down) throw new Error(`O llama-server de ${modelId} ainda responde.`);
+      if (!down)
+        throw new Error(
+          tr(
+            `O llama-server de ${modelId} ainda responde.`,
+            `The llama-server of ${modelId} still answers.`,
+          ),
+        );
       await this.forget(modelId);
     } finally {
       this.busy.delete(modelId);
@@ -629,7 +684,10 @@ export class LlamaCppProvider implements RuntimeProvider {
 
   testEmbedding(modelId: string, opts: EmbedTestOptions): Promise<ModelTestResult> {
     const base = this.baseUrlFor(modelId);
-    if (!base) return Promise.reject(new Error("O modelo não está na memória."));
+    if (!base)
+      return Promise.reject(
+        new Error(tr("O modelo não está na memória.", "The model isn't in memory.")),
+      );
     return openAiEmbedTest(base, modelId, opts, this.opts.testClock);
   }
 }
@@ -640,7 +698,10 @@ const logName = (port: number) => `llama-server-${port}`;
 function notLoaded(): AsyncIterable<ModelTestEvent> {
   return {
     [Symbol.asyncIterator]: () => ({
-      next: () => Promise.reject(new Error("O modelo não está na memória.")),
+      next: () =>
+        Promise.reject(
+          new Error(tr("O modelo não está na memória.", "The model isn't in memory.")),
+        ),
     }),
   };
 }

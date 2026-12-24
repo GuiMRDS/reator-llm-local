@@ -1,4 +1,4 @@
-import type { ApiError } from "@reator-llm-local/shared";
+import { tr, type ApiError } from "@reator-llm-local/shared";
 
 export class SupervisorError extends Error {
   constructor(
@@ -22,6 +22,6 @@ export const cancelled = (m: string) => new SupervisorError("cancelled", m);
 /** Thrown by a Provider when its `start`/`load` was aborted and has been undone. */
 export class ActionCancelledError extends Error {
   constructor() {
-    super("cancelado");
+    super(tr("cancelado", "cancelled"));
   }
 }

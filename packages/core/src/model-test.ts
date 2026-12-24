@@ -3,6 +3,7 @@ import {
   type ModelTestEvent,
   type ModelTestKind,
   type ModelTestResult,
+  tr,
 } from "@reator-llm-local/shared";
 import { ActionCancelledError } from "./errors.ts";
 
@@ -63,14 +64,21 @@ export function failedResult(testKind: ModelTestKind, reason: string): ModelTest
 export function friendlyReason(status: number | null, message: string): string {
   const m = message.toLowerCase();
   if (m.includes("does not support chat") || m.includes("does not support generate")) {
-    return "Este modelo não responde a perguntas (é de embedding?).";
+    return tr(
+      "Este modelo não responde a perguntas (é de embedding?).",
+      "This model doesn't answer questions (is it an embedding one?).",
+    );
   }
-  if (m.includes("does not support embed")) return "Este modelo não gera embeddings.";
+  if (m.includes("does not support embed"))
+    return tr("Este modelo não gera embeddings.", "This model doesn't generate embeddings.");
   if (status === 404 || m.includes("not found")) {
-    return "O servidor não encontrou este modelo.";
+    return tr("O servidor não encontrou este modelo.", "The server didn't find this model.");
   }
-  if (status === null) return "O servidor não respondeu.";
-  return `O servidor recusou o pedido (${status}): ${message || "sem detalhes"}`;
+  if (status === null) return tr("O servidor não respondeu.", "The server didn't answer.");
+  return tr(
+    `O servidor recusou o pedido (${status}): ${message || "sem detalhes"}`,
+    `The server refused the request (${status}): ${message || "no details"}`,
+  );
 }
 
 async function errorMessage(res: Response): Promise<string> {
@@ -128,10 +136,13 @@ async function* guarded(
     if (signal?.aborted) throw new ActionCancelledError();
     result.outcome = "failed";
     result.reason = timeout.aborted
-      ? `O modelo não respondeu em ${Math.round(timeoutMs / 1000)} s.`
+      ? tr(
+          `O modelo não respondeu em ${Math.round(timeoutMs / 1000)} s.`,
+          `The model didn't answer in ${Math.round(timeoutMs / 1000)} s.`,
+        )
       : err instanceof Error && err.message
         ? friendlyReason(null, err.message)
-        : "O servidor não respondeu.";
+        : tr("O servidor não respondeu.", "The server didn't answer.");
   }
   if (signal?.aborted) throw new ActionCancelledError();
   result.totalMs = Math.round(now() - started);
@@ -245,7 +256,10 @@ export function ollamaChatTest(
             ? Math.round((j.eval_count / (j.eval_duration / 1e9)) * 10) / 10
             : null;
         if ((j.load_duration ?? 0) >= LOADED_DURING_TEST_NS) {
-          result.reason = "O modelo não estava na memória: o Ollama o carregou para responder.";
+          result.reason = tr(
+            "O modelo não estava na memória: o Ollama o carregou para responder.",
+            "The model wasn't in memory: Ollama loaded it to answer.",
+          );
           return;
         }
       }
@@ -340,7 +354,7 @@ export function openAiChatTest(
 /** ✅ when anything was generated (reasoning included), ❌ when the answer came back empty. */
 function finishChat(result: ModelTestResult, content: number, reasoning: number) {
   if (content + reasoning === 0) {
-    result.reason ??= "O modelo não gerou nenhum token.";
+    result.reason ??= tr("O modelo não gerou nenhum token.", "The model generated no tokens.");
     return;
   }
   result.outcome = "ok";
@@ -373,7 +387,10 @@ export function ollamaEmbedTest(
       }
       const j = (await res.json()) as { embeddings?: number[][]; load_duration?: number };
       if ((j.load_duration ?? 0) >= LOADED_DURING_TEST_NS) {
-        result.reason = "O modelo não estava na memória: o Ollama o carregou para responder.";
+        result.reason = tr(
+          "O modelo não estava na memória: o Ollama o carregou para responder.",
+          "The model wasn't in memory: Ollama loaded it to answer.",
+        );
         return;
       }
       embedded(result, j.embeddings?.[0]);
@@ -408,7 +425,10 @@ export function openAiEmbedTest(
 
 function embedded(result: ModelTestResult, vector: number[] | undefined) {
   if (!vector?.length) {
-    result.reason = "O servidor respondeu sem o vetor.";
+    result.reason = tr(
+      "O servidor respondeu sem o vetor.",
+      "The server answered without the vector.",
+    );
     return;
   }
   result.outcome = "ok";

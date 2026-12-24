@@ -7,6 +7,7 @@ import type { RuntimeService } from "@reator-llm-local/shared";
 import type { RecycledFile } from "./recycle-bin.ts";
 import { systemTrash, type Trash } from "./trash/index.ts";
 import { exeOfPid, listProcesses, serviceOfPid } from "./unix-processes.ts";
+import { tr } from "@reator-llm-local/shared";
 
 export interface RunResult {
   exitCode: number | null;
@@ -297,7 +298,9 @@ export function createNodeCommandRunner(
     try {
       parsed = JSON.parse(out) as typeof parsed;
     } catch {
-      parsed = { error: out.trim() || "o lançador não respondeu" };
+      parsed = {
+        error: out.trim() || tr("o lançador não respondeu", "the launcher didn't answer"),
+      };
     }
     const pid = parsed.pid;
     if (!pid) {
@@ -397,7 +400,12 @@ export function createNodeCommandRunner(
       if (files.length === 0) return;
       for (const f of files) {
         if (!path.isAbsolute(f) || !f.toLowerCase().endsWith(".gguf")) {
-          throw new Error(`Só arquivos .gguf podem ser apagados: ${f}`);
+          throw new Error(
+            tr(
+              `Só arquivos .gguf podem ser apagados: ${f}`,
+              `Only .gguf files can be deleted: ${f}`,
+            ),
+          );
         }
       }
       await trash.recycle(files);

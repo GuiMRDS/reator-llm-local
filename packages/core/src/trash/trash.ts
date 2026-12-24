@@ -7,6 +7,7 @@ import path from "node:path";
 import type { HostInfo } from "@reator-llm-local/shared";
 import { isInside, pathKey } from "../paths.ts";
 import type { RecycledFile } from "../recycle-bin.ts";
+import { tr } from "@reator-llm-local/shared";
 
 export interface Trash {
   /** Moves files to the trash; when one can't go, those already moved come back. */
@@ -47,7 +48,10 @@ export async function moveNoReplace(from: string, to: string): Promise<void> {
     return;
   }
   if (await exists(to))
-    throw Object.assign(new Error(`Já existe um arquivo em ${to}`), { code: "EEXIST" });
+    throw Object.assign(
+      new Error(tr(`Já existe um arquivo em ${to}`, `There is already a file at ${to}`)),
+      { code: "EEXIST" },
+    );
   await rename(from, to);
 }
 
@@ -77,7 +81,12 @@ export async function putBack(f: RecycledFile): Promise<void> {
 }
 
 export const alreadyThere = (original: string) =>
-  new Error(`Já existe um arquivo em ${original}: nada foi restaurado por cima dele.`);
+  new Error(
+    tr(
+      `Já existe um arquivo em ${original}: nada foi restaurado por cima dele.`,
+      `There is already a file at ${original}: nothing was restored over it.`,
+    ),
+  );
 
 /**
  * The trash may know a file by its real path while the model folder is reached through a
@@ -102,8 +111,15 @@ export const newestFirst = (a: RecycledFile, b: RecycledFile) =>
 
 /** The trash's name in the user's words (HostInfo.trash). */
 export type TrashWords = Pick<HostInfo["trash"], "name" | "gender">;
-export const LIXEIRA: TrashWords = { name: "Lixeira", gender: "f" };
-/** "da Lixeira", "do Lixo". */
-export const ofTrash = (t: TrashWords) => `${t.gender === "f" ? "da" : "do"} ${t.name}`;
-/** "na Lixeira", "no Lixo". */
-export const inTrash = (t: TrashWords) => `${t.gender === "f" ? "na" : "no"} ${t.name}`;
+export const LIXEIRA: TrashWords = {
+  get name() {
+    return tr("Lixeira", "Recycle Bin");
+  },
+  gender: "f",
+};
+/** "da Lixeira", "do Lixo"; "from the Recycle Bin". */
+export const ofTrash = (t: TrashWords) =>
+  tr(`${t.gender === "f" ? "da" : "do"} ${t.name}`, `from the ${t.name}`);
+/** "na Lixeira", "no Lixo"; "in the Trash". */
+export const inTrash = (t: TrashWords) =>
+  tr(`${t.gender === "f" ? "na" : "no"} ${t.name}`, `in the ${t.name}`);

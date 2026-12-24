@@ -8,6 +8,7 @@
 import { readdir, readFile, rename, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { isInside } from "./paths.ts";
+import { tr } from "@reator-llm-local/shared";
 
 /** One file waiting in the Recycle Bin. */
 export interface RecycledFile {
@@ -101,10 +102,20 @@ export async function restoreRecycled(files: RecycledFile[]): Promise<void> {
       !base.startsWith("$R") ||
       path.basename(binDir).toLowerCase() !== "$recycle.bin"
     ) {
-      throw new Error(`Não é um arquivo de modelo da Lixeira: ${f.original}`);
+      throw new Error(
+        tr(
+          `Não é um arquivo de modelo da Lixeira: ${f.original}`,
+          `Not a model file from the Recycle Bin: ${f.original}`,
+        ),
+      );
     }
     if (await stat(f.original).catch(() => null)) {
-      throw new Error(`Já existe um arquivo em ${f.original}: nada foi restaurado por cima dele.`);
+      throw new Error(
+        tr(
+          `Já existe um arquivo em ${f.original}: nada foi restaurado por cima dele.`,
+          `There is already a file at ${f.original}: nothing was restored over it.`,
+        ),
+      );
     }
   }
   for (const f of files) {
