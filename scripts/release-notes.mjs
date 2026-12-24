@@ -1,7 +1,8 @@
 // The release's notes, on stdout: the version's section of CHANGELOG.pt-BR.md, then the one of
 // CHANGELOG.md, then the hashes. Portuguese comes first because the app's "O que mudou" card
 // shows only the first 8 lines of the notes, and the apps already installed (up to 1.1.0) are
-// in Portuguese (ADR-0018).
+// in Portuguese (ADR-0018). From 2.0.0 on the card shows the part in the app's language, found by
+// the titles "English" and "SHA-256" (apps/web/src/logic/update.ts): don't rename them.
 //
 //   node scripts/release-notes.mjs <version> <SHA256SUMS.txt>
 import { readFileSync } from "node:fs";

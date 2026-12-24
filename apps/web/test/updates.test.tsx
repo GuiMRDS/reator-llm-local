@@ -10,12 +10,18 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Language, SettingsView, UpdateStatus, UpdateStep } from "@reator-llm-local/shared";
+import {
+  setLanguage,
+  type Language,
+  type SettingsView,
+  type UpdateStatus,
+  type UpdateStep,
+} from "@reator-llm-local/shared";
 import type { UpdatesBridge } from "../src/api/desktop-updates.ts";
 import { desktopUpdates } from "../src/api/desktop-updates.ts";
 import { DashboardView } from "../src/components/DashboardView.tsx";
 import { useUpdates } from "../src/hooks/useUpdates.ts";
-import { consentText, needsConsent, updateCard } from "../src/logic/update.ts";
+import { consentText, needsConsent, notesLines, updateCard } from "../src/logic/update.ts";
 
 afterEach(cleanup);
 
@@ -227,5 +233,33 @@ describe("words (logic)", () => {
     expect(updateCard(status({ step: "latest", checkedAt: "x" }))?.title).toBe(
       "Você está na versão mais recente (1.1.0).",
     );
+  });
+});
+
+describe("the notes in the app's language", () => {
+  afterEach(() => setLanguage("pt-BR"));
+  const notes = [
+    "O Reator em dois idiomas.",
+    "• Tela nova",
+    "English",
+    "The Reator in two languages.",
+    "• New screen",
+    "SHA-256",
+    "Arquivo / File",
+    "SHA-256", // the table's column
+    "Reator.exe",
+  ].join("\n");
+
+  it("shows only that language's part, without the hashes, and follows a switch", () => {
+    const available = status({ step: "available", version: "2.1.0", notes });
+    expect(updateCard(available)?.notes).toEqual(["O Reator em dois idiomas.", "• Tela nova"]);
+    setLanguage("en");
+    expect(updateCard(available)?.notes).toEqual(["The Reator in two languages.", "• New screen"]);
+  });
+
+  it("shows notes in a single language whole", () => {
+    setLanguage("en");
+    expect(notesLines("Corrigido\n• O Daemon fecha")).toEqual(["Corrigido", "• O Daemon fecha"]);
+    expect(notesLines(null)).toEqual([]);
   });
 });

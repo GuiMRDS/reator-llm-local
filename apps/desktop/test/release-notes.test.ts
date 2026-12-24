@@ -47,6 +47,11 @@ describe("release notes", () => {
     expect(lines[lines.indexOf("## English") + 1]).toMatch(/^The Reator now also runs/);
   });
 
+  it("has the two titles the card splits the notes by, once each and in order", () => {
+    const titles = notes("2.0.0").stdout.match(/^## .*$/gm);
+    expect(titles).toEqual(["## English", "## SHA-256"]);
+  });
+
   it("holds only that version, and the hash of every file", () => {
     const { stdout } = notes("1.1.0");
     expect(stdout).not.toMatch(/^## \[|^\[[^\]]+\]: /m);
