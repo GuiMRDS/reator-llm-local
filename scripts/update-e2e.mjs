@@ -19,6 +19,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { API, DEBUG_PORT, page, waitFor } from "./lib/desktop-page.mjs";
 
+// The steps below read the screen in Portuguese (ADR-0023); the app and the installer it opens
+// inherit this.
+process.env.REATOR_LLM_LOCAL_SYSTEM_LANGUAGE = "pt-BR";
+
 const FEED_PORT = 8765;
 const APP = "Reator LLM Local";
 const EXE = path.join(process.env.LOCALAPPDATA ?? "", "Programs", APP, `${APP}.exe`);

@@ -325,7 +325,7 @@ if (a.ollama && LINUX) {
     );
     const r = await post("/api/actions", { kind: "stop", runtimeId: "ollama" });
     if (r.status === 200) throw new Error("the Reator accepted to stop a system service");
-    if (!r.text.includes("serviço")) throw new Error(`the refusal doesn't say why: ${r.text}`);
+    if (!/serviço|service/.test(r.text)) throw new Error(`the refusal doesn't say why: ${r.text}`);
     if (!(await ollamaAnswers())) throw new Error("the service stopped");
     const p = await page();
     await p.send("Emulation.clearDeviceMetricsOverride");

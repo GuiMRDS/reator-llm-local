@@ -18,9 +18,17 @@
     ${endIf}
     nsDialogs::Create 1018
     Pop $0
-    ${NSD_CreateLabel} 0 0 100% 48u "O Reator guarda o histórico, as configurações e o uso dos agentes em %LOCALAPPDATA%\reator-llm-local. Por padrão, eles ficam no computador para uma próxima instalação. Seus modelos e os runtimes (Ollama, LM Studio, llama.cpp) nunca são apagados."
+    ; The installer speaks the language of Windows (ADR-0023): 1046 is pt-BR, the rest English.
+    ${if} $LANGUAGE == 1046
+      StrCpy $1 "O Reator guarda o histórico, as configurações e o uso dos agentes em %LOCALAPPDATA%\reator-llm-local. Por padrão, eles ficam no computador para uma próxima instalação. Seus modelos e os runtimes (Ollama, LM Studio, llama.cpp) nunca são apagados."
+      StrCpy $2 "Apagar também meu histórico"
+    ${else}
+      StrCpy $1 "The Reator keeps the history, the settings and the agents' usage in %LOCALAPPDATA%\reator-llm-local. By default they stay on the computer for a next installation. Your models and the runtimes (Ollama, LM Studio, llama.cpp) are never deleted."
+      StrCpy $2 "Also delete my history"
+    ${endIf}
+    ${NSD_CreateLabel} 0 0 100% 48u "$1"
     Pop $0
-    ${NSD_CreateCheckbox} 0 56u 100% 12u "Apagar também meu histórico"
+    ${NSD_CreateCheckbox} 0 56u 100% 12u "$2"
     Pop $ReatorDataCheckbox
     ${NSD_SetState} $ReatorDataCheckbox ${BST_UNCHECKED}
     nsDialogs::Show

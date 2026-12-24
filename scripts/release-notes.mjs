@@ -1,6 +1,6 @@
 // The release's notes, on stdout: the version's section of CHANGELOG.pt-BR.md, then the one of
 // CHANGELOG.md, then the hashes. Portuguese comes first because the app's "O que mudou" card
-// shows only the first 8 lines of the notes, and the apps already installed (up to 2.0.0) are
+// shows only the first 8 lines of the notes, and the apps already installed (up to 1.1.0) are
 // in Portuguese (ADR-0018).
 //
 //   node scripts/release-notes.mjs <version> <SHA256SUMS.txt>

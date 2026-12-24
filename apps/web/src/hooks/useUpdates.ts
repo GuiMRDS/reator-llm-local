@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { UpdateSettings, UpdateStatus } from "@reator-llm-local/shared";
+import type { Language, UpdateSettings, UpdateStatus } from "@reator-llm-local/shared";
 import { desktopUpdates, type UpdatesBridge } from "../api/desktop-updates.ts";
 import { cardKey, type UpdateActionId } from "../logic/update.ts";
 
@@ -20,6 +20,7 @@ export interface Updates {
  */
 export function useUpdates(
   save: (patch: { updates: Partial<UpdateSettings> }) => Promise<string | null>,
+  language: Language | null = null,
   bridge: UpdatesBridge | null = desktopUpdates(),
 ): Updates {
   // Read once: the preload is there from the start or not at all.
@@ -37,6 +38,11 @@ export function useUpdates(
       off();
     };
   }, [b]);
+
+  // The tray and the menus follow the page's language (ADR-0023).
+  useEffect(() => {
+    if (language) void b?.run("languageChanged").catch(() => {});
+  }, [b, language]);
 
   const act = useCallback(
     (id: UpdateActionId) => {

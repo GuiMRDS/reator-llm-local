@@ -10,7 +10,7 @@ import { access, link, unlink } from "node:fs/promises";
 import path from "node:path";
 import { app, ipcMain, net, shell, type IpcMainInvokeEvent } from "electron";
 import { autoUpdater, CancellationToken, type ProgressInfo } from "electron-updater";
-import type { UpdateSettings, UpdateStatus } from "@reator-llm-local/shared";
+import { tr, type UpdateSettings, type UpdateStatus } from "@reator-llm-local/shared";
 import { isNewer } from "./system.ts";
 import { CHECK_EVERY_MS, notesText, UpdateController, type PortableSaver } from "./updates.ts";
 
@@ -21,18 +21,20 @@ const PAGE = "https://github.com/GuiMRDS/reator-llm-local/releases/tag";
 /** The first timer check waits for the window and the Daemon to settle. */
 const FIRST_CHECK_MS = 10_000;
 
-const BUSY_VERB: Record<string, string> = {
-  start: "ligando",
-  load: "carregando",
-  test: "testando",
-  pull: "baixando",
-  recover: "recuperando",
-};
+const busyVerbs = (): Record<string, string> => ({
+  start: tr("ligando", "starting"),
+  load: tr("carregando", "loading"),
+  test: tr("testando", "testing"),
+  pull: tr("baixando", "downloading"),
+  recover: tr("recuperando", "recovering"),
+});
 
 interface Options {
   /** The Daemon, e.g. http://127.0.0.1:4317. */
   urlBase: string;
   onStatus: (status: UpdateStatus) => void;
+  /** The page says another language is in use (ADR-0023); the Daemon knows which. */
+  onLanguageChanged: () => Promise<void>;
 }
 
 async function daemonJson<T>(urlBase: string, p: string, body?: unknown): Promise<T> {
@@ -76,9 +78,16 @@ function portableSaver(): PortableSaver {
         .map((l) => l.trim().split(/\s+\*?/))
         .find(([, f]) => f === name)?.[0]
         ?.toLowerCase();
-      if (!expected) throw new Error(`${name} não está no SHA256SUMS.txt do release.`);
+      if (!expected)
+        throw new Error(
+          tr(
+            `${name} não está no SHA256SUMS.txt do release.`,
+            `${name} isn't in the release's SHA256SUMS.txt.`,
+          ),
+        );
       const res = await net.fetch(`${RELEASES}/v${version}/${name}`, { signal });
-      if (!res.ok || !res.body) throw new Error(`GitHub respondeu ${res.status}.`);
+      if (!res.ok || !res.body)
+        throw new Error(tr(`GitHub respondeu ${res.status}.`, `GitHub answered ${res.status}.`));
       const total = Number(res.headers.get("content-length")) || null;
       const final = await freeName(app.getPath("downloads"), name);
       const temp = `${final}.download`;
@@ -96,7 +105,12 @@ function portableSaver(): PortableSaver {
           out.end((e?: Error | null) => (e ? reject(e) : resolve())),
         );
         if (hash.digest("hex") !== expected) {
-          throw new Error("SHA-256 não confere com o SHA256SUMS.txt do release.");
+          throw new Error(
+            tr(
+              "SHA-256 não confere com o SHA256SUMS.txt do release.",
+              "SHA-256 doesn't match the release's SHA256SUMS.txt.",
+            ),
+          );
         }
         // A hard link fails if the name was taken meanwhile: never over an existing file.
         await link(temp, final);
@@ -118,10 +132,12 @@ function portableSaver(): PortableSaver {
  */
 async function newestRelease(current: string) {
   const res = await net.fetch(LATEST, { headers: { accept: "application/vnd.github.html+json" } });
-  if (!res.ok) throw new Error(`GitHub respondeu ${res.status}.`);
+  if (!res.ok)
+    throw new Error(tr(`GitHub respondeu ${res.status}.`, `GitHub answered ${res.status}.`));
   const r = (await res.json()) as { tag_name?: unknown; body_html?: unknown };
   const version = typeof r.tag_name === "string" ? r.tag_name.replace(/^v/, "") : "";
-  if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version)) throw new Error("O release não diz a versão.");
+  if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version))
+    throw new Error(tr("O release não diz a versão.", "The release doesn't say its version."));
   return isNewer(version, current) ? { version, notes: notesText(r.body_html) } : null;
 }
 
@@ -140,7 +156,7 @@ function launchInstaller(file: string): Promise<void> {
   });
 }
 
-export function startUpdates({ urlBase, onStatus }: Options): UpdateController {
+export function startUpdates({ urlBase, onStatus, onLanguageChanged }: Options): UpdateController {
   const pageOnly = process.platform !== "win32";
   if (!pageOnly) {
     autoUpdater.autoDownload = false;
@@ -167,7 +183,10 @@ export function startUpdates({ urlBase, onStatus }: Options): UpdateController {
         try {
           const files = await autoUpdater.downloadUpdate(token);
           const exe = files.find((f) => f.toLowerCase().endsWith(".exe")) ?? files[0];
-          if (!exe) throw new Error("O download não deixou nenhum instalador.");
+          if (!exe)
+            throw new Error(
+              tr("O download não deixou nenhum instalador.", "The download left no installer."),
+            );
           return exe;
         } finally {
           autoUpdater.off("download-progress", progress);
@@ -197,9 +216,10 @@ export function startUpdates({ urlBase, onStatus }: Options): UpdateController {
         }[];
       }>(urlBase, "/api/snapshot");
       for (const r of snap.runtimes) {
-        const verb = r.pendingAction && BUSY_VERB[r.pendingAction.kind];
+        const verb = r.pendingAction && busyVerbs()[r.pendingAction.kind];
         if (verb) {
-          return `${verb}${r.pendingAction?.modelId ? ` ${r.pendingAction.modelId}` : ""} no ${r.displayName}`;
+          const what = `${verb}${r.pendingAction?.modelId ? ` ${r.pendingAction.modelId}` : ""}`;
+          return tr(`${what} no ${r.displayName}`, `${what} on ${r.displayName}`);
         }
       }
       return null;
@@ -232,6 +252,7 @@ export function startUpdates({ urlBase, onStatus }: Options): UpdateController {
     if (f) shell.showItemInFolder(f);
   });
   handle("policyChanged", () => void controller.scheduledCheck());
+  handle("languageChanged", onLanguageChanged);
 
   setTimeout(() => void controller.scheduledCheck(), FIRST_CHECK_MS);
   setInterval(() => void controller.scheduledCheck(), CHECK_EVERY_MS);

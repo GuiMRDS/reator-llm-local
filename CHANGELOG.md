@@ -11,6 +11,7 @@ The Reator now also runs on **Linux** and **macOS**, with the same guarantees as
 ### Added
 
 - **Packages for Linux and macOS**: `.deb` (recommended on Ubuntu) and AppImage, x64; `.dmg` for Apple Silicon and for Intel. On macOS the Reator sits in the menu bar; on Linux, in the tray, or minimized when the desktop has none ([ADR-0022](docs/adr/0022-linux-and-macos-packages.md)).
+- **The app in English**, besides Portuguese: the whole screen, notices, tray, menus and the Windows installer. It follows the system's language, and the globe at the top of the screen changes it. Events already in the Histórico (History) keep the language they were written in ([ADR-0023](docs/adr/0023-app-in-two-languages.md)).
 - **Runtimes that run as a system service** (Ollama installed on Linux, for example): the Reator shows, measures and loads models on them, but doesn't switch the service off, and the screen explains why. It never asks for an administrator password ([ADR-0019](docs/adr/0019-platform-seam.md)).
 - **Desempenho (Performance) on Linux and macOS**: CPU, memory, disk, network, GPU (NVIDIA and AMD on Linux, Apple on macOS) and how much each runtime uses.
 - **Unified memory on Macs with Apple Silicon**: the CPU and the GPU use the same memory, so the memory assistant does a single calculation. The predicted speeds haven't been checked on a real Mac yet; model tests correct them ([ADR-0020](docs/adr/0020-unified-memory.md)).

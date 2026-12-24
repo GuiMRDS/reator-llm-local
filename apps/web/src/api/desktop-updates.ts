@@ -5,7 +5,15 @@
 import { UpdateStatus } from "@reator-llm-local/shared";
 
 type Command =
-  "check" | "download" | "cancel" | "skip" | "later" | "install" | "openFolder" | "policyChanged";
+  | "check"
+  | "download"
+  | "cancel"
+  | "skip"
+  | "later"
+  | "install"
+  | "openFolder"
+  | "policyChanged"
+  | "languageChanged";
 
 export interface UpdatesBridge {
   status(): Promise<UpdateStatus | null>;

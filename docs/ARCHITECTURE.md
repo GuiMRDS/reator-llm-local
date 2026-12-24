@@ -55,7 +55,7 @@ flowchart LR
   LA -->|lms server/load/unload| LM
 ```
 
-`packages/shared` holds the zod schemas (Snapshot, Action, Notice, Metrics, ActivityEvent, Settings) used by both the Daemon and the web UI, and in `@reator-llm-local/shared/mcp` the inputs and outputs of the MCP tools. `i18n.ts` holds the app's language (ADR-0023): one current language per process and `tr(pt, en)`, called when the text is needed, never while a module loads. The page takes its language from the settings the Daemon sends (`logic/language.ts`) and keeps it in `localStorage` only for the first paint; `apps/web/test/language.test.tsx` reads the sources and fails on a Portuguese text without its English, or on a `tr` that runs at load.
+`packages/shared` holds the zod schemas (Snapshot, Action, Notice, Metrics, ActivityEvent, Settings) used by both the Daemon and the web UI, and in `@reator-llm-local/shared/mcp` the inputs and outputs of the MCP tools. `i18n.ts` holds the app's language (ADR-0023): one current language per process and `tr(pt, en)`, called when the text is needed, never while a module loads. The page takes its language from the settings the Daemon sends (`logic/language.ts`) and keeps it in `localStorage` only for the first paint; `apps/web/test/language.test.tsx` reads the sources and fails on a Portuguese text without its English, or on a `tr` that runs at load. The desktop app asks the system for its display language, hands it to the Daemon it starts (`REATOR_LLM_LOCAL_SYSTEM_LANGUAGE`), and rereads the Daemon's choice for the tray and the menus when the page says it changed.
 
 ## Modules
 
@@ -254,7 +254,7 @@ Each tab fits the viewport (no page scroll) from ~900×600 up; long lists scroll
 
 Accessibility: the tabs follow the WAI-ARIA tabs pattern (`tablist`/`tab`/`tabpanel`, `aria-selected`, roving tabindex, arrow keys and Home/End); filter chips expose `aria-pressed`; every Desempenho chart has a "Tabela" toggle with the same 60 s of values; `:focus-visible` draws a yellow DS ring; text tokens meet WCAG AA contrast on every surface.
 
-Numbers are written in Brazilian Portuguese everywhere through one formatter (`fmtNum` in `logic/present.ts`: "5,2 GB", "164.716"); the Daemon writes history text the same way.
+Numbers follow the app's language everywhere through one formatter (`formatNumber`, `fmtNum` in the web: "5,2 GB" / "5.2 GB"); the Daemon writes history text the same way.
 
 ### Desktop (`apps/desktop`)
 

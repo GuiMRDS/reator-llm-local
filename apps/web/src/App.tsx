@@ -5,7 +5,7 @@ import { DashboardView } from "./components/DashboardView.tsx";
 /** Wires logic (hook) to visuals (components). The only place they meet. */
 export function App() {
   const d = useDashboard();
-  const updates = useUpdates(d.setUpdates);
+  const updates = useUpdates(d.setUpdates, d.settings?.language?.current ?? null);
   return (
     <DashboardView
       snapshot={d.snapshot}
@@ -35,6 +35,7 @@ export function App() {
       storage={d.storage}
       onRefreshStorage={() => void d.refreshStorage()}
       onForgetRemoved={(id) => void d.forgetRemoved(id)}
+      onLanguage={d.setLanguageChoice}
       updates={updates}
     />
   );

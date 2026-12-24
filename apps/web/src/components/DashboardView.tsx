@@ -17,6 +17,7 @@ import {
   type McpLevel,
   type StorageView as StorageViewData,
   type UsageView,
+  type LanguageChoice,
 } from "@reator-llm-local/shared";
 import type { ModelTest } from "../hooks/useModelTest.ts";
 import { hostOf } from "../logic/host.ts";
@@ -33,6 +34,7 @@ import { ServersView } from "./ServersView.tsx";
 import { AgentsView } from "./AgentsView.tsx";
 import { StorageView } from "./StorageView.tsx";
 import { ControlView } from "./ControlView.tsx";
+import { LanguageMenu } from "./LanguageMenu.tsx";
 
 export interface DashboardViewProps {
   snapshot: Snapshot | null;
@@ -83,6 +85,8 @@ export interface DashboardViewProps {
   storage?: StorageViewData | null;
   onRefreshStorage?: () => void;
   onForgetRemoved?: (id: number) => void;
+  /** The app's language, null for the system's (ADR-0023). */
+  onLanguage?: (choice: LanguageChoice) => Promise<string | null>;
   /** The in-app update (ADR-0018); only the desktop app has one. */
   updates?: Updates;
 }
@@ -125,6 +129,7 @@ export function DashboardView({
   storage = null,
   onRefreshStorage = () => {},
   onForgetRemoved = () => {},
+  onLanguage = () => Promise.resolve(null),
   updates,
 }: DashboardViewProps) {
   const allTabs = tabs();
@@ -204,6 +209,9 @@ export function DashboardView({
         </span>
         <span className="spacer" />
         <ActivityMenu events={events} onOpenHistory={() => setTab("history")} />
+        {settings?.language && (
+          <LanguageMenu choice={settings.language.choice} onChoose={onLanguage} />
+        )}
         {updates?.inDesktop && (
           <UpdatesMenu updates={updates} check={settings?.updates.check ?? null} />
         )}

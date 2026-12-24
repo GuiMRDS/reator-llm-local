@@ -6,6 +6,7 @@ import {
   type AssistantQuery,
   type AssistantView,
   type ExecutionProfile,
+  type LanguageChoice,
   type LoadCheck,
   type LoadCheckRuntime,
   type LocalServer,
@@ -67,6 +68,7 @@ export interface Dashboard {
   /** Changes the Gateway's switches; resolves to an error message, or null when saved. */
   /** Saves the in-app update's choice (ADR-0018); resolves with the problem, or null. */
   setUpdates: (patch: { updates: Partial<UpdateSettings> }) => Promise<string | null>;
+  setLanguageChoice: (choice: LanguageChoice) => Promise<string | null>;
   setGateway: (patch: Partial<GatewaySettings>) => Promise<string | null>;
   setLlamaCpp: (next: LlamaCppSettings) => Promise<string | null>;
   /** A Runtime's context limit (ADR-0017); resolves with the problem, or null when saved. */
@@ -269,6 +271,16 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     }
   }, []);
 
+  /** The app's language (ADR-0023), null for the system's; resolves with the problem, or null. */
+  const setLanguageChoice = useCallback(async (language: LanguageChoice) => {
+    try {
+      await clientRef.current.saveSettings({ language });
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+  }, []);
+
   /** The in-app update's choice (ADR-0018); resolves with the problem, or null. */
   const setUpdates = useCallback(async (patch: { updates: Partial<UpdateSettings> }) => {
     try {
@@ -361,6 +373,7 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     setMcpLevel,
     usage,
     setUpdates,
+    setLanguageChoice,
     setGateway,
     modelTest,
     servers,

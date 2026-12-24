@@ -47,7 +47,9 @@ These hold the security and the user's promises. A change that bends one is an A
 
 ## Language
 
-- Everything the app shows is **Brazilian Portuguese**: UI text, notices, history entries. Numbers go through `fmtNum` / `formatBytes` ("5,2 GB", "164.716").
+- Everything the app shows is in **Brazilian Portuguese and English** (ADR-0023): UI text, notices, history entries, menus, installer. Write both side by side, `tr("Ligado", "On")`, where the text is needed: a `tr` that runs while a module loads keeps the wrong language (use a function or a getter). `apps/web/test/language.test.tsx` fails on both mistakes.
+- Numbers go through `fmtNum` / `formatBytes` ("5,2 GB" / "5.2 GB"), dates and times through `logic/dates.ts`.
+- Text that is a key on disk or compared by code is never translated.
 - Every document is in **English** (README, GLOSSARY, CHANGELOG, `docs/`), and so are code, comments, identifiers, commit messages and everything the MCP answers (tool names, descriptions, summaries): agents read it (ADR-0011). Documents name tabs and buttons as the screen does, in Portuguese, with the English in parentheses.
 - `README.pt-BR.md` and `CHANGELOG.pt-BR.md` are the Portuguese versions of `README.md` and `CHANGELOG.md`: a change to one goes to the other in the same PR. The release's notes, which the app shows in "O que mudou", come from both changelogs, Portuguese first (`scripts/release-notes.mjs`).
 

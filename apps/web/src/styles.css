@@ -3643,10 +3643,10 @@ p.intg-ro[data-level="control"] svg {
   flex-wrap: wrap;
 }
 
-/* Desktop shell below ~1480 px (the default window is 1320): the 140 px kept for the native
+/* Desktop shell below ~1530 px (the default window is 1320): the 140 px kept for the native
    buttons leaves too little room, and the activity button used to shrink to nothing. Secondary
    words give way first; they stay readable by screen readers. */
-@media (max-width: 1480px) {
+@media (max-width: 1530px) {
   html.desktop .top {
     gap: 14px;
   }
@@ -3726,6 +3726,60 @@ p.intg-ro[data-level="control"] svg {
   .tabs .chip {
     padding: 6px 4px;
     font-size: 12px;
+  }
+}
+
+/* The desktop window also holds the language and update buttons beside the native ones: the
+   name leaves its mark alone (the window's title still says it), then the tabs tighten. */
+@media (min-width: 901px) and (max-width: 1310px) {
+  html.desktop .ram {
+    display: none;
+  }
+}
+/* Around the default window (1320 px) the memory keeps its numbers and drops the bar. */
+@media (min-width: 1311px) and (max-width: 1400px) {
+  html.desktop .ram {
+    min-width: 0;
+  }
+  html.desktop .ram-bar {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (max-width: 1130px) {
+  html.desktop .top {
+    gap: 8px;
+  }
+  html.desktop .brand {
+    gap: 0;
+    font-size: 0;
+  }
+  html.desktop .tabs {
+    margin-left: 0;
+  }
+  html.desktop .tabs .chip {
+    padding: 6px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1000px) {
+  html.desktop .top {
+    gap: 5px;
+  }
+  html.desktop .tabs .chip {
+    padding: 6px 4px;
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 940px) {
+  html.desktop .top {
+    gap: 3px;
+  }
+  html.desktop .tabs .chip {
+    padding: 6px 2px;
+  }
+  html.desktop .update-chip {
+    width: 28px;
+    height: 28px;
   }
 }
 

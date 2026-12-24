@@ -2,7 +2,7 @@
 
 Local dashboard to watch and control the AI runtimes installed on the machine and the models they manage, without a terminal.
 
-The interface is in Brazilian Portuguese, so each term is listed by the word the user sees, followed by its name in the code (_in italics_) and, where the code name doesn't say it, the English. The words to avoid are listed in Portuguese when they are about what the screen says.
+The interface is in Brazilian Portuguese and English (ADR-0023); the words of the domain were settled in Portuguese, so each term is listed by the word the user sees, followed by its name in the code (_in italics_) and, where the code name doesn't say it, the English. The words to avoid are listed in Portuguese when they are about what the screen says.
 
 ## Runtimes
 
@@ -139,6 +139,10 @@ The Evento de atividade of an agent that read the Reator through the MCP: the ag
 _Avoid_: acesso (access), log de chamadas (call log)
 
 ## The app
+
+**Idioma** (_language_):
+The language the whole app speaks on this machine, Portuguese or English: the page, the notices, the tray and the events it writes from then on. It follows the system until the user picks one with the globe at the top.
+_Avoid_: tradução (translation), localização (location)
 
 **Atualização** (_update_):
 Replacing the desktop app with a new version published on GitHub Releases, always with the user: the first time it opens they choose whether the Reator checks **automaticamente** (automatically: when it opens and every 6 h) or **só quando pedir** (only when asked), and each step is a click (**Baixar**, **Reiniciar e atualizar**). It waits for Ações and Testes de modelo in progress, never switches a Runtime off and keeps the data folder. The portable version only saves the new one to Downloads. On Linux and macOS it only says there is a new version and opens the release page.

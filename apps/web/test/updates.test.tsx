@@ -1,7 +1,16 @@
 // The in-app update (ADR-0018): asked once, every step a click, only in the desktop app.
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SettingsView, UpdateStatus, UpdateStep } from "@reator-llm-local/shared";
+import type { Language, SettingsView, UpdateStatus, UpdateStep } from "@reator-llm-local/shared";
 import type { UpdatesBridge } from "../src/api/desktop-updates.ts";
 import { desktopUpdates } from "../src/api/desktop-updates.ts";
 import { DashboardView } from "../src/components/DashboardView.tsx";
@@ -47,7 +56,7 @@ function Screen({
   save: (p: unknown) => Promise<string | null>;
   check: "auto" | "manual" | null;
 }) {
-  const updates = useUpdates(save, bridge);
+  const updates = useUpdates(save, null, bridge);
   return (
     <DashboardView
       snapshot={null}
@@ -67,6 +76,19 @@ function Screen({
     />
   );
 }
+
+describe("the app's menus (ADR-0023)", () => {
+  it("are told when the page changes language", () => {
+    const { bridge, run } = fakeBridge(null as never);
+    const save = vi.fn(async () => null);
+    const { rerender } = renderHook(({ l }) => useUpdates(save, l, bridge), {
+      initialProps: { l: null as Language | null },
+    });
+    expect(run).not.toHaveBeenCalled();
+    rerender({ l: "en" });
+    expect(run).toHaveBeenCalledExactlyOnceWith("languageChanged");
+  });
+});
 
 describe("where the app can't replace itself (ADR-0022)", () => {
   it("offers the release's page, never a download", () => {

@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld("reatorUpdates", {
   openFolder: call("openFolder"),
   /** The user answered or changed "Verificar automaticamente": read the settings again. */
   policyChanged: call("policyChanged"),
+  /** Another language is in use: the menus read it from the Daemon (ADR-0023). */
+  languageChanged: call("languageChanged"),
   subscribe(listener: (status: unknown) => void): () => void {
     const handler = (_e: IpcRendererEvent, status: unknown) => listener(status);
     ipcRenderer.on("updates:status", handler);
