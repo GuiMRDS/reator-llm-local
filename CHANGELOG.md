@@ -4,7 +4,7 @@
 
 Every change the user notices, by version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [Semantic Versioning](https://semver.org/). Each feature points to the decision (ADR) that explains it. Names of tabs and buttons are the ones on screen, in Portuguese, with the English in parentheses.
 
-## [2.0.0] - 2026-12-22
+## [2.0.0] - 2026-12-24
 
 The Reator now also runs on **Linux** and **macOS**, with the same guarantees as on Windows: closing the app never switches a runtime off, nothing starts or gets deleted without you, deleted models go to the system's trash, and everything answers only on `127.0.0.1`.
 
