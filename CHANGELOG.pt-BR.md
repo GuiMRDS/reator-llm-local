@@ -11,6 +11,7 @@ O Reator agora roda também no **Linux** e no **macOS**, com as mesmas garantias
 ### Adicionado
 
 - **Pacotes para Linux e macOS**: `.deb` (recomendado no Ubuntu) e AppImage, x64; `.dmg` para Apple Silicon e para Intel. No macOS o Reator fica na barra de menus; no Linux, na bandeja, ou minimizado quando a área de trabalho não tem uma ([ADR-0022](docs/adr/0022-linux-and-macos-packages.md)).
+- **O app em inglês**, além do português: a tela inteira, os avisos, a bandeja, os menus e o instalador do Windows. Ele segue o idioma do sistema, e o globo no topo da tela troca. Os eventos que já estão no Histórico ficam no idioma em que foram escritos ([ADR-0023](docs/adr/0023-app-in-two-languages.md)).
 - **Runtimes que rodam como serviço do sistema** (o Ollama instalado no Linux, por exemplo): o Reator mostra, mede e carrega modelos, mas não desliga o serviço, e a tela explica por quê. Ele nunca pede senha de administrador ([ADR-0019](docs/adr/0019-platform-seam.md)).
 - **Desempenho no Linux e no macOS**: CPU, memória, disco, rede, GPU (NVIDIA e AMD no Linux, Apple no macOS) e quanto cada runtime usa.
 - **Memória unificada nos Macs com Apple Silicon**: CPU e GPU usam a mesma memória, então o Assistente faz uma conta só. As velocidades previstas ainda não foram conferidas num Mac real; os Testes de modelo as corrigem ([ADR-0020](docs/adr/0020-unified-memory.md)).

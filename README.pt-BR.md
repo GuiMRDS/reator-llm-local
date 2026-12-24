@@ -88,7 +88,7 @@ A partir da 1.1.0, o app desktop pergunta na primeira abertura: **Verificar se h
 **Em todas as abas:** o último evento + **Atividade** (histórico rápido com contador de novos), conexão com o daemon e RAM.
 
 - **Tela inteira, sem rolagem** a partir de ~900×600; listas longas rolam dentro do próprio painel. Em telas menores (celular) a página rola normalmente.
-- **Português e inglês** (a partir da 2.1.0): o app segue o idioma do sistema, e o globo no topo da tela troca. Os números acompanham: "5,2 GB" ou "5.2 GB".
+- **Português e inglês** (a partir da 2.0.0): o app segue o idioma do sistema, e o globo no topo da tela troca. Os números acompanham: "5,2 GB" ou "5.2 GB".
 - **Acessível:** abas navegáveis pelo teclado (setas, Home, End) e anunciadas por leitores de tela, foco visível (anel amarelo), contraste de texto AA, gráficos com versão em tabela.
 
 Os caminhos das pastas do usuário aparecem desfocados nos prints.

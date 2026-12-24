@@ -16,7 +16,7 @@ A local dashboard (web and desktop) to watch and control the AI runtimes install
 <sub>Loading a model and clicking **Testar** (Test). Recorded on the reference machine (Ryzen 5 5600GT, RAM almost full, 40,960-token context): the real load took 66 s and is sped up in the GIF, with a note on screen.</sub>
 
 > [!NOTE]
-> **The app speaks Brazilian Portuguese and English** (from 2.1.0 on). It follows the system's language; the globe at the top of the screen changes it. This guide gives the names of tabs and buttons in Portuguese, with the English in parentheses.
+> **The app speaks Brazilian Portuguese and English** (from 2.0.0 on). It follows the system's language; the globe at the top of the screen changes it. This guide gives the names of tabs and buttons in Portuguese, with the English in parentheses.
 
 - Documentation: [docs/](docs/README.md) — architecture and decisions (ADRs)
 - What's new: [CHANGELOG.md](CHANGELOG.md) · what's next: [docs/ROADMAP.md](docs/ROADMAP.md)
@@ -89,7 +89,7 @@ From 1.1.0 on, the desktop app asks the first time it opens: **Verificar se há 
 **On every tab:** the last event + **Atividade** (Activity: a quick history with a counter of new events), the connection to the daemon, and RAM.
 
 - **Full screen, no scrolling** from ~900×600 up; long lists scroll inside their own panel. On smaller screens (phones) the page scrolls normally.
-- **Portuguese and English** (from 2.1.0 on): the app follows the system's language, and the globe at the top of the screen changes it. Numbers follow: "5,2 GB" or "5.2 GB".
+- **Portuguese and English** (from 2.0.0 on): the app follows the system's language, and the globe at the top of the screen changes it. Numbers follow: "5,2 GB" or "5.2 GB".
 - **Accessible:** tabs you can move through with the keyboard (arrows, Home, End) and that screen readers announce, visible focus (yellow ring), AA text contrast, charts with a table version.
 
 The paths of the user's folders are blurred in the screenshots.

@@ -1,6 +1,6 @@
 # The app in Portuguese and English
 
-Status: **in effect** from 2.1.0. Amends the rule that everything the app shows is Brazilian Portuguese.
+Status: **in effect** from 2.0.0. Amends the rule that everything the app shows is Brazilian Portuguese.
 
 ## Decided
 
