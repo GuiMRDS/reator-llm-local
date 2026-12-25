@@ -151,9 +151,12 @@ function trayMenu(status: UpdateStatus | null) {
       label: tr(`Versão ${s.version} disponível…`, `Version ${s.version} available…`),
       click: showWindow,
     });
-  } else if (s?.step === "ready") {
+  } else if (s?.step === "ready" || s?.step === "installed") {
     update.push({
-      label: tr(`Reiniciar e atualizar para ${s.version}`, `Restart and update to ${s.version}`),
+      label:
+        s.step === "ready" && (status?.package === "deb" || status?.package === "dmg")
+          ? tr(`Instalar a versão ${s.version}…`, `Install version ${s.version}…`)
+          : tr(`Reiniciar e atualizar para ${s.version}`, `Restart and update to ${s.version}`),
       click: () => void updates?.controller.install(),
     });
   }

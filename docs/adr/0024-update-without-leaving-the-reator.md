@@ -1,6 +1,6 @@
 # Update without leaving the Reator: one click, on every way of running it
 
-Status: **accepted**, delivered in three parts for 2.1.0. In effect: parts 1 and 2. Changes ADR-0018 ("a click per step", "Only the desktop") and, with part 3, ADR-0022 ("Updates only tell").
+Status: **accepted**, delivered in three parts for 2.1.0, all in effect. Changes ADR-0018 ("a click per step", "Only the desktop") and ADR-0022 ("Updates only tell").
 
 ## Decided
 
@@ -26,7 +26,12 @@ The consent of ADR-0018 stays as it is: nothing is checked before the answer, an
 
 ### Part 3: Linux and macOS
 
-- **AppImage**: replaces itself. **`.deb`**: downloaded, checked (SHA-256) and opened in the system's installer, which asks for the password; the Reator never does. **macOS**: the `.dmg` is downloaded, checked and opened, and the Reator closes, because macOS doesn't replace an open app.
+The desktop app downloads the release's own file and checks it against the SHA-256 in the same release's `SHA256SUMS.txt`, as the portable exe does; there is no second update feed to publish. The card says, before the click, what the system will ask. A failure keeps the current version running and says where the checked file is.
+
+- **AppImage**: replaces itself. The new file is downloaded next to the current one and renamed over it, so the file is always one whole version and keeps its name; the Reator closes and opens again.
+- **`.deb`**: saved to Downloads and opened in the system's installer, which asks for the password; the Reator never does. The Reator stays open, asks `dpkg-query` whether the new version is in place, and then offers **Reiniciar** (Restart).
+- **macOS**: the `.dmg` is saved to Downloads and opened, and the Reator closes, because macOS doesn't replace an open app. The user drags the new version to Applications and opens it. An Intel build running on Apple Silicon gets the Apple Silicon one.
+- **In development**, on both, the button still only opens the release page.
 
 ### Never through agents
 
@@ -37,9 +42,12 @@ Neither the MCP nor the Gateway can check, download or install an update, at any
 - **Any program of the user on this machine can send the command**, as with every other route of the Daemon (ADR-0002: no auth, localhost only). It can only bring forward an update to the release the app would offer anyway. Web pages can't: the Host and JSON guards apply.
 - **From source, `npm ci` runs the dependencies' install scripts**, as a manual `npm install` does.
 - The installer is still unsigned (ADR-0018).
+- **The SHA-256 comes from the same release as the file**: it catches a broken or swapped download, not a release published by someone else. Signing is what would.
+- **A `.deb` opened by the system depends on the desktop**: where no program opens `.deb` files, the card gives the `apt` command.
 
 ## Considered Options
 
 - **The Daemon downloads and installs by itself, also under the desktop app**: two updaters for the same app, and the Daemon would have to close the app that owns it.
 - **An HTTP route where the desktop app registers as updater**: any local program could register in its place.
+- **electron-updater on Linux**: it needs a second feed in every release and deletes the old AppImage before the new one is in place; for the `.deb` it asks for the administrator password itself.
 - **Updating the source checkout in place**: shorter, but a failed `npm ci` or build leaves no working version.

@@ -258,6 +258,41 @@ describe("a browser tab of the Daemon the app started (ADR-0024)", () => {
   });
 });
 
+describe("the Linux and macOS packages (ADR-0024)", () => {
+  const pack = (p: "appimage" | "deb" | "dmg", state: UpdateStep) => ({
+    ...status(state),
+    package: p,
+  });
+  const offer: UpdateStep = { step: "available", version: "1.2.0", notes: null };
+  const labels = (s: UpdateStatus) => updateCard(s)?.actions.map((a) => a.label);
+
+  it("says before the click what the system will ask", () => {
+    for (const p of ["appimage", "deb", "dmg"] as const)
+      expect(labels(pack(p, offer))).toEqual(["Atualizar agora", "Só baixar", "Agora não"]);
+    expect(updateCard(pack("appimage", offer))?.body).toMatch(/troca este AppImage e reinicia/);
+    expect(updateCard(pack("deb", offer))?.body).toMatch(
+      /pede a sua senha \(o Reator nunca pede\)/,
+    );
+    expect(updateCard(pack("dmg", offer))?.body).toMatch(/fecha o Reator, porque o macOS/);
+  });
+
+  it("names the last step after what it does", () => {
+    const ready: UpdateStep = { step: "ready", version: "1.2.0" };
+    expect(labels(pack("appimage", ready))).toEqual(["Reiniciar e atualizar", "Depois"]);
+    expect(labels(pack("deb", ready))).toEqual(["Abrir o instalador", "Depois"]);
+    expect(labels(pack("dmg", ready))).toEqual(["Abrir o .dmg e fechar", "Depois"]);
+  });
+
+  it(".deb: waits for the system's installer, then offers the restart", () => {
+    const opened: UpdateStep = { step: "opened", version: "1.2.0", file: "/d/x.deb" };
+    expect(labels(pack("deb", opened))).toEqual(["Abrir de novo", "Abrir pasta", "Fechar"]);
+    const installed: UpdateStep = { step: "installed", version: "1.2.0" };
+    expect(labels(pack("deb", installed))).toEqual(["Reiniciar", "Depois"]);
+    const again: UpdateStep = { step: "installing", version: "1.2.0", restarting: true };
+    expect(updateCard(pack("deb", again))?.body).toMatch(/abre de novo sozinho/);
+  });
+});
+
 describe("running from source (ADR-0024)", () => {
   const src = (state: UpdateStep, problem: string | null = null, restarts = true) => ({
     ...status(state),

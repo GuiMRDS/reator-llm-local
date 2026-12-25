@@ -693,7 +693,16 @@ export const UpdateStep = z.discriminatedUnion("step", [
   /** "Reiniciar e atualizar" waits for a load, a Teste de modelo or a download to finish. */
   z.object({ step: z.literal("waiting"), version: AppVersion, reason: z.string() }),
   /** The installer is opening: the app closes and comes back in the new version. */
-  z.object({ step: z.literal("installing"), version: AppVersion }),
+  z.object({
+    step: z.literal("installing"),
+    version: AppVersion,
+    /** `.deb`: already installed by the system, only opening again. */
+    restarting: z.boolean().optional(),
+  }),
+  /** `.deb`: open in the system's installer, where the user finishes it. */
+  z.object({ step: z.literal("opened"), version: AppVersion, file: z.string() }),
+  /** `.deb`: the system installed it; the app still runs the old one until "Reiniciar". */
+  z.object({ step: z.literal("installed"), version: AppVersion }),
   /** From source, with the Daemon started by hand: the files are the new ones, it isn't yet. */
   z.object({ step: z.literal("restart"), version: AppVersion }),
   /** Portable: the new .exe is in the Downloads folder, its SHA-256 checked. */
@@ -715,13 +724,19 @@ export const UpdateStep = z.discriminatedUnion("step", [
 ]);
 export type UpdateStep = z.infer<typeof UpdateStep>;
 
+/** The Linux and macOS packages (ADR-0022): each one updates in its own way (ADR-0024). */
+export const UpdatePackage = z.enum(["appimage", "deb", "dmg"]);
+export type UpdatePackage = z.infer<typeof UpdatePackage>;
+
 export const UpdateStatus = z.object({
   /** The version running now. */
   current: AppVersion,
   /** The portable exe: it never replaces itself, the new one is saved to Downloads. */
   portable: z.boolean(),
-  /** Linux and macOS: the app only tells; "Baixar" opens the release's page (ADR-0022). */
+  /** Linux and macOS in development: only tells; "Baixar" opens the release's page (ADR-0022). */
   pageOnly: z.boolean().optional(),
+  /** Absent on Windows, whose installer does everything. */
+  package: UpdatePackage.optional(),
   /**
    * Running from the source checkout (ADR-0024). `problem`: why it can't update itself, with what
    * to do; `restarts`: false when the Daemon was started by hand, and only the user can restart it.

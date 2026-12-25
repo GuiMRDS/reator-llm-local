@@ -10,6 +10,7 @@
  */
 import {
   tr,
+  type UpdatePackage,
   type UpdateSettings,
   type UpdateStatus,
   type UpdateStep,
@@ -40,6 +41,13 @@ export interface UpdateDeps {
   saver: PortableSaver;
   /** Set where the app can't replace itself: opens the release's page instead of downloading. */
   openPage?: (version: string) => Promise<void>;
+  /** Which Linux or macOS package this is (ADR-0024). */
+  package?: UpdatePackage;
+  /**
+   * Set where `launch` only opens the system's installer (`.deb`): whether the user finished it,
+   * and how the app opens again in the new version.
+   */
+  system?: { installed(version: string): Promise<boolean>; restart(): void };
   /** Running from the source checkout (ADR-0024): why it can't update, and whether it restarts. */
   source?: () => NonNullable<UpdateStatus["source"]>;
   /** Why `launch` failed, in the user's words. Default: the Windows installer's reasons. */
@@ -142,6 +150,8 @@ export class UpdateController {
   private step: UpdateStep = { step: "idle" };
   /** The file a download produced (installed: the installer; portable: the new .exe). */
   private file: string | null = null;
+  /** The system already installed the new version: only the restart is left. */
+  private inPlace = false;
   /** Bumped by "Depois" or "Cancelar", so a waiting install or a download stops. */
   private generation = 0;
 
@@ -152,6 +162,7 @@ export class UpdateController {
       current: this.d.current,
       portable: this.d.portable,
       ...(this.d.openPage && { pageOnly: true }),
+      ...(this.d.package && { package: this.d.package }),
       ...(this.d.source && { source: this.d.source() }),
       state: this.step,
     };
@@ -172,6 +183,8 @@ export class UpdateController {
       "waiting",
       "installing",
       "restart",
+      "opened",
+      "installed",
       "saved",
       "blocked",
     ].includes(this.step.step);
@@ -189,7 +202,8 @@ export class UpdateController {
 
   /** "Procurar atualização agora": the click is the consent for this one check. */
   async checkNow(): Promise<void> {
-    if (["checking", "downloading", "installing", "restart"].includes(this.step.step)) return;
+    if (["checking", "downloading", "installing", "restart", "installed"].includes(this.step.step))
+      return;
     await this.run(null);
   }
 
@@ -281,7 +295,7 @@ export class UpdateController {
     const s = this.step;
     if (s.step !== "waiting") return;
     this.generation++;
-    this.set({ step: "ready", version: s.version });
+    this.set({ step: this.inPlace ? "installed" : "ready", version: s.version });
   }
 
   /**
@@ -291,7 +305,8 @@ export class UpdateController {
    */
   async install(): Promise<void> {
     const s = this.step;
-    if ((s.step !== "ready" && s.step !== "blocked") || !this.file) return;
+    if (!["ready", "blocked", "opened", "installed"].includes(s.step) || !("version" in s)) return;
+    if (!this.file || !s.version) return;
     const { version } = s;
     const gen = ++this.generation;
     for (;;) {
@@ -302,8 +317,13 @@ export class UpdateController {
       await this.d.wait(BUSY_POLL_MS);
       if (gen !== this.generation) return;
     }
-    this.set({ step: "installing", version });
+    this.set({ step: "installing", version, ...(this.inPlace && { restarting: true }) });
     await this.d.wait(TELL_MS);
+    if (this.inPlace) {
+      this.d.system?.restart();
+      this.d.quit();
+      return;
+    }
     try {
       await this.d.launch(this.file);
     } catch (err) {
@@ -315,7 +335,26 @@ export class UpdateController {
       this.set({ step: "restart", version });
       return;
     }
+    if (this.d.system) {
+      this.set({ step: "opened", version, file: this.file });
+      void this.watch(version);
+      return;
+    }
     this.d.quit();
+  }
+
+  /** The system's installer has it: "Reiniciar" shows up when the user finishes there. */
+  private async watch(version: string): Promise<void> {
+    const gen = this.generation;
+    while (gen === this.generation && this.step.step === "opened") {
+      if (await this.d.system?.installed(version)) {
+        if (gen !== this.generation) return;
+        this.inPlace = true;
+        this.set({ step: "installed", version });
+        return;
+      }
+      await this.d.wait(BUSY_POLL_MS);
+    }
   }
 
   /** The file to show with "Abrir pasta". */

@@ -12,8 +12,7 @@ What was left out of 1.0 and why. 1.0 closed without new features: ideas that ca
 
 - **Linux on ARM (arm64)**: 2.0 only builds x64.
 - **Intel GPUs, and shared memory on AMD APUs on Linux**: today there are no Intel GPU metrics, and the memory assistant treats the APU as an ordinary card.
-- **Notarization on macOS**: removes the warning on the first launch and allows updating inside the app. It needs a paid Apple account.
-- **Updates inside the app on Linux and macOS**: today it only announces the version and opens the release page.
+- **Notarization on macOS**: removes the warning on the first launch and would let the app replace itself when updating. It needs a paid Apple account.
 - **Estimated speed on Macs**: it comes from public tables; it still has to be checked on a real machine.
 - **Network access, with a token** ([ADR-0008](adr/0008-any-machine-server-optional.md)): off by default; when on, it requires a token and shows who is connected. Today the Daemon only answers on `127.0.0.1` and has no authentication ([ADR-0002](adr/0002-standalone-daemon-on-fixed-localhost-port.md)).
 - **Start with the system** ([ADR-0007](adr/0007-desktop-packaging-and-tray.md)): an option in the tray menu, off by default, only in the installed app.

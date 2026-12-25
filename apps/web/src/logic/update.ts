@@ -7,6 +7,7 @@ import {
   tr,
   type SettingsView,
   type UpdateCommand,
+  type UpdatePackage,
   type UpdateStatus,
 } from "@reator-llm-local/shared";
 import { fmtNum } from "./present.ts";
@@ -76,10 +77,74 @@ const sourceReady = (version: string, restarts: boolean) =>
         `Version ${version} was downloaded and built. Updating swaps the files; then you restart the Daemon.`,
       );
 
+/**
+ * The Linux and macOS packages (ADR-0024): what each click does, before it is given, because the
+ * system's own installer or Finder takes part.
+ */
+const packageWords = (kind: UpdatePackage, current: string, version: string) =>
+  ({
+    appimage: {
+      offer: tr(
+        `Você está na ${current}. Atualizar agora baixa, confere pelo SHA-256 do release, espera o que estiver em andamento, troca este AppImage e reinicia o Reator. Os Runtimes continuam como estão.`,
+        `You are on ${current}. Update now downloads, checks against the release's SHA-256, waits for anything in progress, replaces this AppImage and restarts the Reator. The Runtimes stay as they are.`,
+      ),
+      then: tr(
+        "Quando terminar, o Reator reinicia sozinho.",
+        "When it ends, the Reator restarts by itself.",
+      ),
+      ready: tr(
+        `A versão ${version} foi baixada e conferida. Reiniciar troca este AppImage e abre o Reator de novo; os Runtimes e os modelos carregados continuam como estão.`,
+        `Version ${version} was downloaded and checked. Restarting replaces this AppImage and opens the Reator again; the Runtimes and the loaded models stay as they are.`,
+      ),
+      install: tr("Reiniciar e atualizar", "Restart and update"),
+      installing: tr(
+        "O Reator fecha e abre de novo sozinho. Os Runtimes continuam ligados.",
+        "The Reator closes and opens again by itself. The Runtimes stay on.",
+      ),
+    },
+    deb: {
+      offer: tr(
+        `Você está na ${current}. Atualizar agora baixa o pacote para Downloads, confere pelo SHA-256 do release e abre o instalador do sistema, que pede a sua senha (o Reator nunca pede). Depois é só reiniciar por aqui.`,
+        `You are on ${current}. Update now downloads the package to Downloads, checks it against the release's SHA-256 and opens the system's installer, which asks for your password (the Reator never does). Then you restart from here.`,
+      ),
+      then: tr(
+        "Quando terminar, o instalador do sistema abre.",
+        "When it ends, the system's installer opens.",
+      ),
+      ready: tr(
+        `A versão ${version} foi baixada e conferida. O instalador do sistema pede a sua senha; o Reator continua aberto.`,
+        `Version ${version} was downloaded and checked. The system's installer asks for your password; the Reator stays open.`,
+      ),
+      install: tr("Abrir o instalador", "Open the installer"),
+      installing: tr("Abrindo o instalador do sistema.", "Opening the system's installer."),
+    },
+    dmg: {
+      offer: tr(
+        `Você está na ${current}. Atualizar agora baixa o .dmg para Downloads, confere pelo SHA-256 do release, abre o arquivo e fecha o Reator, porque o macOS não troca um app aberto. Arraste a versão nova para Aplicativos e abra o Reator de novo. Os Runtimes continuam ligados.`,
+        `You are on ${current}. Update now downloads the .dmg to Downloads, checks it against the release's SHA-256, opens the file and closes the Reator, because macOS doesn't replace an open app. Drag the new version to Applications and open the Reator again. The Runtimes stay on.`,
+      ),
+      then: tr(
+        "Quando terminar, o .dmg abre e o Reator fecha.",
+        "When it ends, the .dmg opens and the Reator closes.",
+      ),
+      ready: tr(
+        `A versão ${version} foi baixada e conferida. O .dmg abre e o Reator fecha: arraste a versão nova para Aplicativos e abra o Reator de novo.`,
+        `Version ${version} was downloaded and checked. The .dmg opens and the Reator closes: drag the new version to Applications and open the Reator again.`,
+      ),
+      install: tr("Abrir o .dmg e fechar", "Open the .dmg and close"),
+      installing: tr(
+        "O .dmg abre e o Reator fecha. Arraste a versão nova para Aplicativos e abra o Reator de novo. Os Runtimes continuam ligados.",
+        "The .dmg opens and the Reator closes. Drag the new version to Applications and open the Reator again. The Runtimes stay on.",
+      ),
+    },
+  })[kind];
+
 /** The card for the current step; null when there is nothing to show. */
 export function updateCard(s: UpdateStatus): UpdateCard | null {
   const st = s.state;
   const base = { body: null, notes: [], progress: undefined, tone: "info" as const };
+  const pack =
+    s.package && "version" in st ? packageWords(s.package, s.current, st.version ?? "") : null;
   switch (st.step) {
     case "idle":
       return null;
@@ -106,20 +171,22 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
         title: tr(`Versão ${st.version} disponível`, `Version ${st.version} available`),
         body: source
           ? (source.problem ?? sourceOffer(s.current, source.restarts))
-          : s.pageOnly
-            ? tr(
-                `Você está na ${s.current}. Baixe a nova na página do release e instale por cima: seus dados continuam. O Reator não baixa nem instala nada sozinho aqui.`,
-                `You are on ${s.current}. Download the new one from the release page and install it over this one: your data stays. The Reator doesn't download or install anything by itself here.`,
-              )
-            : s.portable
+          : pack
+            ? pack.offer
+            : s.pageOnly
               ? tr(
-                  `Você usa a versão portátil (${s.current}): ela não se substitui. O novo arquivo vai para a pasta Downloads, conferido pelo SHA-256 do release.`,
-                  `You are using the portable version (${s.current}): it doesn't replace itself. The new file goes to the Downloads folder, checked against the release's SHA-256.`,
+                  `Você está na ${s.current}. Baixe a nova na página do release e instale por cima: seus dados continuam. O Reator não baixa nem instala nada sozinho aqui.`,
+                  `You are on ${s.current}. Download the new one from the release page and install it over this one: your data stays. The Reator doesn't download or install anything by itself here.`,
                 )
-              : tr(
-                  `Você está na ${s.current}. Atualizar agora baixa, confere pelo SHA-512 do release, espera o que estiver em andamento e reinicia o Reator. Os Runtimes continuam como estão.`,
-                  `You are on ${s.current}. Update now downloads, checks against the release's SHA-512, waits for anything in progress and restarts the Reator. The Runtimes stay as they are.`,
-                ),
+              : s.portable
+                ? tr(
+                    `Você usa a versão portátil (${s.current}): ela não se substitui. O novo arquivo vai para a pasta Downloads, conferido pelo SHA-256 do release.`,
+                    `You are using the portable version (${s.current}): it doesn't replace itself. The new file goes to the Downloads folder, checked against the release's SHA-256.`,
+                  )
+                : tr(
+                    `Você está na ${s.current}. Atualizar agora baixa, confere pelo SHA-512 do release, espera o que estiver em andamento e reinicia o Reator. Os Runtimes continuam como estão.`,
+                    `You are on ${s.current}. Update now downloads, checks against the release's SHA-512, waits for anything in progress and restarts the Reator. The Runtimes stay as they are.`,
+                  ),
         notes:
           lines.length > MAX_NOTES
             ? [
@@ -166,10 +233,11 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
             st.percent === null ? null : `${fmtNum(st.percent)}%`,
             st.phase ? `${st.phase}…` : null,
             st.thenInstall && s.source?.restarts !== false
-              ? tr(
+              ? (pack?.then ??
+                tr(
                   "Quando terminar, o Reator reinicia sozinho.",
                   "When it ends, the Reator restarts by itself.",
-                )
+                ))
               : null,
           ]
             .filter(Boolean)
@@ -183,17 +251,19 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
         title: tr("Atualização pronta", "Update ready"),
         body: s.source
           ? sourceReady(st.version, s.source.restarts)
-          : tr(
-              `A versão ${st.version} foi baixada e conferida. Reiniciar fecha o Reator, instala e abre de novo; os Runtimes e os modelos carregados continuam como estão.`,
-              `Version ${st.version} was downloaded and checked. Restarting closes the Reator, installs and opens it again; the Runtimes and the loaded models stay as they are.`,
-            ),
+          : pack
+            ? pack.ready
+            : tr(
+                `A versão ${st.version} foi baixada e conferida. Reiniciar fecha o Reator, instala e abre de novo; os Runtimes e os modelos carregados continuam como estão.`,
+                `Version ${st.version} was downloaded and checked. Restarting closes the Reator, installs and opens it again; the Runtimes and the loaded models stay as they are.`,
+              ),
         actions: [
           {
             id: "install",
             label:
               s.source?.restarts === false
                 ? tr("Atualizar", "Update")
-                : tr("Reiniciar e atualizar", "Restart and update"),
+                : (pack?.install ?? tr("Reiniciar e atualizar", "Restart and update")),
             primary: true,
           },
           { id: "dismiss", label: tr("Depois", "Later") },
@@ -216,11 +286,40 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
         body:
           s.source?.restarts === false
             ? null
-            : tr(
-                "O Reator fecha e abre de novo sozinho. Os Runtimes continuam ligados.",
-                "The Reator closes and opens again by itself. The Runtimes stay on.",
-              ),
+            : pack && !st.restarting
+              ? pack.installing
+              : tr(
+                  "O Reator fecha e abre de novo sozinho. Os Runtimes continuam ligados.",
+                  "The Reator closes and opens again by itself. The Runtimes stay on.",
+                ),
         actions: [],
+      };
+    case "opened":
+      return {
+        ...base,
+        title: tr("Termine no instalador do sistema", "Finish in the system's installer"),
+        body: tr(
+          `A versão ${st.version} está aberta no instalador do sistema. Quando ele terminar, o botão para reiniciar aparece aqui.`,
+          `Version ${st.version} is open in the system's installer. When it finishes, the button to restart shows up here.`,
+        ),
+        actions: [
+          { id: "install", label: tr("Abrir de novo", "Open again") },
+          { id: "openFolder", label: tr("Abrir pasta", "Open folder") },
+          { id: "dismiss", label: tr("Fechar", "Close") },
+        ],
+      };
+    case "installed":
+      return {
+        ...base,
+        title: tr(`Versão ${st.version} instalada`, `Version ${st.version} installed`),
+        body: tr(
+          "Reinicie o Reator para usá-la. Os Runtimes e os modelos carregados continuam como estão.",
+          "Restart the Reator to use it. The Runtimes and the loaded models stay as they are.",
+        ),
+        actions: [
+          { id: "install", label: tr("Reiniciar", "Restart"), primary: true },
+          { id: "dismiss", label: tr("Depois", "Later") },
+        ],
       };
     case "restart":
       return {

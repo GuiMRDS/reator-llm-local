@@ -11,7 +11,7 @@ Status: **in effect** from 2.0. Extends ADR-0007 (Windows, unchanged), ADR-0009 
 - **Window.** macOS keeps the page as the title bar, buttons on the left. Linux uses the desktop's own title bar.
 - **Closing.** macOS: the app stays in the menu bar and the Dock reopens it. Linux: it stays in the tray; on a desktop without one (asked over D-Bus) it minimizes, and the menu with "Sair" stays in sight. In every case the Daemon stops with the app only if the app started it, and Runtimes keep running.
 - **Fuses** as in ADR-0009, except cookie encryption, off here: it opens the system's keyring, which can ask for a password, and the UI has no cookies.
-- **Updates only tell.** With the same consent as ADR-0018, the app asks GitHub for the newest release, and the button opens its page. A `.deb` needs the administrator, and macOS doesn't replace an unsigned app in place.
+- **Updates only tell** (changed by ADR-0024: from 2.1 the app downloads and checks the package). With the same consent as ADR-0018, the app asks GitHub for the newest release, and the button opens its page. A `.deb` needs the administrator, and macOS doesn't replace an unsigned app in place.
 - **Uninstalling never deletes data** on Linux and macOS.
 
 ## Considered Options
