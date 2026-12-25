@@ -10,7 +10,12 @@ import { access, link, unlink } from "node:fs/promises";
 import path from "node:path";
 import { app, ipcMain, net, shell, type IpcMainInvokeEvent } from "electron";
 import { autoUpdater, CancellationToken, type ProgressInfo } from "electron-updater";
-import { tr, type UpdateSettings, type UpdateStatus } from "@reator-llm-local/shared";
+import {
+  tr,
+  UpdateCommand,
+  type UpdateSettings,
+  type UpdateStatus,
+} from "@reator-llm-local/shared";
 import { isNewer } from "./system.ts";
 import { CHECK_EVERY_MS, notesText, UpdateController, type PortableSaver } from "./updates.ts";
 
@@ -156,7 +161,13 @@ function launchInstaller(file: string): Promise<void> {
   });
 }
 
-export function startUpdates({ urlBase, onStatus, onLanguageChanged }: Options): UpdateController {
+export interface Updates {
+  controller: UpdateController;
+  /** A button, from the window or from a browser tab through the Daemon (ADR-0024). */
+  run: (command: UpdateCommand) => unknown;
+}
+
+export function startUpdates({ urlBase, onStatus, onLanguageChanged }: Options): Updates {
   const pageOnly = process.platform !== "win32";
   if (!pageOnly) {
     autoUpdater.autoDownload = false;
@@ -240,21 +251,25 @@ export function startUpdates({ urlBase, onStatus, onLanguageChanged }: Options):
       await fn();
       return controller.status();
     });
+  const commands: Record<UpdateCommand, () => unknown> = {
+    check: () => void controller.checkNow(),
+    download: () => void controller.download(),
+    updateNow: () => void controller.updateNow(),
+    cancel: () => controller.cancel(),
+    skip: () => controller.skip(),
+    later: () => controller.later(),
+    install: () => void controller.install(),
+    openFolder: () => {
+      const f = controller.downloadedFile;
+      if (f) shell.showItemInFolder(f);
+    },
+    policyChanged: () => void controller.scheduledCheck(),
+  };
   handle("status", () => {});
-  handle("check", () => void controller.checkNow());
-  handle("download", () => void controller.download());
-  handle("cancel", () => controller.cancel());
-  handle("skip", () => controller.skip());
-  handle("later", () => controller.later());
-  handle("install", () => void controller.install());
-  handle("openFolder", () => {
-    const f = controller.downloadedFile;
-    if (f) shell.showItemInFolder(f);
-  });
-  handle("policyChanged", () => void controller.scheduledCheck());
+  for (const name of UpdateCommand.options) handle(name, commands[name]);
   handle("languageChanged", onLanguageChanged);
 
   setTimeout(() => void controller.scheduledCheck(), FIRST_CHECK_MS);
   setInterval(() => void controller.scheduledCheck(), CHECK_EVERY_MS);
-  return controller;
+  return { controller, run: (command) => commands[command]() };
 }

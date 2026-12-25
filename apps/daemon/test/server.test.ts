@@ -159,21 +159,24 @@ describe("daemon HTTP API", () => {
 
     provider.failNext.start = "boom";
     await supervisor.perform({ kind: "start", runtimeId: "ollama" }).catch(() => {});
-    await readUntil(6);
-    // On connect: the snapshot, the settings (ADR-0011), the Gateway's usage; then the changes.
+    await readUntil(7);
+    // On connect: the snapshot, the settings (ADR-0011), the Gateway's usage, the update's status
+    // (ADR-0024); then the changes.
     expect(events.map((e) => e.event)).toEqual([
       "snapshot",
       "settings",
       "usage",
+      "updates",
       "snapshot",
       "snapshot",
       "notice",
     ]);
     expect(events[1]!.data.mcp).toMatchObject({ level: "off", sessions: [] });
     expect(events[2]!.data).toMatchObject({ live: [], recent: [] });
-    expect(events[3]!.data.runtimes[0].state).toBe("starting");
-    expect(events[4]!.data.runtimes[0]).toMatchObject({ state: "error", error: "boom" });
-    expect(events[5]!.data).toMatchObject({ level: "error", runtimeId: "ollama" });
+    expect(events[3]!.data).toBeNull(); // nothing can update this one
+    expect(events[4]!.data.runtimes[0].state).toBe("starting");
+    expect(events[5]!.data.runtimes[0]).toMatchObject({ state: "error", error: "boom" });
+    expect(events[6]!.data).toMatchObject({ level: "error", runtimeId: "ollama" });
     await reader.cancel();
     res.destroy();
   });

@@ -31,6 +31,7 @@ import {
   type StorageView,
   SettingsPatch,
   SSE_EVENTS,
+  UpdateRequest,
   type Notice,
   type Settings,
   type HostInfo,
@@ -46,6 +47,7 @@ import {
 import { createMcpEndpoint, registerMcpRoutes } from "./mcp/endpoint.ts";
 import { createGateway, registerGatewayRoutes } from "./gateway/gateway.ts";
 import { GATEWAY_PATH } from "./gateway/routes.ts";
+import type { Updater } from "./updater.ts";
 
 /** Where the Runtimes answer on this machine (the Gateway's upstreams, ADR-0013). */
 export const DEFAULT_UPSTREAMS: Record<string, string> = {
@@ -94,6 +96,8 @@ export interface ServerOptions {
   loadCheck?: (runtimeId: LoadCheckRuntime, modelId: string) => Promise<LoadCheck | null>;
   /** Called with the settings once loaded and after every change (the Daemon wires Providers). */
   onSettings?: (s: Settings) => void;
+  /** What can update this Reator (ADR-0024). Default: nothing can, and pages show no updater. */
+  updater?: Updater;
   /** Built web UI (apps/web/dist). Skipped if missing. */
   webDir?: string;
   /** Host headers accepted (DNS-rebinding guard). Default: localhost/127.0.0.1 on `port`. */
@@ -355,6 +359,28 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     return settingsView();
   });
 
+  // The update's buttons, for browser tabs (ADR-0024): a command from a closed list, nothing else.
+  app.post("/api/updates", (req, reply) => {
+    const parsed = UpdateRequest.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "bad_request",
+        message: tr("Pedido de atualização inválido.", "Invalid update request."),
+      });
+    }
+    if (!opts.updater?.status()) {
+      return reply.code(404).send({
+        error: "not_found",
+        message: tr(
+          "Este Reator não se atualiza por aqui.",
+          "This Reator can't be updated from here.",
+        ),
+      });
+    }
+    opts.updater.run(parsed.data.command);
+    return { ok: true };
+  });
+
   app.get("/api/health", () => ({ app: APP_ID, version: opts.version ?? "0.0.0" }));
 
   app.get("/api/snapshot", () => supervisor.getSnapshot());
@@ -500,6 +526,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     const unsubscribeUsage = usage.subscribe((v) => send(SSE_EVENTS.usage, v));
     const onSettings = (view: SettingsView) => send(SSE_EVENTS.settings, view);
     settingsListeners.add(onSettings);
+    send(SSE_EVENTS.updates, opts.updater?.status() ?? null);
+    const unsubscribeUpdates = opts.updater?.subscribe((s) => send(SSE_EVENTS.updates, s));
     const latest = opts.metrics?.latest();
     if (latest) send(SSE_EVENTS.metrics, latest);
     const unsubscribeMetrics = opts.metrics?.subscribe((m) => send(SSE_EVENTS.metrics, m));
@@ -510,6 +538,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       unsubscribeActivity?.();
       unsubscribeServers?.();
       unsubscribeUsage();
+      unsubscribeUpdates?.();
       settingsListeners.delete(onSettings);
       noticeListeners.delete(onNotice);
       clearInterval(ping);

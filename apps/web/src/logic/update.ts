@@ -1,8 +1,14 @@
 /**
- * The in-app update in the user's words (ADR-0018). Pure: unit-tested. Only the desktop app
- * has an updater; a browser tab on the same address shows none of this.
+ * The in-app update in the user's words (ADR-0018). Pure: unit-tested. The
+ * desktop window and the browser tabs of the Daemon it started show the same (ADR-0024).
  */
-import { language, tr, type SettingsView, type UpdateStatus } from "@reator-llm-local/shared";
+import {
+  language,
+  tr,
+  type SettingsView,
+  type UpdateCommand,
+  type UpdateStatus,
+} from "@reator-llm-local/shared";
 import { fmtNum } from "./present.ts";
 
 /** What the first question says is sent. It must stay exact: it is the app's only promise. */
@@ -12,12 +18,11 @@ export const consentText = () =>
     "The Reator asks GitHub Releases whether there is a new version. GitHub sees your IP address, as on any site; nothing about your models, your history or your machine is sent. Nothing is downloaded or installed without a click of yours.",
   );
 
-/** The first question shows until it is answered, and only in the desktop app. */
-export const needsConsent = (settings: SettingsView | null, inDesktop: boolean) =>
-  inDesktop && settings !== null && settings.updates.check === null;
+/** The first question shows until it is answered, and only where the Reator can update itself. */
+export const needsConsent = (settings: SettingsView | null, available: boolean) =>
+  available && settings !== null && settings.updates.check === null;
 
-export type UpdateActionId =
-  "check" | "download" | "cancel" | "skip" | "install" | "later" | "openFolder" | "dismiss";
+export type UpdateActionId = Exclude<UpdateCommand, "policyChanged"> | "dismiss";
 
 export interface UpdateCard {
   title: string;
@@ -87,8 +92,8 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
                 `You are using the portable version (${s.current}): it doesn't replace itself. The new file goes to the Downloads folder, checked against the release's SHA-256.`,
               )
             : tr(
-                `Você está na ${s.current}. O download é feito em segundo plano e conferido pelo SHA-512 do release; instalar é outro clique.`,
-                `You are on ${s.current}. The download runs in the background and is checked against the release's SHA-512; installing is another click.`,
+                `Você está na ${s.current}. Atualizar agora baixa, confere pelo SHA-512 do release, espera o que estiver em andamento e reinicia o Reator. Os Runtimes continuam como estão.`,
+                `You are on ${s.current}. Update now downloads, checks against the release's SHA-512, waits for anything in progress and restarts the Reator. The Runtimes stay as they are.`,
               ),
         notes:
           lines.length > MAX_NOTES
@@ -101,13 +106,24 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
               ]
             : lines,
         actions: [
-          {
-            id: "download",
-            label: s.pageOnly
-              ? tr("Abrir a página do release", "Open the release page")
-              : tr("Baixar", "Download"),
-            primary: true,
-          },
+          ...(s.pageOnly || s.portable
+            ? [
+                {
+                  id: "download" as const,
+                  label: s.pageOnly
+                    ? tr("Abrir a página do release", "Open the release page")
+                    : tr("Baixar", "Download"),
+                  primary: true,
+                },
+              ]
+            : [
+                {
+                  id: "updateNow" as const,
+                  label: tr("Atualizar agora", "Update now"),
+                  primary: true,
+                },
+                { id: "download" as const, label: tr("Só baixar", "Download only") },
+              ]),
           { id: "skip", label: tr("Agora não", "Not now") },
         ],
       };
@@ -116,7 +132,18 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
       return {
         ...base,
         title: tr(`Baixando a versão ${st.version}…`, `Downloading version ${st.version}…`),
-        body: st.percent === null ? null : `${fmtNum(st.percent)}%`,
+        body:
+          [
+            st.percent === null ? null : `${fmtNum(st.percent)}%`,
+            st.thenInstall
+              ? tr(
+                  "Quando terminar, o Reator reinicia sozinho.",
+                  "When it ends, the Reator restarts by itself.",
+                )
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || null,
         progress: st.percent,
         actions: [{ id: "cancel", label: tr("Cancelar", "Cancel") }],
       };
@@ -146,6 +173,16 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
           `Waiting: ${st.reason}. The update starts by itself when it ends.`,
         ),
         actions: [{ id: "later", label: tr("Depois", "Later") }],
+      };
+    case "installing":
+      return {
+        ...base,
+        title: tr(`Instalando a versão ${st.version}…`, `Installing version ${st.version}…`),
+        body: tr(
+          "O Reator fecha e abre de novo sozinho. Os Runtimes continuam ligados.",
+          "The Reator closes and opens again by itself. The Runtimes stay on.",
+        ),
+        actions: [],
       };
     case "saved":
       return {

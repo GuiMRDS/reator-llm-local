@@ -67,10 +67,11 @@ From 1.1.0 on, the desktop app asks the first time it opens: **Verificar se há 
 
 - **Verificar automaticamente** (Check automatically): when it opens and every 6 hours. **Só quando eu pedir** (Only when I ask): only through the **Procurar atualização agora** (Check for updates now) button, in **Atualizações** (Updates) at the top of the screen or in the tray. Nothing is checked until you answer. You can change it later in **Atualizações**.
 - **What leaves the machine:** a request to GitHub Releases, which sees your IP address like any website. Nothing about your models, your history or your machine is sent.
-- **Nothing is downloaded or installed without a click from you.** When there is a new version you get **Baixar** (Download) and **Agora não** (Not now, skips that version). Once it is downloaded and checked (SHA-512), you get **Reiniciar e atualizar** (Restart and update) and **Depois** (Later). The Reator waits for a load or a model test to finish before restarting, never switches a runtime off, and keeps your history and settings.
+- **Nothing is downloaded or installed without a click from you.** When there is a new version, **Atualizar agora** (Update now) downloads it, checks it (SHA-512) and restarts the Reator in the new version, without going to GitHub. **Só baixar** (Download only) leaves the restart for when you click **Reiniciar e atualizar** (Restart and update), and **Agora não** (Not now) skips that version. The Reator waits for a load or a model test to finish before restarting, never switches a runtime off, and keeps your history and settings.
 - **Portable version:** it can't replace itself while running. **Baixar** saves the new one to Downloads, checked against `SHA256SUMS.txt`, and opens the folder; close this one and open the new one.
 - **Smart App Control:** as the installer isn't signed yet, Windows may block the update. The Reator stays open on the current version and explains what happened; download the new version once it is signed, or run it from source. Don't turn that protection off.
 - **On Linux and macOS** the Reator only tells you: the button opens the release page, and you install over the old one. Your data stays.
+- **In the browser, with the desktop app open**, the page has the same button: it updates the app and reloads by itself.
 - The browser version (`npm start`) has no updater: update it with `git pull` and `npm install`.
 
 ## Features

@@ -1,7 +1,7 @@
 /**
  * The only thing the desktop window gets beyond the web page (ADR-0018, amends ADR-0009): the
  * update's state and its buttons. Sandboxed preload: only `electron`'s renderer modules, no
- * Node. A browser tab on the same address has none of this, so updates show only in the app.
+ * Node. A browser tab on the same address has none of this: it goes through the Daemon (ADR-0024).
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 
@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld("reatorUpdates", {
   status: call("status"),
   check: call("check"),
   download: call("download"),
+  updateNow: call("updateNow"),
   cancel: call("cancel"),
   skip: call("skip"),
   later: call("later"),

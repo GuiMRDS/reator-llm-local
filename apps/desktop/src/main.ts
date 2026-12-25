@@ -14,15 +14,16 @@ import {
   type UtilityProcess,
 } from "electron";
 import {
+  DaemonMessage,
   languageFor,
   LANGUAGES,
   setLanguage,
   tr,
+  type ShellMessage,
   type UpdateStatus,
 } from "@reator-llm-local/shared";
 import { daemonEnv, frameOf, hasTrayHost, noSandboxMessage } from "./system.ts";
-import { startUpdates } from "./updater-electron.ts";
-import type { UpdateController } from "./updates.ts";
+import { startUpdates, type Updates } from "./updater-electron.ts";
 
 // Thin shell (ADR-0001): make sure the Daemon runs, then show the UI it serves (ADR-0002).
 const PORT = Number(process.env.REATOR_LLM_LOCAL_PORT ?? process.env.LLM_LOCAL_PORT ?? 4317);
@@ -70,6 +71,12 @@ async function ensureDaemon(): Promise<void> {
   const collect = (d: Buffer) => (daemonLog = (daemonLog + d.toString()).slice(-4000));
   child.stdout?.on("data", collect);
   child.stderr?.on("data", collect);
+  // Browser tabs press the update's buttons through this channel (ADR-0024). Only the Daemon this
+  // app started has it, so a tab never commands an app that merely adopted a running Daemon.
+  child.on("message", (raw: unknown) => {
+    const m = DaemonMessage.safeParse(raw);
+    if (m.success) void updates?.run(m.data.command);
+  });
   let exited = false;
   child.on("exit", () => {
     exited = true;
@@ -104,7 +111,7 @@ let quitting = false;
 let toldAboutTray = false;
 /** Linux desktops without tray icons: closing minimizes instead of hiding. */
 let trayVisible = true;
-let updates: UpdateController | null = null;
+let updates: Updates | null = null;
 /** The version whose "disponível" balloon was shown (once per version). */
 let toldAboutVersion: string | null = null;
 
@@ -121,7 +128,7 @@ function quitApp() {
 
 function checkForUpdate() {
   showWindow();
-  void updates?.checkNow();
+  void updates?.controller.checkNow();
 }
 
 function showWindow() {
@@ -147,7 +154,7 @@ function trayMenu(status: UpdateStatus | null) {
   } else if (s?.step === "ready") {
     update.push({
       label: tr(`Reiniciar e atualizar para ${s.version}`, `Restart and update to ${s.version}`),
-      click: () => void updates?.install(),
+      click: () => void updates?.controller.install(),
     });
   }
   update.push({
@@ -223,7 +230,7 @@ async function readLanguage(): Promise<void> {
 async function onLanguageChanged() {
   await readLanguage();
   createAppMenu();
-  tray?.setContextMenu(trayMenu(updates?.status() ?? null));
+  tray?.setContextMenu(trayMenu(updates?.controller.status() ?? null));
 }
 
 /** The menu bar on macOS and the panels on Linux show the image at its own size. */
@@ -247,9 +254,15 @@ function createTray() {
   if (!MAC) tray.on("click", showWindow);
 }
 
-/** Each update step goes to the window, the tray menu and, once per version, a balloon. */
+/** The update's status for the browser tabs, through the Daemon this app started (ADR-0024). */
+function tellDaemon(status: UpdateStatus) {
+  ownDaemon?.postMessage({ type: "update-status", status } satisfies ShellMessage);
+}
+
+/** Each update step goes to the window, the browser tabs, the tray menu and, once per version, a balloon. */
 function onUpdateStatus(status: UpdateStatus) {
   win?.webContents.send("updates:status", status);
+  tellDaemon(status);
   tray?.setContextMenu(trayMenu(status));
   const s = status.state;
   if (s.step === "available" && toldAboutVersion !== s.version) {
@@ -379,6 +392,7 @@ if (!app.requestSingleInstanceLock()) {
     createTray();
     createWindow();
     updates = startUpdates({ urlBase: URL_BASE, onStatus: onUpdateStatus, onLanguageChanged });
+    tellDaemon(updates.controller.status());
   });
 
   // The window only hides (tray), so this fires on "Sair" or a system shutdown.

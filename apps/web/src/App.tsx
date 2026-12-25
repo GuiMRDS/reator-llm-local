@@ -1,11 +1,17 @@
 import { useDashboard } from "./hooks/useDashboard.ts";
+import { desktopUpdates } from "./api/desktop-updates.ts";
 import { useUpdates } from "./hooks/useUpdates.ts";
 import { DashboardView } from "./components/DashboardView.tsx";
 
 /** Wires logic (hook) to visuals (components). The only place they meet. */
 export function App() {
   const d = useDashboard();
-  const updates = useUpdates(d.setUpdates, d.settings?.language?.current ?? null);
+  const updates = useUpdates(
+    d.setUpdates,
+    d.settings?.language?.current ?? null,
+    desktopUpdates(),
+    { status: d.updateStatus, run: d.runUpdate },
+  );
   return (
     <DashboardView
       snapshot={d.snapshot}

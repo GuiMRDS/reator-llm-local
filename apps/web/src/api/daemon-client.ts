@@ -17,6 +17,8 @@ import {
   Snapshot,
   StorageView,
   SSE_EVENTS,
+  UpdateStatus,
+  type UpdateCommand,
 } from "@reator-llm-local/shared";
 
 export class DaemonError extends Error {
@@ -42,6 +44,8 @@ export interface DaemonHandlers {
   onSettings?(settings: SettingsView): void;
   /** Gateway requests: live, recent, daily totals (ADR-0013). */
   onUsage?(usage: UsageView): void;
+  /** The update's status (ADR-0024); null when this Reator can't update itself. */
+  onUpdates?(status: UpdateStatus | null): void;
 }
 
 /** The UI's only way to reach the Daemon. Swap it for a fake in tests. */
@@ -66,6 +70,8 @@ export interface DaemonClient {
   /** Saves the user's choices (the MCP level); throws DaemonError on failure. */
   /** Saves part of the settings; what is left out stays as it is. */
   saveSettings(patch: SettingsPatch): Promise<void>;
+  /** An update button pressed in a browser tab (ADR-0024); throws DaemonError when refused. */
+  update?(command: UpdateCommand): Promise<void>;
   /** The Assistente de memória for a llama.cpp model (ADR-0015); throws DaemonError. */
   assistant?(q: AssistantQuery): Promise<AssistantView>;
   /** Before an Ollama or LM Studio load (ADR-0017): whether it fits; null when unknown. */
@@ -271,6 +277,12 @@ export function createDaemonClient(baseUrl = ""): DaemonClient {
         const parsed = UsageView.safeParse(JSON.parse((e as MessageEvent<string>).data) as unknown);
         if (parsed.success) h.onUsage?.(parsed.data);
       });
+      es.addEventListener(SSE_EVENTS.updates, (e) => {
+        const parsed = UpdateStatus.nullable().safeParse(
+          JSON.parse((e as MessageEvent<string>).data) as unknown,
+        );
+        if (parsed.success) h.onUpdates?.(parsed.data);
+      });
       return () => es.close();
     },
 
@@ -285,6 +297,7 @@ export function createDaemonClient(baseUrl = ""): DaemonClient {
     addServer: (url) => post(`${baseUrl}/api/servers`, { url }),
     removeServer: (url) => post(`${baseUrl}/api/servers/remove`, { url }),
     saveSettings: (patch) => post(`${baseUrl}/api/settings`, SettingsPatch.parse(patch)),
+    update: (command) => post(`${baseUrl}/api/updates`, { command }),
 
     testModel: (runtimeId, modelId, prompt, signal) =>
       postTest(

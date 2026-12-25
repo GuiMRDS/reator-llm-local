@@ -66,10 +66,11 @@ A partir da 1.1.0, o app desktop pergunta na primeira abertura: **Verificar se h
 
 - **Verificar automaticamente**: ao abrir e a cada 6 horas. **Só quando eu pedir**: só pelo botão **Procurar atualização agora** (em **Atualizações**, no topo da tela, ou na bandeja). Até você responder, nada é verificado. Dá para trocar depois em **Atualizações**.
 - **O que sai da máquina:** um pedido ao GitHub Releases, que vê o seu endereço IP como qualquer site. Nada sobre seus modelos, seu histórico ou sua máquina é enviado.
-- **Nada é baixado nem instalado sem um clique seu.** Quando há versão nova aparecem **Baixar** e **Agora não** (pula essa versão). Baixado e conferido (SHA-512), aparecem **Reiniciar e atualizar** e **Depois**. O Reator espera terminar um carregamento ou um Teste de modelo antes de reiniciar, nunca desliga um runtime e mantém seu histórico e suas configurações.
+- **Nada é baixado nem instalado sem um clique seu.** Quando há versão nova, **Atualizar agora** baixa, confere (SHA-512) e reinicia o Reator na versão nova, sem passar pelo GitHub. **Só baixar** deixa o reinício para quando você clicar em **Reiniciar e atualizar**, e **Agora não** pula essa versão. O Reator espera terminar um carregamento ou um Teste de modelo antes de reiniciar, nunca desliga um runtime e mantém seu histórico e suas configurações.
 - **Versão portátil:** ela não pode se substituir enquanto roda. **Baixar** salva a nova em Downloads, conferida pelo `SHA256SUMS.txt`, e abre a pasta; feche esta e abra a nova.
 - **Controle Inteligente de Aplicativos:** como o instalador ainda não é assinado, o Windows pode bloquear a atualização. O Reator continua aberto na versão atual e explica o que houve; baixe a versão nova quando ela for assinada, ou rode pelo código-fonte. Não desligue essa proteção.
 - **No Linux e no macOS** o Reator só avisa: o botão abre a página do release, e você instala por cima. Seus dados continuam.
+- **No navegador, com o app desktop aberto**, a página tem o mesmo botão: ele atualiza o app, e a página recarrega sozinha.
 - O navegador (`npm start`) não tem atualização: atualize com `git pull` e `npm install`.
 
 ## Funções

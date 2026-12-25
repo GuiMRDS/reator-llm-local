@@ -121,6 +121,57 @@ describe("downloading and installing", () => {
     expect(t.m.quit).not.toHaveBeenCalled();
   });
 
+  it("'Atualizar agora' (ADR-0024): one click downloads, waits for what runs, and installs", async () => {
+    const t = setup();
+    await t.c.checkNow();
+    t.setBusy(["carregando qwen3:8b no Ollama", null]);
+    await t.c.updateNow();
+    expect(t.published[2]!.state).toMatchObject({ step: "downloading", thenInstall: true });
+    expect(t.published[3]!.state).toMatchObject({ percent: 50, thenInstall: true });
+    expect(t.steps().slice(4)).toEqual(["ready", "waiting", "installing"]);
+    expect(t.calls).toEqual(["launch C:/cache/Reator-LLM-Local-Setup-1.2.0.exe", "quit"]);
+  });
+
+  it("'Atualizar agora' cancelled during the download installs nothing", async () => {
+    let finish: (f: string) => void = () => {};
+    const t = setup({
+      feed: {
+        check: async () => ({ version: "1.2.0", notes: null }),
+        download: () => new Promise<string>((r) => (finish = r)),
+        cancel: vi.fn(),
+      },
+    });
+    await t.c.checkNow();
+    const running = t.c.updateNow();
+    t.c.cancel();
+    finish("C:/late.exe");
+    await running;
+    expect(t.m.launch).not.toHaveBeenCalled();
+    expect(t.c.status().state.step).toBe("available");
+  });
+
+  it("'Atualizar agora' that fails to download installs nothing and retries the same way", async () => {
+    const t = setup({
+      feed: {
+        check: async () => ({ version: "1.2.0", notes: null }),
+        download: async () => Promise.reject(new Error("sha512 checksum mismatch")),
+        cancel: vi.fn(),
+      },
+    });
+    await t.c.checkNow();
+    await t.c.updateNow();
+    expect(t.c.status().state).toMatchObject({ step: "error", retry: "updateNow" });
+    expect(t.m.launch).not.toHaveBeenCalled();
+  });
+
+  it("'Atualizar agora' on the portable exe only saves the new one", async () => {
+    const t = setup({ portable: true });
+    await t.c.checkNow();
+    await t.c.updateNow();
+    expect(t.c.status().state.step).toBe("saved");
+    expect(t.m.quit).not.toHaveBeenCalled();
+  });
+
   it("a SHA-512 mismatch is a failed download, said plainly, and can be tried again", async () => {
     const t = setup({
       feed: {
