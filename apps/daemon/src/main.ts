@@ -1,3 +1,4 @@
+import { fork } from "node:child_process";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -48,11 +49,12 @@ import {
   type Settings,
   languageFor,
   setLanguage,
+  ShellMessage,
   tr,
 } from "@reator-llm-local/shared";
 import pkg from "../package.json" with { type: "json" };
 import { buildServer } from "./server.ts";
-import { shellUpdater, type ShellPort } from "./updater.ts";
+import { ipcPort, shellUpdater, type ShellPort } from "./updater.ts";
 
 /** The release version, from this package (the release workflow checks it against the tag). */
 const VERSION = pkg.version;
@@ -274,10 +276,23 @@ async function alreadyRunning(): Promise<boolean> {
 
 let supervisorStarted = false;
 
-// Only the Daemon the desktop app starts (a utility process, ADR-0009) has this channel.
-const shellPort = (process as { parentPort?: ShellPort }).parentPort;
+/**
+ * Who can update this Reator (ADR-0024): the desktop app (a utility process has `parentPort`,
+ * ADR-0009), the starter of `npm start` (Node's IPC), or, for a built Daemon started by hand, a
+ * starter it opens beside itself, which prepares the new version but can't restart the Daemon.
+ */
+function updaterPort(): ShellPort | null {
+  const electron = (process as { parentPort?: ShellPort }).parentPort;
+  if (electron) return electron;
+  if (process.send) return ipcPort(process);
+  const starter = path.join(here, "starter.mjs");
+  if (path.basename(import.meta.url) !== "daemon.mjs" || !existsSync(starter)) return null;
+  // It ends by itself when the channel closes with this process.
+  return ipcPort(fork(starter, ["--beside"]));
+}
 
 async function main() {
+  const updates = updaterPort();
   const app = await buildServer({
     supervisor,
     systemLanguage,
@@ -305,7 +320,7 @@ async function main() {
       // New executable or folders: detect and list llama.cpp again now, not in 30 s.
       if (changed && supervisorStarted) void supervisor.rescan(llamacpp.id);
     },
-    ...(shellPort && { updater: shellUpdater(shellPort) }),
+    ...(updates && { updater: shellUpdater(updates) }),
     webDir,
     port,
     version: VERSION,
@@ -438,6 +453,14 @@ async function main() {
   };
   process.on("SIGINT", () => void shutdown());
   process.on("SIGTERM", () => void shutdown());
+  // The starter swaps the version, or is gone: Windows has no SIGTERM to ask with.
+  if (process.send) {
+    process.on("message", (m) => {
+      const parsed = ShellMessage.safeParse(m);
+      if (parsed.success && parsed.data.type === "shutdown") void shutdown();
+    });
+    process.on("disconnect", () => void shutdown());
+  }
 }
 
 main().catch((err) => {

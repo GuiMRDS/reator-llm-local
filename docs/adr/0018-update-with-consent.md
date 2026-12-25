@@ -1,6 +1,6 @@
 # In-app update, only with the user's consent and a click per step
 
-Status: **in effect** from 1.1.0, amended by ADR-0024 (one click for the whole update, and browser tabs of the desktop app get it too). Changes ADR-0007 ("Auto-update … deferred to 2.0"; "No `latest.yml` or `.blockmap` is published") and adds a preload to the window described in `docs/ARCHITECTURE.md` ("Sandbox, context isolation…").
+Status: **in effect** from 1.1.0, amended by ADR-0024 (one click for the whole update, also from a browser tab and when running from source). Changes ADR-0007 ("Auto-update … deferred to 2.0"; "No `latest.yml` or `.blockmap` is published") and adds a preload to the window described in `docs/ARCHITECTURE.md` ("Sandbox, context isolation…").
 
 ## Decided
 

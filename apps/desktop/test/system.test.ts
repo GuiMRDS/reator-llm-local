@@ -1,6 +1,7 @@
 // What the shell does differently on each system (ADR-0022).
 import { describe, expect, it } from "vitest";
-import { daemonEnv, frameOf, hasTrayHost, isNewer } from "../src/system.ts";
+import { isNewer } from "@reator-llm-local/core/updates";
+import { daemonEnv, frameOf, hasTrayHost } from "../src/system.ts";
 
 describe("the shell on each system", () => {
   it("knows where the window's buttons are", () => {

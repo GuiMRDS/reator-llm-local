@@ -10,6 +10,7 @@ Every change the user notices, by version. The format follows [Keep a Changelog]
 
 - **Atualizar agora** (Update now): one click downloads the new version, checks it, waits for anything in progress and restarts the Reator, without going to GitHub. **Só baixar** (Download only) keeps the restart for later ([ADR-0024](docs/adr/0024-update-without-leaving-the-reator.md)).
 - **Updating from the browser**: with the desktop app open, a browser tab shows the same update button and reloads by itself in the new version.
+- **Updating when running from source**: with `npm start`, the page updates the folder to the latest release and restarts by itself. The new version is prepared apart, and the previous one comes back if it doesn't open.
 
 ## [2.0.0] - 2026-12-24
 

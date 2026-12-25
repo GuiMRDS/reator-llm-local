@@ -17,6 +17,8 @@ files:
 extraResources:
   - from: ../daemon/dist
     to: daemon/dist
+    # The starter of `npm start` only makes sense in a source checkout (ADR-0024).
+    filter: ["**/*", "!starter.mjs"]
   - from: ../web/dist
     to: web/dist
 asar: true

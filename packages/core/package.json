@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./updates": "./src/updates/index.ts",
     "./testing": "./src/testing/index.ts"
   },
   "dependencies": {

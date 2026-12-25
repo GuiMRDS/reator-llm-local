@@ -66,7 +66,7 @@ These hold the security and the user's promises. A change that bends one is an A
 
 - **TypeScript stays on `~6.0`**: typescript-eslint doesn't support 7 yet.
 - **Electron stays on 45.5**: Windows Smart App Control blocks the native unzip module of Electron's installer (`ERR_DLOPEN_FAILED`, "Uma política de Controle de Aplicativo bloqueou este arquivo"), leaving no `electron.exe`. Fix: README → "If something goes wrong".
-- **Restarting the Daemon**: stop only its own PID (`node … daemon.mjs`), never its process tree.
+- **Restarting the Daemon**: stop only its own PID (`node … daemon.mjs`), never its process tree. Under `npm start` its parent, the starter (`starter.mjs`, ADR-0024), ends with it.
 - **The user may be using the app while you work**: a Runtime switched on or a history cleared that you didn't cause is theirs. Leave Runtimes in the state you found them; switch off only what you switched on.
 - **Ollama's first start takes ~40 s** (GPU discovery); loading `qwen3:8b` cold ~45 s. **LM Studio's `lms server start` fails on the reference machine** (stale `llmster-pid.lock` of LM Studio itself; leave it alone).
 - **PowerShell 5.1 reads `.ps1` files as ANSI**: keep scripts ASCII. `Set-Content -Encoding utf8` writes a BOM; the Daemon's JSON loaders strip it, other readers may not.

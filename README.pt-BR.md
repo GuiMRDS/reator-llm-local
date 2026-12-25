@@ -71,7 +71,7 @@ A partir da 1.1.0, o app desktop pergunta na primeira abertura: **Verificar se h
 - **Controle Inteligente de Aplicativos:** como o instalador ainda não é assinado, o Windows pode bloquear a atualização. O Reator continua aberto na versão atual e explica o que houve; baixe a versão nova quando ela for assinada, ou rode pelo código-fonte. Não desligue essa proteção.
 - **No Linux e no macOS** o Reator só avisa: o botão abre a página do release, e você instala por cima. Seus dados continuam.
 - **No navegador, com o app desktop aberto**, a página tem o mesmo botão: ele atualiza o app, e a página recarrega sozinha.
-- O navegador (`npm start`) não tem atualização: atualize com `git pull` e `npm install`.
+- **Rodando pelo código-fonte (`npm start`)**, a página tem o mesmo botão. Ele baixa o código do release no GitHub e as dependências no npm, compila numa pasta separada e só então troca e reinicia, no mesmo terminal; se a versão nova não abrir, a anterior volta. Precisa ser um clone deste repositório na `main`, sem alterações suas; senão ele diz o motivo, e você atualiza com `git pull` e `npm install`.
 
 ## Funções
 

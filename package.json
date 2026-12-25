@@ -21,7 +21,7 @@
     "dev:daemon": "npm run dev -w @reator-llm-local/daemon",
     "dev:web": "npm run dev -w @reator-llm-local/web",
     "build": "npm run build -w @reator-llm-local/web && npm run build -w @reator-llm-local/daemon",
-    "start": "npm run build && node apps/daemon/dist/daemon.mjs",
+    "start": "npm run build && node apps/daemon/dist/starter.mjs",
     "desktop": "npm run build && npm start -w @reator-llm-local/desktop",
     "dist": "npm run build && npm run dist -w @reator-llm-local/desktop",
     "test": "vitest run",

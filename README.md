@@ -72,7 +72,7 @@ From 1.1.0 on, the desktop app asks the first time it opens: **Verificar se há 
 - **Smart App Control:** as the installer isn't signed yet, Windows may block the update. The Reator stays open on the current version and explains what happened; download the new version once it is signed, or run it from source. Don't turn that protection off.
 - **On Linux and macOS** the Reator only tells you: the button opens the release page, and you install over the old one. Your data stays.
 - **In the browser, with the desktop app open**, the page has the same button: it updates the app and reloads by itself.
-- The browser version (`npm start`) has no updater: update it with `git pull` and `npm install`.
+- **Running from source (`npm start`)**, the page has the same button. It downloads the release's code from GitHub and its dependencies from npm, builds them in a separate folder and only then swaps and restarts, in the same terminal; if the new version doesn't open, the previous one comes back. It needs a clone of this repository on `main`, without changes of yours; otherwise it says why, and you update with `git pull` and `npm install`.
 
 ## Features
 

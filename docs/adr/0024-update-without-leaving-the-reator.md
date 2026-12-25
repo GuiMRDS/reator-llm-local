@@ -1,6 +1,6 @@
 # Update without leaving the Reator: one click, on every way of running it
 
-Status: **accepted**, delivered in three parts for 2.1.0. In effect: part 1. Changes ADR-0018 ("a click per step", "Only the desktop") and, with part 3, ADR-0022 ("Updates only tell").
+Status: **accepted**, delivered in three parts for 2.1.0. In effect: parts 1 and 2. Changes ADR-0018 ("a click per step", "Only the desktop") and, with part 3, ADR-0022 ("Updates only tell").
 
 ## Decided
 
@@ -16,9 +16,13 @@ The consent of ADR-0018 stays as it is: nothing is checked before the answer, an
 
 ### Part 2: running from source (`npm start`)
 
-- The Daemon updates its own checkout to the latest **published release**, never to `main` in progress, with a fixed sequence of commands. Only from the official repository, on a clean `main`; a fork, a folder without git, local changes or another branch get instructions instead.
-- The new version is prepared in a separate folder (`npm ci` from the release's lockfile, build). Only when it is ready is it swapped in; if the new one doesn't open, the previous one comes back.
-- `npm start` runs a small starter that starts the Daemon again in the same terminal, so Ctrl+C keeps working. A Daemon started another way asks the user to restart it.
+- **`npm start` runs a starter** (`apps/daemon/src/source/starter.ts`), which opens the Daemon and is its updater, over Node's IPC, with the same commands and status as the desktop app. The Daemon itself runs no git and no npm: its fixed set of Ações and executables stays as it was.
+- **What it updates to**: the latest **published release**, never `main` in progress, with a fixed sequence of git and npm commands where only the version varies. The code always comes from the official repository's address, written in the starter. Only a clean `main` that points to it and has no commits of its own; a fork, a folder without git, local changes or another branch get the reason and what to do instead.
+- **Prepared apart**: code, `npm ci` from the release's lockfile and build happen in `.git/reator-update`: same disk, so the swap is only renames, and out of sight of git, editors and tools. The panel works meanwhile, and a failure or **Cancelar** leaves nothing behind.
+- **Swapped with a way back**: the Daemon saves and closes, `node_modules` and the builds change places, and git fast-forwards `main`. If a step fails, or the new version doesn't answer with its number in 60 s, everything goes back and the old version opens again. Files git doesn't know are never touched.
+- **In the same terminal**: the new version's own starter takes over, so the next update already runs new code, and Ctrl+C keeps working.
+- **A Daemon started by hand** (`node apps/daemon/dist/daemon.mjs`) opens a starter beside itself: it prepares and swaps, and the card asks the user to restart the Daemon. In development (`npm run dev:daemon`) there is no updater.
+- **If the machine goes down in the middle of the swap**, `npm install` puts the folder right again.
 
 ### Part 3: Linux and macOS
 

@@ -70,18 +70,3 @@ export function hasTrayHost(
     () => false,
   );
 }
-
-/** Whether release `a` is newer than `b` ("2.0.0"); a pre-release comes before its version. */
-export function isNewer(a: string, b: string): boolean {
-  const parse = (v: string) => {
-    const [core = "", pre = ""] = v.replace(/^v/, "").split(/-(.*)/);
-    return { n: core.split(".").map(Number), pre };
-  };
-  const [x, y] = [parse(a), parse(b)];
-  for (let i = 0; i < 3; i++) {
-    const d = (x.n[i] ?? 0) - (y.n[i] ?? 0);
-    if (d !== 0) return d > 0;
-  }
-  if (x.pre === y.pre) return false;
-  return x.pre === "" || (y.pre !== "" && x.pre > y.pre);
-}

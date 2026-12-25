@@ -685,6 +685,8 @@ export const UpdateStep = z.discriminatedUnion("step", [
     percent: z.number().nullable(),
     /** "Atualizar agora": it installs by itself when the download ends. */
     thenInstall: z.boolean().optional(),
+    /** What is being done, when there is more than a download ("Compilando…"). */
+    phase: z.string().optional(),
   }),
   /** Installed app: the installer is downloaded and its SHA-512 checked. */
   z.object({ step: z.literal("ready"), version: AppVersion }),
@@ -692,6 +694,8 @@ export const UpdateStep = z.discriminatedUnion("step", [
   z.object({ step: z.literal("waiting"), version: AppVersion, reason: z.string() }),
   /** The installer is opening: the app closes and comes back in the new version. */
   z.object({ step: z.literal("installing"), version: AppVersion }),
+  /** From source, with the Daemon started by hand: the files are the new ones, it isn't yet. */
+  z.object({ step: z.literal("restart"), version: AppVersion }),
   /** Portable: the new .exe is in the Downloads folder, its SHA-256 checked. */
   z.object({ step: z.literal("saved"), version: AppVersion, file: z.string() }),
   /** The installer didn't open (e.g. Smart App Control): the file is kept, the app stays open. */
@@ -718,6 +722,11 @@ export const UpdateStatus = z.object({
   portable: z.boolean(),
   /** Linux and macOS: the app only tells; "Baixar" opens the release's page (ADR-0022). */
   pageOnly: z.boolean().optional(),
+  /**
+   * Running from the source checkout (ADR-0024). `problem`: why it can't update itself, with what
+   * to do; `restarts`: false when the Daemon was started by hand, and only the user can restart it.
+   */
+  source: z.object({ problem: z.string().nullable(), restarts: z.boolean() }).optional(),
   state: UpdateStep,
 });
 export type UpdateStatus = z.infer<typeof UpdateStatus>;
@@ -742,16 +751,20 @@ export type UpdateCommand = z.infer<typeof UpdateCommand>;
 /** POST /api/updates. */
 export const UpdateRequest = z.strictObject({ command: UpdateCommand });
 
-/** The private channel between the desktop app and the Daemon it started (ADR-0024). */
-export const ShellMessage = z.object({
-  type: z.literal("update-status"),
-  status: UpdateStatus,
-});
+/**
+ * The private channel between the Daemon and what started it, the desktop app or the starter of
+ * `npm start` (ADR-0024). "shutdown": save and close, the starter is about to swap the version.
+ */
+export const ShellMessage = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("update-status"), status: UpdateStatus }),
+  z.object({ type: z.literal("shutdown") }),
+]);
 export type ShellMessage = z.infer<typeof ShellMessage>;
-export const DaemonMessage = z.object({
-  type: z.literal("update-command"),
-  command: UpdateCommand,
-});
+export const DaemonMessage = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("update-command"), command: UpdateCommand }),
+  /** The Daemon is listening to the channel: tell it the status. */
+  z.object({ type: z.literal("update-hello") }),
+]);
 export type DaemonMessage = z.infer<typeof DaemonMessage>;
 
 /* ---- Gateway usage (ADR-0013): numbers only, never the text ---- */
