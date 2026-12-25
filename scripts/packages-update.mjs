@@ -187,6 +187,13 @@ if (LINUX) {
   });
 
   await step(".deb: the system's installer, then Reiniciar", async () => {
+    // A desktop writes this at the first login; without it, Linux answers "Downloads" with the
+    // home folder.
+    mkdirSync(path.join(HOME, ".config"), { recursive: true });
+    writeFileSync(
+      path.join(HOME, ".config/user-dirs.dirs"),
+      'XDG_DOWNLOAD_DIR="$HOME/Downloads"\n',
+    );
     // A runner has no software center: this stands for it, and for the password typed there.
     const apps = path.join(HOME, ".local/share/applications");
     mkdirSync(apps, { recursive: true });
