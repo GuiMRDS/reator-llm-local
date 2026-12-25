@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/daemon.mjs --packages=bundle --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\""
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/daemon.mjs --packages=bundle --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\" && esbuild src/source/starter.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/starter.mjs"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

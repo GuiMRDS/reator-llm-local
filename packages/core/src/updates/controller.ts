@@ -1,11 +1,12 @@
 /**
- * The in-app update (ADR-0018), without Electron: main.ts hands it the real feed, the Daemon's
- * settings and the installer launch, tests hand it fakes.
+ * The in-app update (ADR-0018, ADR-0024), without Electron: the desktop app and the starter of
+ * `npm start` hand it the real feed, the Daemon's settings and the install, tests hand it fakes.
  *
  * Nothing happens without the user: a check only with their consent (or their click), a download
  * only after "Atualizar agora" or "Só baixar", an install only after "Atualizar agora" or
- * "Reiniciar e atualizar". It never installs on quit, never restarts without one of those clicks, and never switches a Runtime off: the installer replaces the app,
- * the Runtimes keep running (ADR-0006) and the new Daemon adopts them.
+ * "Reiniciar e atualizar". It never installs on quit, never restarts without one of those clicks,
+ * and never switches a Runtime off: only the Reator is replaced, the Runtimes keep running
+ * (ADR-0006) and the new Daemon adopts them.
  */
 import {
   tr,
@@ -14,18 +15,21 @@ import {
   type UpdateStep,
 } from "@reator-llm-local/shared";
 
-/** The release feed (electron-updater against GitHub Releases). */
+/** 0–100 or null (unknown), and what is being done now, when there is more than a download. */
+export type OnProgress = (percent: number | null, phase?: string) => void;
+
+/** Where new versions come from (electron-updater, or the source checkout). */
 export interface UpdateFeed {
   /** The newest version when it is newer than this one; null when this is the newest. */
   check(): Promise<{ version: string; notes: string | null } | null>;
-  /** Downloads the installer, checks its SHA-512, and resolves with its path. */
-  download(onProgress: (percent: number | null) => void): Promise<string>;
+  /** Gets the new version ready (the installer, its SHA-512 checked) and resolves with its path. */
+  download(onProgress: OnProgress, version: string): Promise<string>;
   cancel(): void;
 }
 
 /** The portable exe's update: the new .exe saved to Downloads, its SHA-256 checked. */
 export interface PortableSaver {
-  save(version: string, onProgress: (percent: number | null) => void): Promise<string>;
+  save(version: string, onProgress: OnProgress): Promise<string>;
   cancel(): void;
 }
 
@@ -36,13 +40,17 @@ export interface UpdateDeps {
   saver: PortableSaver;
   /** Set where the app can't replace itself: opens the release's page instead of downloading. */
   openPage?: (version: string) => Promise<void>;
+  /** Running from the source checkout (ADR-0024): why it can't update, and whether it restarts. */
+  source?: () => NonNullable<UpdateStatus["source"]>;
+  /** Why `launch` failed, in the user's words. Default: the Windows installer's reasons. */
+  explainLaunch?: (err: unknown) => string;
   /** The user's choice, read from the Daemon's settings each time. */
   policy(): Promise<UpdateSettings>;
   /** "Agora não": this version is set aside until a newer one. */
   skip(version: string): Promise<void>;
   /** Why installing now would cut something short (a load, a test, a download); null if not. */
   busy(): Promise<string | null>;
-  /** Opens the installer; resolves once it runs, rejects when Windows refuses to open it. */
+  /** Opens the installer or swaps the version; resolves once done, rejects when it couldn't. */
   launch(file: string): Promise<void>;
   quit(): void;
   publish(status: UpdateStatus): void;
@@ -54,6 +62,8 @@ export interface UpdateDeps {
 export const BUSY_POLL_MS = 2000;
 /** Before the app closes: long enough for "Instalando…" to reach the browser tabs. */
 export const TELL_MS = 300;
+/** The first timer check waits for the page and the Daemon to settle. */
+export const FIRST_CHECK_MS = 10_000;
 /** "Verificar automaticamente": at start and every 6 h. */
 export const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
@@ -142,6 +152,7 @@ export class UpdateController {
       current: this.d.current,
       portable: this.d.portable,
       ...(this.d.openPage && { pageOnly: true }),
+      ...(this.d.source && { source: this.d.source() }),
       state: this.step,
     };
   }
@@ -160,6 +171,7 @@ export class UpdateController {
       "ready",
       "waiting",
       "installing",
+      "restart",
       "saved",
       "blocked",
     ].includes(this.step.step);
@@ -177,7 +189,7 @@ export class UpdateController {
 
   /** "Procurar atualização agora": the click is the consent for this one check. */
   async checkNow(): Promise<void> {
-    if (["checking", "downloading", "installing"].includes(this.step.step)) return;
+    if (["checking", "downloading", "installing", "restart"].includes(this.step.step)) return;
     await this.run(null);
   }
 
@@ -215,7 +227,7 @@ export class UpdateController {
   private async fetchUpdate(thenInstall: boolean): Promise<boolean> {
     const s = this.step;
     const version = s.step === "available" || s.step === "error" ? s.version : null;
-    if (!version) return false;
+    if (!version || this.d.source?.().problem) return false;
     if (this.d.openPage) {
       await this.d.openPage(version);
       this.set({ step: "idle" });
@@ -225,15 +237,15 @@ export class UpdateController {
     const installs = thenInstall && !this.d.portable;
     const flag = installs ? { thenInstall: true } : {};
     this.set({ step: "downloading", version, percent: null, ...flag });
-    const progress = (percent: number | null) => {
+    const progress: OnProgress = (percent, phase) => {
       if (gen === this.generation && this.step.step === "downloading") {
-        this.set({ step: "downloading", version, percent, ...flag });
+        this.set({ step: "downloading", version, percent, ...flag, ...(phase && { phase }) });
       }
     };
     try {
       const file = this.d.portable
         ? await this.d.saver.save(version, progress)
-        : await this.d.feed.download(progress);
+        : await this.d.feed.download(progress, version);
       if (gen !== this.generation) return false; // cancelled meanwhile
       this.file = file;
       this.set(this.d.portable ? { step: "saved", version, file } : { step: "ready", version });
@@ -295,7 +307,12 @@ export class UpdateController {
     try {
       await this.d.launch(this.file);
     } catch (err) {
-      this.set({ step: "blocked", version, file: this.file, message: blockedMessage(err) });
+      const message = (this.d.explainLaunch ?? blockedMessage)(err);
+      this.set({ step: "blocked", version, file: this.file, message });
+      return;
+    }
+    if (this.d.source?.().restarts === false) {
+      this.set({ step: "restart", version });
       return;
     }
     this.d.quit();

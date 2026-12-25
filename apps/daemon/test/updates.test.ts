@@ -23,6 +23,8 @@ function fakeShell() {
     on: (_event, l) => (listener = l),
     postMessage: (m) => void sent.push(m),
   });
+  // Says it is listening, so the other side answers with the status.
+  expect(sent.splice(0)).toEqual([{ type: "update-hello" }]);
   return { updater, sent, say: (data: unknown) => listener({ data }) };
 }
 
@@ -50,6 +52,7 @@ describe("the channel to the desktop app", () => {
     const off = s.updater.subscribe(seen);
     s.say({ type: "update-status", status: { current: "nope" } });
     s.say("junk");
+    s.say({ type: "shutdown" }); // for the Daemon itself, not a status
     expect(s.updater.status()).toBeNull();
     s.say({ type: "update-status", status: STATUS });
     expect(s.updater.status()).toEqual(STATUS);

@@ -7,7 +7,7 @@ import {
   explain,
   notesText,
   type UpdateDeps,
-} from "../src/updates.ts";
+} from "../src/updates/index.ts";
 
 function setup(
   over: Partial<UpdateDeps> = {},
@@ -265,6 +265,66 @@ describe("downloading and installing", () => {
     await t.c.install();
     expect(t.m.launch).not.toHaveBeenCalled();
     expect(t.m.quit).not.toHaveBeenCalled();
+  });
+});
+
+describe("running from source (ADR-0024)", () => {
+  const source = (problem: string | null, restarts = true) => ({
+    source: () => ({ problem, restarts }),
+  });
+
+  it("with a problem, offers nothing that downloads or installs", async () => {
+    const t = setup(source("Esta pasta está em outra branch."));
+    await t.c.checkNow();
+    await t.c.updateNow();
+    await t.c.download();
+    expect(t.c.status()).toMatchObject({
+      source: { problem: "Esta pasta está em outra branch." },
+      state: { step: "available" },
+    });
+    expect(t.m.download).not.toHaveBeenCalled();
+  });
+
+  it("says what is being done, and prepares the version that was offered", async () => {
+    const t = setup(source(null));
+    t.m.download.mockImplementation((async (p: (n: null, phase: string) => void, v: string) => {
+      p(null, "Compilando");
+      return `C:/repo/.git/reator-update/${v}`;
+    }) as never);
+    await t.c.checkNow();
+    await t.c.updateNow();
+    expect(t.published.map((s) => s.state)).toContainEqual({
+      step: "downloading",
+      version: "1.2.0",
+      percent: null,
+      thenInstall: true,
+      phase: "Compilando",
+    });
+    expect(t.calls).toEqual(["launch C:/repo/.git/reator-update/1.2.0", "quit"]);
+  });
+
+  it("a Daemon started by hand: the files are swapped and the user restarts it", async () => {
+    const t = setup(source(null, false));
+    await t.c.checkNow();
+    await t.c.updateNow();
+    expect(t.c.status().state).toEqual({ step: "restart", version: "1.2.0" });
+    expect(t.m.quit).not.toHaveBeenCalled();
+    await t.c.checkNow(); // nothing more until then
+    expect(t.c.status().state.step).toBe("restart");
+  });
+
+  it("a version that didn't open says so in its own words", async () => {
+    const t = setup({
+      ...source(null),
+      explainLaunch: (e) => (e as Error).message,
+      launch: async () => Promise.reject(new Error("A versão 1.2.0 não abriu.")),
+    });
+    await t.c.checkNow();
+    await t.c.updateNow();
+    expect(t.c.status().state).toMatchObject({
+      step: "blocked",
+      message: "A versão 1.2.0 não abriu.",
+    });
   });
 });
 

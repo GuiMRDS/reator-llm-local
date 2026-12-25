@@ -258,6 +258,45 @@ describe("a browser tab of the Daemon the app started (ADR-0024)", () => {
   });
 });
 
+describe("running from source (ADR-0024)", () => {
+  const src = (state: UpdateStep, problem: string | null = null, restarts = true) => ({
+    ...status(state),
+    source: { problem, restarts },
+  });
+  const offer: UpdateStep = { step: "available", version: "1.2.0", notes: null };
+  const labels = (s: UpdateStatus) => updateCard(s)?.actions.map((a) => a.label);
+
+  it("offers the update and says where things come from; with a problem, only says it", () => {
+    expect(labels(src(offer))).toEqual(["Atualizar agora", "Só baixar", "Agora não"]);
+    expect(updateCard(src(offer))?.body).toMatch(/código do GitHub e as dependências do npm/);
+    const stuck = src(offer, "Há alterações suas nos arquivos desta pasta.");
+    expect(labels(stuck)).toEqual(["Agora não"]);
+    expect(updateCard(stuck)?.body).toBe("Há alterações suas nos arquivos desta pasta.");
+  });
+
+  it("says what is being prepared, and that a failed version left no folder to open", () => {
+    const going: UpdateStep = {
+      step: "downloading",
+      version: "1.2.0",
+      percent: null,
+      thenInstall: true,
+      phase: "Compilando",
+    };
+    expect(updateCard(src(going))).toMatchObject({
+      title: "Preparando a versão 1.2.0…",
+      body: "Compilando… · Quando terminar, o Reator reinicia sozinho.",
+    });
+    expect(updateCard(src(going, null, false))?.body).toBe("Compilando…");
+    const failed: UpdateStep = { step: "blocked", version: "1.2.0", file: "x", message: "m" };
+    expect(labels(src(failed))).toEqual(["Tentar de novo", "Fechar"]);
+  });
+
+  it("a Daemon started by hand: asks the user to restart it", () => {
+    const card = updateCard(src({ step: "restart", version: "1.2.0" }, null, false));
+    expect(card?.body).toMatch(/feche o Daemon e abra de novo com npm start/);
+  });
+});
+
 describe("words (logic)", () => {
   it("the portable exe never replaces itself, and the consent text stays exact", () => {
     const card = updateCard(status({ step: "available", version: "1.2.0", notes: null }, true));

@@ -10,6 +10,7 @@ Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep 
 
 - **Atualizar agora**: um clique baixa a versão nova, confere, espera o que estiver em andamento e reinicia o Reator, sem passar pelo GitHub. **Só baixar** deixa o reinício para depois ([ADR-0024](docs/adr/0024-update-without-leaving-the-reator.md)).
 - **Atualizar pelo navegador**: com o app desktop aberto, a aba do navegador mostra o mesmo botão de atualização e recarrega sozinha na versão nova.
+- **Atualizar rodando pelo código-fonte**: com o `npm start`, a página atualiza a pasta para o último release e reinicia sozinha. A versão nova é preparada à parte, e a anterior volta se ela não abrir.
 
 ## [2.0.0] - 2026-12-24
 

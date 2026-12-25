@@ -54,6 +54,28 @@ export function notesLines(notes: string | null): string[] {
   return mine.length > 0 ? mine : changes;
 }
 
+/** Running from source (ADR-0024): what the click does, before it is given. */
+const sourceOffer = (current: string, restarts: boolean) =>
+  restarts
+    ? tr(
+        `Você está na ${current}, rodando pelo código-fonte. Atualizar agora baixa o código do GitHub e as dependências do npm, compila numa pasta separada e só troca quando estiver pronto; depois espera o que estiver em andamento e reinicia o Reator. Os Runtimes continuam como estão.`,
+        `You are on ${current}, running from source. Update now downloads the code from GitHub and the dependencies from npm, builds in a separate folder and only swaps when it is ready; then it waits for anything in progress and restarts the Reator. The Runtimes stay as they are.`,
+      )
+    : tr(
+        `Você está na ${current}, rodando pelo código-fonte. Atualizar agora baixa o código do GitHub e as dependências do npm, compila numa pasta separada e só troca quando estiver pronto. Este Daemon foi aberto sem o npm start, então reiniciar fica com você.`,
+        `You are on ${current}, running from source. Update now downloads the code from GitHub and the dependencies from npm, builds in a separate folder and only swaps when it is ready. This Daemon was opened without npm start, so restarting it is up to you.`,
+      );
+const sourceReady = (version: string, restarts: boolean) =>
+  restarts
+    ? tr(
+        `A versão ${version} foi baixada e compilada. Reiniciar troca os arquivos e abre o Reator de novo; se ela não abrir, a atual volta. Os Runtimes e os modelos carregados continuam como estão.`,
+        `Version ${version} was downloaded and built. Restarting swaps the files and opens the Reator again; if it doesn't open, the current one comes back. The Runtimes and the loaded models stay as they are.`,
+      )
+    : tr(
+        `A versão ${version} foi baixada e compilada. Atualizar troca os arquivos; depois você reinicia o Daemon.`,
+        `Version ${version} was downloaded and built. Updating swaps the files; then you restart the Daemon.`,
+      );
+
 /** The card for the current step; null when there is nothing to show. */
 export function updateCard(s: UpdateStatus): UpdateCard | null {
   const st = s.state;
@@ -77,24 +99,27 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
         actions: [{ id: "dismiss", label: tr("Fechar", "Close") }],
       };
     case "available": {
+      const { source } = s;
       const lines = notesLines(st.notes);
       return {
         ...base,
         title: tr(`Versão ${st.version} disponível`, `Version ${st.version} available`),
-        body: s.pageOnly
-          ? tr(
-              `Você está na ${s.current}. Baixe a nova na página do release e instale por cima: seus dados continuam. O Reator não baixa nem instala nada sozinho aqui.`,
-              `You are on ${s.current}. Download the new one from the release page and install it over this one: your data stays. The Reator doesn't download or install anything by itself here.`,
-            )
-          : s.portable
+        body: source
+          ? (source.problem ?? sourceOffer(s.current, source.restarts))
+          : s.pageOnly
             ? tr(
-                `Você usa a versão portátil (${s.current}): ela não se substitui. O novo arquivo vai para a pasta Downloads, conferido pelo SHA-256 do release.`,
-                `You are using the portable version (${s.current}): it doesn't replace itself. The new file goes to the Downloads folder, checked against the release's SHA-256.`,
+                `Você está na ${s.current}. Baixe a nova na página do release e instale por cima: seus dados continuam. O Reator não baixa nem instala nada sozinho aqui.`,
+                `You are on ${s.current}. Download the new one from the release page and install it over this one: your data stays. The Reator doesn't download or install anything by itself here.`,
               )
-            : tr(
-                `Você está na ${s.current}. Atualizar agora baixa, confere pelo SHA-512 do release, espera o que estiver em andamento e reinicia o Reator. Os Runtimes continuam como estão.`,
-                `You are on ${s.current}. Update now downloads, checks against the release's SHA-512, waits for anything in progress and restarts the Reator. The Runtimes stay as they are.`,
-              ),
+            : s.portable
+              ? tr(
+                  `Você usa a versão portátil (${s.current}): ela não se substitui. O novo arquivo vai para a pasta Downloads, conferido pelo SHA-256 do release.`,
+                  `You are using the portable version (${s.current}): it doesn't replace itself. The new file goes to the Downloads folder, checked against the release's SHA-256.`,
+                )
+              : tr(
+                  `Você está na ${s.current}. Atualizar agora baixa, confere pelo SHA-512 do release, espera o que estiver em andamento e reinicia o Reator. Os Runtimes continuam como estão.`,
+                  `You are on ${s.current}. Update now downloads, checks against the release's SHA-512, waits for anything in progress and restarts the Reator. The Runtimes stay as they are.`,
+                ),
         notes:
           lines.length > MAX_NOTES
             ? [
@@ -106,24 +131,26 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
               ]
             : lines,
         actions: [
-          ...(s.pageOnly || s.portable
-            ? [
-                {
-                  id: "download" as const,
-                  label: s.pageOnly
-                    ? tr("Abrir a página do release", "Open the release page")
-                    : tr("Baixar", "Download"),
-                  primary: true,
-                },
-              ]
-            : [
-                {
-                  id: "updateNow" as const,
-                  label: tr("Atualizar agora", "Update now"),
-                  primary: true,
-                },
-                { id: "download" as const, label: tr("Só baixar", "Download only") },
-              ]),
+          ...(source?.problem
+            ? []
+            : s.pageOnly || s.portable
+              ? [
+                  {
+                    id: "download" as const,
+                    label: s.pageOnly
+                      ? tr("Abrir a página do release", "Open the release page")
+                      : tr("Baixar", "Download"),
+                    primary: true,
+                  },
+                ]
+              : [
+                  {
+                    id: "updateNow" as const,
+                    label: tr("Atualizar agora", "Update now"),
+                    primary: true,
+                  },
+                  { id: "download" as const, label: tr("Só baixar", "Download only") },
+                ]),
           { id: "skip", label: tr("Agora não", "Not now") },
         ],
       };
@@ -131,11 +158,14 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
     case "downloading":
       return {
         ...base,
-        title: tr(`Baixando a versão ${st.version}…`, `Downloading version ${st.version}…`),
+        title: s.source
+          ? tr(`Preparando a versão ${st.version}…`, `Preparing version ${st.version}…`)
+          : tr(`Baixando a versão ${st.version}…`, `Downloading version ${st.version}…`),
         body:
           [
             st.percent === null ? null : `${fmtNum(st.percent)}%`,
-            st.thenInstall
+            st.phase ? `${st.phase}…` : null,
+            st.thenInstall && s.source?.restarts !== false
               ? tr(
                   "Quando terminar, o Reator reinicia sozinho.",
                   "When it ends, the Reator restarts by itself.",
@@ -151,14 +181,19 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
       return {
         ...base,
         title: tr("Atualização pronta", "Update ready"),
-        body: tr(
-          `A versão ${st.version} foi baixada e conferida. Reiniciar fecha o Reator, instala e abre de novo; os Runtimes e os modelos carregados continuam como estão.`,
-          `Version ${st.version} was downloaded and checked. Restarting closes the Reator, installs and opens it again; the Runtimes and the loaded models stay as they are.`,
-        ),
+        body: s.source
+          ? sourceReady(st.version, s.source.restarts)
+          : tr(
+              `A versão ${st.version} foi baixada e conferida. Reiniciar fecha o Reator, instala e abre de novo; os Runtimes e os modelos carregados continuam como estão.`,
+              `Version ${st.version} was downloaded and checked. Restarting closes the Reator, installs and opens it again; the Runtimes and the loaded models stay as they are.`,
+            ),
         actions: [
           {
             id: "install",
-            label: tr("Reiniciar e atualizar", "Restart and update"),
+            label:
+              s.source?.restarts === false
+                ? tr("Atualizar", "Update")
+                : tr("Reiniciar e atualizar", "Restart and update"),
             primary: true,
           },
           { id: "dismiss", label: tr("Depois", "Later") },
@@ -178,11 +213,24 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
       return {
         ...base,
         title: tr(`Instalando a versão ${st.version}…`, `Installing version ${st.version}…`),
-        body: tr(
-          "O Reator fecha e abre de novo sozinho. Os Runtimes continuam ligados.",
-          "The Reator closes and opens again by itself. The Runtimes stay on.",
-        ),
+        body:
+          s.source?.restarts === false
+            ? null
+            : tr(
+                "O Reator fecha e abre de novo sozinho. Os Runtimes continuam ligados.",
+                "The Reator closes and opens again by itself. The Runtimes stay on.",
+              ),
         actions: [],
+      };
+    case "restart":
+      return {
+        ...base,
+        title: tr(`Versão ${st.version} no lugar`, `Version ${st.version} in place`),
+        body: tr(
+          "Falta reiniciar: feche o Daemon e abra de novo com npm start. Esta página recarrega sozinha. Os Runtimes continuam ligados.",
+          "One step left: close the Daemon and open it again with npm start. This page reloads by itself. The Runtimes stay on.",
+        ),
+        actions: [{ id: "dismiss", label: tr("Fechar", "Close") }],
       };
     case "saved":
       return {
@@ -207,7 +255,15 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
         ),
         body: st.message,
         actions: [
-          { id: "openFolder", label: tr("Abrir pasta", "Open folder"), primary: true },
+          ...(s.source
+            ? []
+            : [
+                {
+                  id: "openFolder" as const,
+                  label: tr("Abrir pasta", "Open folder"),
+                  primary: true,
+                },
+              ]),
           { id: "install", label: tr("Tentar de novo", "Try again") },
           { id: "dismiss", label: tr("Fechar", "Close") },
         ],
@@ -219,7 +275,9 @@ export function updateCard(s: UpdateStatus): UpdateCard | null {
         title:
           st.retry === "check"
             ? tr("Não foi possível verificar", "Couldn't check")
-            : tr("O download falhou", "The download failed"),
+            : s.source
+              ? tr("Não foi possível preparar a versão nova", "Couldn't get the new version ready")
+              : tr("O download falhou", "The download failed"),
         body: st.message,
         actions: [
           { id: st.retry, label: tr("Tentar de novo", "Try again"), primary: true },

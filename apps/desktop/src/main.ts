@@ -75,7 +75,7 @@ async function ensureDaemon(): Promise<void> {
   // app started has it, so a tab never commands an app that merely adopted a running Daemon.
   child.on("message", (raw: unknown) => {
     const m = DaemonMessage.safeParse(raw);
-    if (m.success) void updates?.run(m.data.command);
+    if (m.success && m.data.type === "update-command") void updates?.run(m.data.command);
   });
   let exited = false;
   child.on("exit", () => {

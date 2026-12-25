@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "apps/desktop/**"
+      - "packages/core/src/updates/**"
       - "apps/web/src/**/*update*"
       - "apps/web/src/**/Updates.tsx"
       - "scripts/update-e2e.mjs"
