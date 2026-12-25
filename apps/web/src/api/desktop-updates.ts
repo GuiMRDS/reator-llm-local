@@ -1,19 +1,10 @@
 /**
- * The desktop app's update, through its preload (ADR-0018). Null in a browser tab: there the
- * page has no updater, and nothing about updates shows.
+ * The desktop app's update, through its preload (ADR-0018). Null in a browser tab, which reaches
+ * the app through the Daemon instead (ADR-0024).
  */
-import { UpdateStatus } from "@reator-llm-local/shared";
+import { UpdateStatus, type UpdateCommand } from "@reator-llm-local/shared";
 
-type Command =
-  | "check"
-  | "download"
-  | "cancel"
-  | "skip"
-  | "later"
-  | "install"
-  | "openFolder"
-  | "policyChanged"
-  | "languageChanged";
+type Command = UpdateCommand | "languageChanged";
 
 export interface UpdatesBridge {
   status(): Promise<UpdateStatus | null>;

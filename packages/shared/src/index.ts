@@ -238,6 +238,8 @@ export const SSE_EVENTS = {
   settings: "settings",
   /** Gateway requests (ADR-0013): live ones, recent ones, daily totals. */
   usage: "usage",
+  /** The update's status (ADR-0024), or null when what runs the Daemon can't update itself. */
+  updates: "updates",
 } as const;
 
 export const ActivityKind = z.enum([
@@ -664,8 +666,9 @@ export const SettingsView = z.object({
 export type SettingsView = z.infer<typeof SettingsView>;
 
 /**
- * Where the in-app update is (ADR-0018), sent by the desktop app to its own window. Each step
- * waits for a click; nothing downloads or installs by itself.
+ * Where the in-app update is (ADR-0018, ADR-0024), sent by the desktop app to its own window
+ * and, through the Daemon it started, to browser tabs. Nothing downloads or installs without a
+ * click.
  */
 export const UpdateStep = z.discriminatedUnion("step", [
   /** Nothing to show: not checked yet, or the user set it aside. */
@@ -680,11 +683,15 @@ export const UpdateStep = z.discriminatedUnion("step", [
     version: AppVersion,
     /** 0–100; null while the size isn't known. */
     percent: z.number().nullable(),
+    /** "Atualizar agora": it installs by itself when the download ends. */
+    thenInstall: z.boolean().optional(),
   }),
   /** Installed app: the installer is downloaded and its SHA-512 checked. */
   z.object({ step: z.literal("ready"), version: AppVersion }),
   /** "Reiniciar e atualizar" waits for a load, a Teste de modelo or a download to finish. */
   z.object({ step: z.literal("waiting"), version: AppVersion, reason: z.string() }),
+  /** The installer is opening: the app closes and comes back in the new version. */
+  z.object({ step: z.literal("installing"), version: AppVersion }),
   /** Portable: the new .exe is in the Downloads folder, its SHA-256 checked. */
   z.object({ step: z.literal("saved"), version: AppVersion, file: z.string() }),
   /** The installer didn't open (e.g. Smart App Control): the file is kept, the app stays open. */
@@ -698,7 +705,7 @@ export const UpdateStep = z.discriminatedUnion("step", [
   z.object({
     step: z.literal("error"),
     message: z.string(),
-    retry: z.enum(["check", "download"]),
+    retry: z.enum(["check", "download", "updateNow"]),
     version: AppVersion.nullable(),
   }),
 ]);
@@ -714,6 +721,38 @@ export const UpdateStatus = z.object({
   state: UpdateStep,
 });
 export type UpdateStatus = z.infer<typeof UpdateStatus>;
+
+/**
+ * What a page may ask of the updater (ADR-0024). A closed list without arguments: the caller
+ * never picks a version, an address or a file.
+ */
+export const UpdateCommand = z.enum([
+  "check",
+  "download",
+  "updateNow",
+  "cancel",
+  "skip",
+  "later",
+  "install",
+  "openFolder",
+  "policyChanged",
+]);
+export type UpdateCommand = z.infer<typeof UpdateCommand>;
+
+/** POST /api/updates. */
+export const UpdateRequest = z.strictObject({ command: UpdateCommand });
+
+/** The private channel between the desktop app and the Daemon it started (ADR-0024). */
+export const ShellMessage = z.object({
+  type: z.literal("update-status"),
+  status: UpdateStatus,
+});
+export type ShellMessage = z.infer<typeof ShellMessage>;
+export const DaemonMessage = z.object({
+  type: z.literal("update-command"),
+  command: UpdateCommand,
+});
+export type DaemonMessage = z.infer<typeof DaemonMessage>;
 
 /* ---- Gateway usage (ADR-0013): numbers only, never the text ---- */
 

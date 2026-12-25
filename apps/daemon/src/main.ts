@@ -52,6 +52,7 @@ import {
 } from "@reator-llm-local/shared";
 import pkg from "../package.json" with { type: "json" };
 import { buildServer } from "./server.ts";
+import { shellUpdater, type ShellPort } from "./updater.ts";
 
 /** The release version, from this package (the release workflow checks it against the tag). */
 const VERSION = pkg.version;
@@ -273,6 +274,9 @@ async function alreadyRunning(): Promise<boolean> {
 
 let supervisorStarted = false;
 
+// Only the Daemon the desktop app starts (a utility process, ADR-0009) has this channel.
+const shellPort = (process as { parentPort?: ShellPort }).parentPort;
+
 async function main() {
   const app = await buildServer({
     supervisor,
@@ -301,6 +305,7 @@ async function main() {
       // New executable or folders: detect and list llama.cpp again now, not in 30 s.
       if (changed && supervisorStarted) void supervisor.rescan(llamacpp.id);
     },
+    ...(shellPort && { updater: shellUpdater(shellPort) }),
     webDir,
     port,
     version: VERSION,

@@ -135,7 +135,7 @@ describe("the first question", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("a browser tab has no updater: no question, no button, no card", () => {
+  it("a tab of a Daemon nothing can update: no question, no button, no card", () => {
     render(<Screen bridge={null} save={vi.fn()} check={null} />);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("button", { name: /Atualizações/ })).toBeNull();
@@ -155,7 +155,9 @@ describe("each step waits for a click", () => {
     expect(within(card).getByRole("list", { name: "O que mudou" }).textContent).toContain(
       "O Daemon fecha",
     );
-    fireEvent.click(within(card).getByRole("button", { name: "Baixar" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Atualizar agora" }));
+    expect(f.run).toHaveBeenCalledWith("updateNow");
+    fireEvent.click(within(card).getByRole("button", { name: "Só baixar" }));
     expect(f.run).toHaveBeenCalledWith("download");
     fireEvent.click(within(card).getByRole("button", { name: "Agora não" }));
     expect(f.run).toHaveBeenCalledWith("skip");
@@ -224,10 +226,45 @@ describe("each step waits for a click", () => {
   });
 });
 
+describe("a browser tab of the Daemon the app started (ADR-0024)", () => {
+  const tab = (initial: UpdateStatus | null) => {
+    const run = vi.fn(async () => {});
+    const reload = vi.fn();
+    const save = vi.fn(async () => null);
+    const hook = renderHook(({ s }) => useUpdates(save, null, null, { status: s, run }, reload), {
+      initialProps: { s: initial },
+    });
+    return { ...hook, run, reload, save };
+  };
+
+  it("shows the app's update and passes the buttons on", async () => {
+    const t = tab(null);
+    expect(t.result.current.available).toBe(false);
+    t.rerender({ s: status({ step: "available", version: "1.2.0", notes: null }) });
+    expect(t.result.current.available).toBe(true);
+    act(() => t.result.current.act("updateNow"));
+    expect(t.run).toHaveBeenCalledWith("updateNow");
+    await act(async () => void (await t.result.current.choose("auto")));
+    expect(t.save).toHaveBeenCalledWith({ updates: { check: "auto" } });
+    expect(t.run).toHaveBeenCalledWith("policyChanged");
+  });
+
+  it("reloads once the new version answers, not before", () => {
+    const t = tab(status({ step: "installing", version: "1.2.0" }));
+    t.rerender({ s: null });
+    expect(t.reload).not.toHaveBeenCalled();
+    t.rerender({ s: { ...status({ step: "idle" }), current: "1.2.0" } });
+    expect(t.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("words (logic)", () => {
   it("the portable exe never replaces itself, and the consent text stays exact", () => {
     const card = updateCard(status({ step: "available", version: "1.2.0", notes: null }, true));
     expect(card?.body).toMatch(/versão portátil .* não se substitui/);
+    expect(card?.actions.map((a) => a.label)).toEqual(["Baixar", "Agora não"]);
+    const going = status({ step: "downloading", version: "1.2.0", percent: 42, thenInstall: true });
+    expect(updateCard(going)?.body).toBe("42% · Quando terminar, o Reator reinicia sozinho.");
     expect(consentText()).toMatch(/^O Reator pergunta ao GitHub Releases se há versão nova\./);
     expect(updateCard(status({ step: "idle" }))).toBeNull();
     expect(updateCard(status({ step: "latest", checkedAt: "x" }))?.title).toBe(

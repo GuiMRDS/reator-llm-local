@@ -212,7 +212,7 @@ export function DashboardView({
         {settings?.language && (
           <LanguageMenu choice={settings.language.choice} onChoose={onLanguage} />
         )}
-        {updates?.inDesktop && (
+        {updates?.available && (
           <UpdatesMenu updates={updates} check={settings?.updates.check ?? null} />
         )}
         {snapshot && (
@@ -287,7 +287,7 @@ export function DashboardView({
       </main>
       <NoticeList notices={notices} onDismiss={onDismissNotice} />
       {updates && <UpdateCard updates={updates} />}
-      {updates && !consentClosed && needsConsent(settings, updates.inDesktop) && (
+      {updates && !consentClosed && needsConsent(settings, updates.available) && (
         <UpdateConsent onChoose={updates.choose} onClose={() => setConsentClosed(true)} />
       )}
     </div>

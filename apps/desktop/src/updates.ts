@@ -2,9 +2,9 @@
  * The in-app update (ADR-0018), without Electron: main.ts hands it the real feed, the Daemon's
  * settings and the installer launch, tests hand it fakes.
  *
- * Every step waits for the user: a check only with their consent (or their click), a download
- * only after "Baixar", an install only after "Reiniciar e atualizar". It never installs on quit,
- * never restarts by itself, and never switches a Runtime off: the installer replaces the app,
+ * Nothing happens without the user: a check only with their consent (or their click), a download
+ * only after "Atualizar agora" or "Só baixar", an install only after "Atualizar agora" or
+ * "Reiniciar e atualizar". It never installs on quit, never restarts without one of those clicks, and never switches a Runtime off: the installer replaces the app,
  * the Runtimes keep running (ADR-0006) and the new Daemon adopts them.
  */
 import {
@@ -52,6 +52,8 @@ export interface UpdateDeps {
 
 /** How often "Reiniciar e atualizar" looks again while something is running. */
 export const BUSY_POLL_MS = 2000;
+/** Before the app closes: long enough for "Instalando…" to reach the browser tabs. */
+export const TELL_MS = 300;
 /** "Verificar automaticamente": at start and every 6 h. */
 export const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
@@ -157,6 +159,7 @@ export class UpdateController {
       "downloading",
       "ready",
       "waiting",
+      "installing",
       "saved",
       "blocked",
     ].includes(this.step.step);
@@ -174,7 +177,7 @@ export class UpdateController {
 
   /** "Procurar atualização agora": the click is the consent for this one check. */
   async checkNow(): Promise<void> {
-    if (this.step.step === "checking" || this.step.step === "downloading") return;
+    if (["checking", "downloading", "installing"].includes(this.step.step)) return;
     await this.run(null);
   }
 
@@ -194,33 +197,52 @@ export class UpdateController {
     }
   }
 
-  /** "Baixar": in the background, with progress; the SHA is checked before it counts as done. */
+  /**
+   * "Atualizar agora" (ADR-0024): one click for the download, its check and the install, which
+   * still waits for what is running. Where the app can't replace itself it is only the download.
+   */
+  async updateNow(): Promise<void> {
+    if (this.step.step === "ready") return this.install();
+    if (await this.fetchUpdate(true)) await this.install();
+  }
+
+  /** "Só baixar": in the background, with progress; the SHA is checked before it is done. */
   async download(): Promise<void> {
+    await this.fetchUpdate(false);
+  }
+
+  /** True when this download ended with an installer ready to open. */
+  private async fetchUpdate(thenInstall: boolean): Promise<boolean> {
     const s = this.step;
     const version = s.step === "available" || s.step === "error" ? s.version : null;
-    if (!version) return;
+    if (!version) return false;
     if (this.d.openPage) {
       await this.d.openPage(version);
       this.set({ step: "idle" });
-      return;
+      return false;
     }
     const gen = ++this.generation;
-    this.set({ step: "downloading", version, percent: null });
+    const installs = thenInstall && !this.d.portable;
+    const flag = installs ? { thenInstall: true } : {};
+    this.set({ step: "downloading", version, percent: null, ...flag });
     const progress = (percent: number | null) => {
       if (gen === this.generation && this.step.step === "downloading") {
-        this.set({ step: "downloading", version, percent });
+        this.set({ step: "downloading", version, percent, ...flag });
       }
     };
     try {
       const file = this.d.portable
         ? await this.d.saver.save(version, progress)
         : await this.d.feed.download(progress);
-      if (gen !== this.generation) return; // cancelled meanwhile
+      if (gen !== this.generation) return false; // cancelled meanwhile
       this.file = file;
       this.set(this.d.portable ? { step: "saved", version, file } : { step: "ready", version });
+      return !this.d.portable;
     } catch (err) {
-      if (gen !== this.generation) return;
-      this.set({ step: "error", message: explain(err, "download"), retry: "download", version });
+      if (gen !== this.generation) return false;
+      const retry = installs ? "updateNow" : "download";
+      this.set({ step: "error", message: explain(err, "download"), retry, version });
+      return false;
     }
   }
 
@@ -268,6 +290,8 @@ export class UpdateController {
       await this.d.wait(BUSY_POLL_MS);
       if (gen !== this.generation) return;
     }
+    this.set({ step: "installing", version });
+    await this.d.wait(TELL_MS);
     try {
       await this.d.launch(this.file);
     } catch (err) {

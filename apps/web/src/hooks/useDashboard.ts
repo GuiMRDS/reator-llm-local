@@ -13,7 +13,9 @@ import {
   type Metrics,
   type Notice,
   type SettingsView,
+  type UpdateCommand,
   type UpdateSettings,
+  type UpdateStatus,
   type Snapshot,
   type McpLevel,
   type GatewaySettings,
@@ -68,6 +70,10 @@ export interface Dashboard {
   /** Changes the Gateway's switches; resolves to an error message, or null when saved. */
   /** Saves the in-app update's choice (ADR-0018); resolves with the problem, or null. */
   setUpdates: (patch: { updates: Partial<UpdateSettings> }) => Promise<string | null>;
+  /** The update as the Daemon tells it (ADR-0024); null when this Reator can't update itself. */
+  updateStatus: UpdateStatus | null;
+  /** An update button; a refusal shows as a notice. */
+  runUpdate: (command: UpdateCommand) => Promise<void>;
   setLanguageChoice: (choice: LanguageChoice) => Promise<string | null>;
   setGateway: (patch: Partial<GatewaySettings>) => Promise<string | null>;
   setLlamaCpp: (next: LlamaCppSettings) => Promise<string | null>;
@@ -110,6 +116,7 @@ export function useDashboard(client?: DaemonClient): Dashboard {
   const [servers, setServers] = useState<LocalServer[]>([]);
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [usage, setUsage] = useState<UsageView | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const [storage, setStorage] = useState<StorageView | null>(null);
   const modelTest = useModelTest(clientRef);
 
@@ -132,6 +139,7 @@ export function useDashboard(client?: DaemonClient): Dashboard {
           setSettings(next);
         },
         onUsage: setUsage,
+        onUpdates: setUpdateStatus,
         onNotice: pushNotice,
         onConnectionChange: setConnected,
         onMetrics,
@@ -291,6 +299,23 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     }
   }, []);
 
+  const runUpdate = useCallback(
+    async (command: UpdateCommand) => {
+      try {
+        await clientRef.current.update?.(command);
+      } catch (err) {
+        pushNotice({
+          id: `local-${++localSeq}`,
+          level: "warning",
+          runtimeId: null,
+          message: err instanceof Error ? err.message : String(err),
+          at: new Date().toISOString(),
+        });
+      }
+    },
+    [pushNotice],
+  );
+
   const setGateway = useCallback(async (patch: Partial<GatewaySettings>) => {
     try {
       await clientRef.current.saveSettings({ gateway: patch });
@@ -373,6 +398,8 @@ export function useDashboard(client?: DaemonClient): Dashboard {
     setMcpLevel,
     usage,
     setUpdates,
+    updateStatus,
+    runUpdate,
     setLanguageChoice,
     setGateway,
     modelTest,

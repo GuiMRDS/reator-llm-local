@@ -7,7 +7,7 @@
 //   node scripts/update-e2e.mjs run --old <Setup-old.exe> --feed <dir with the new build>
 //     --version <new version> --out <dir> [--runtime ollama]
 //     Installs the old build, then: nothing reaches the feed before the user answers; consent →
-//     "Baixar" → "Reiniciar e atualizar"; the new version is installed and running, the
+//     "Atualizar agora" as a browser tab presses it (ADR-0024); the new version is installed and running, the
 //     Histórico and the choice are kept, and a Runtime that was on is still on.
 import { spawn, execFileSync } from "node:child_process";
 import { createReadStream, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -138,21 +138,10 @@ async function run() {
     return `offered ${a.version}; feed: ${feed.requests.join(", ")}`;
   });
 
-  ok &&= await step("Baixar → ready (SHA-512 checked)", async () => {
-    const cdp = await page();
-    await cdp.click("Baixar");
-    await cdp.waitFor(
-      `!!document.querySelector('.update-card')?.textContent.includes('Atualização pronta')`,
-      300,
-    );
-    await cdp.shot(path.join(a.out, "3-ready.png"));
-    return "Atualização pronta";
-  });
-
-  ok &&= await step("Reiniciar e atualizar → new version running", async () => {
-    const cdp = await page();
-    await cdp.click("Reiniciar e atualizar").catch(() => {}); // the window may close mid-reply
-    await waitFor(() => installedVersion() === a.version, 240, `version ${a.version} installed`);
+  // One request, as a browser tab sends it: Daemon → desktop app → download, SHA-512, installer.
+  ok &&= await step("Atualizar agora from a tab → new version running", async () => {
+    await post("/api/updates", { command: "updateNow" });
+    await waitFor(() => installedVersion() === a.version, 540, `version ${a.version} installed`);
     await waitFor(() => appRunning(), 120, "the new app to open");
     await waitFor(async () => (await health())?.app === "reator-llm-local", 120, "the new Daemon");
     return `installed ${installedVersion()}, app running`;
