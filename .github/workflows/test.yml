@@ -39,8 +39,6 @@ jobs:
         include:
           - os: ubuntu-latest
             label: Ubuntu
-          - os: macos-latest
-            label: macOS
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -48,3 +46,31 @@ jobs:
       - uses: ./.github/actions/setup
       # The Windows-only tests (real launcher, CIM loop) skip themselves here.
       - run: npm test
+
+  macos-machine:
+    name: Tests on a Mac
+    runs-on: macos-latest
+    timeout-minutes: 20
+    # "Tests (macOS)" below decides; this one alone doesn't fail the run.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm test
+
+  # The check the PR shows: the Mac's answer, or skipped when GitHub had no Mac to give.
+  macos:
+    name: Tests (macOS)
+    needs: macos-machine
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/mac-result.mjs "Tests on a Mac"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

@@ -10,6 +10,7 @@ on:
     paths:
       - "apps/desktop/**"
       - "packages/core/src/updates/**"
+      - "scripts/mac-result.mjs"
       - "scripts/packages-smoke.mjs"
       - "scripts/packages-update.mjs"
       - "scripts/lib/**"
@@ -55,10 +56,12 @@ jobs:
           path: smoke-out/
           retention-days: 14
 
-  macos:
-    name: Packages (macOS)
+  macos-machine:
+    name: Packages on a Mac
     runs-on: macos-latest
     timeout-minutes: 40
+    # "Packages (macOS)" below decides; this one alone doesn't fail the run.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -87,3 +90,20 @@ jobs:
           name: packages-smoke-macos
           path: smoke-out/
           retention-days: 14
+
+  # The check the PR shows: the Mac's answer, or skipped when GitHub had no Mac to give.
+  macos:
+    name: Packages (macOS)
+    needs: macos-machine
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/mac-result.mjs "Packages on a Mac"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
