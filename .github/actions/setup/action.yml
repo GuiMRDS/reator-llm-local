@@ -3,6 +3,11 @@
 name: Setup
 description: Node 24 with the npm cache, then npm ci.
 
+inputs:
+  npm-ci-args:
+    description: More arguments for npm ci.
+    default: ""
+
 runs:
   using: composite
   steps:
@@ -11,7 +16,7 @@ runs:
         # The one place CI pins Node. Keep it in step with "engines" in package.json.
         node-version: 24
         cache: npm
-    - run: npm ci
+    - run: npm ci ${{ inputs.npm-ci-args }}
       shell: bash
       env:
         # No check opens a window; skip Electron's ~100 MB binary.
