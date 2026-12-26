@@ -50,7 +50,10 @@ describe("OllamaProvider.contextEstimate", () => {
     http = await startFakeHttp({ "GET /api/version": () => ({ json: { version: "0.32.15" } }) });
     http.state.up = false;
     runner = createRecordingCommandRunner();
-    runner.onSpawn = () => setTimeout(() => (http.state.up = true), 10);
+    // This test's own server: a timer still pending when the test ends must not switch on the next
+    // test's one (`http` is another by then).
+    const { state } = http;
+    runner.onSpawn = () => setTimeout(() => (state.up = true), 10);
     limit = null;
     provider = new OllamaProvider({
       baseUrl: http.baseUrl,
