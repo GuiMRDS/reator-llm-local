@@ -2,6 +2,8 @@
 # The first job runs on Linux, which starts and installs faster; Windows and macOS run it too,
 # as their own checks, so a platform-specific type or import (ADR-0008) shows up where it
 # breaks. The ruleset of main requires the three by name.
+# The macOS one runs on Linux with the packages npm installs on a Mac: tsc reads the same files
+# and gives the same answer, and GitHub often has no macOS machine for 15 minutes or more.
 name: Typecheck
 
 on:
@@ -38,11 +40,15 @@ jobs:
         include:
           - os: windows-latest
             label: Windows
-          - os: macos-latest
+          - os: ubuntu-latest
             label: macOS
+            # No install scripts: they would try to run the Mac's programs.
+            npm-ci-args: --os=darwin --cpu=arm64 --ignore-scripts
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+        with:
+          npm-ci-args: ${{ matrix.npm-ci-args }}
       - run: npm run typecheck
