@@ -328,7 +328,61 @@ describe("running from source (ADR-0024)", () => {
   });
 });
 
-describe("Linux and macOS (ADR-0022)", () => {
+describe("the .deb, which the system installs (ADR-0024)", () => {
+  function deb(over: Partial<UpdateDeps> = {}) {
+    const system = { installed: vi.fn(async () => false), restart: vi.fn() };
+    const waits: (() => void)[] = [];
+    const t = setup({
+      package: "deb",
+      system,
+      wait: (ms) => (ms === 2000 ? new Promise<void>((r) => waits.push(r)) : Promise.resolve()),
+      ...over,
+    });
+    const tick = async () => {
+      waits.shift()?.();
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    return { ...t, system, tick };
+  }
+
+  it("opens the installer, stays open, and offers the restart once the system is done", async () => {
+    const t = deb();
+    await t.c.checkNow();
+    await t.c.updateNow();
+    expect(t.c.status()).toMatchObject({ package: "deb", state: { step: "opened" } });
+    await t.tick();
+    expect(t.c.status().state.step).toBe("opened");
+    expect(t.m.quit).not.toHaveBeenCalled();
+    t.system.installed.mockResolvedValue(true);
+    await t.tick();
+    expect(t.c.status().state).toEqual({ step: "installed", version: "1.2.0" });
+    expect(t.system.restart).not.toHaveBeenCalled(); // only on the click
+    await t.c.install();
+    expect(t.published.at(-1)!.state).toMatchObject({ step: "installing", restarting: true });
+    expect(t.system.restart).toHaveBeenCalledTimes(1);
+    expect(t.m.launch).toHaveBeenCalledTimes(1); // the installer isn't opened twice
+    expect(t.m.quit).toHaveBeenCalledTimes(1);
+  });
+
+  it("the restart waits for what is running, and 'Depois' keeps it for later", async () => {
+    const t = deb();
+    t.system.installed.mockResolvedValue(true);
+    await t.c.checkNow();
+    await t.c.updateNow();
+    await t.tick();
+    t.setBusy(["carregando qwen3:8b no Ollama"]);
+    const running = t.c.install();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(t.c.status().state.step).toBe("waiting");
+    t.c.later();
+    await t.tick();
+    await running;
+    expect(t.c.status().state.step).toBe("installed");
+    expect(t.system.restart).not.toHaveBeenCalled();
+  });
+});
+
+describe("Linux and macOS in development (ADR-0022)", () => {
   it("'Baixar' opens the release's page: nothing is downloaded, installed or closed", async () => {
     const openPage = vi.fn(async () => {});
     const t = setup({ openPage });

@@ -137,7 +137,7 @@ export function UpdatesMenu({ updates, check }: { updates: Updates; check: Check
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const s = updates.status;
-  const news = s?.state.step === "available" || s?.state.step === "ready";
+  const news = ["available", "ready", "installed"].includes(s?.state.step ?? "");
   const choose = (c: Check) => void updates.choose(c).then(setError);
   return (
     <>
