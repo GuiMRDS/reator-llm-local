@@ -1,6 +1,6 @@
 {
   "name": "reator-llm-local",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Local panel to watch and control the AI Runtimes on this machine (Ollama, LM Studio, llama.cpp).",
   "homepage": "https://github.com/GuiMRDS/reator-llm-local#readme",
   "repository": {

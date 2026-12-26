@@ -4,7 +4,11 @@
 
 Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Cada função aponta para a decisão (ADR) que a explica.
 
-## [Unreleased]
+## [2.1.0] - 2026-12-26
+
+O Reator agora se atualiza **com um clique, sem passar pelo GitHub**, no Windows, no Linux e no macOS, pelo app desktop ou pelo navegador. Nada é baixado nem instalado sem esse clique, e os runtimes continuam ligados.
+
+Para chegar a esta versão a partir da 2.0.0: no Windows, pelo botão de atualização do app, como antes; no Linux e no macOS, pela página do release, uma última vez; pelo código-fonte, com `git pull`, `npm install` e `npm start`.
 
 ### Adicionado
 
@@ -81,6 +85,7 @@ A primeira versão para baixar: um painel local para ver e controlar o Ollama, o
 - **Servidor MCP** para agentes (Claude Code, Claude Desktop, OpenCode, Cursor, VS Code), desligado por padrão, em três níveis: desligado, só leitura e controle. No nível controle, cada pedido de um agente aparece na tela e no Histórico ([ADR-0011](docs/adr/0011-read-only-mcp-endpoint.md), [ADR-0012](docs/adr/0012-mcp-permission-levels-and-control.md)).
 - **Gateway** para agentes de código usarem os modelos locais pelo Reator, com tokens e velocidade medidos por agente e por modelo. Vem desligado, nunca liga um runtime e nunca guarda o texto ([ADR-0013](docs/adr/0013-gateway-for-agents.md)).
 
+[2.1.0]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v2.1.0
 [2.0.0]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v2.0.0
 [1.1.0]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v1.1.0
 [1.0.1]: https://github.com/GuiMRDS/reator-llm-local/releases/tag/v1.0.1
