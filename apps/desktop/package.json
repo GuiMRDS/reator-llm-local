@@ -5,7 +5,7 @@
   "desktopName": "reator-llm-local.desktop",
   "description": "Local panel to watch and control the AI Runtimes on this machine.",
   "author": "Guilherme Marinho",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
