@@ -35,5 +35,6 @@ Status: **implemented** for 1.0.0 (tray, NSIS installer, portable exe, release w
 
 - The installed and portable executables carry the Reator icon in Explorer, the taskbar, the shortcuts and the installer. `npm run desktop` still runs Electron's own `electron.exe` (Electron's icon in Explorer; blocked by Smart App Control on the reference machine).
 - Releases are ~120 MB (installer) and ~110 MB (portable): Electron plus the bundled Daemon and UI.
+- The first launch of each version is slow on Windows, before any code of ours runs. Measured on 2026-12-30 on the reference machine (Defender and Smart App Control on), with copies of the installed 2.1.1: Windows took 4.3 s to create the process for a copy with the same hash and 9.3 to 11.4 s (three copies) for an executable with a hash never seen; from then to the window, 0.9 to 1.1 s. The second launch of each took 0.4 to 0.5 s in all. Not known: how much is Defender and how much Smart App Control, and whether signing shortens it; measure again when the executable is signed.
 - electron-builder brings build-time dependencies with npm audit findings (e.g. `tar`); they run only on the build machine and in CI, never ship in the app.
 - The tray means the Daemon runs until "Sair" or shutdown: ~100 MB and ~0.2% CPU for the metrics loop (ADR-0005).
