@@ -4,6 +4,23 @@
 
 Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Cada função aponta para a decisão (ADR) que a explica.
 
+## [2.1.2] - 2026-12-30
+
+Uma versão de manutenção, sem funções novas: o topo da tela cabe inteiro no navegador, e ficou mais fácil contar o que deu errado.
+
+### Alterado
+
+- **Linux e macOS agora são apresentados como beta**: testes automáticos instalam e abrem o Reator nos dois, mas falta a confirmação de pessoas em máquinas reais. Nada mudou no app. [Conte como foi na sua](https://github.com/GuiMRDS/reator-llm-local/issues/new?template=real-machine.yml).
+- **Relatos em português ou inglês**: o GitHub tem formulários para erros e ideias, e falhas de segurança podem ser relatadas em particular ([SECURITY.md](SECURITY.md)).
+
+### Corrigido
+
+- **O texto da RAM não é mais cortado no navegador** em janelas com cerca de 1.280 px de largura: ali a barra dá lugar aos números, como já acontecia no app desktop. Em algumas larguras menores, o topo da tela também passava um pouco da página.
+
+### Limites conhecidos
+
+- **No Windows, a primeira abertura de cada versão demora alguns segundos**, também depois de atualizar: o Windows verifica o programa, que ainda não é assinado, antes de deixá-lo rodar. As seguintes são rápidas.
+
 ## [2.1.1] - 2026-12-30
 
 O Reator ficou **mais leve**: com a janela aberta e a IA ociosa, usa cerca de 12 vezes menos processador na máquina em que foi medido, e ocupa menos espaço.
