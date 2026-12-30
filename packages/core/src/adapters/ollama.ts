@@ -86,6 +86,8 @@ export const OLLAMA_NO_LIMIT = 1_048_576;
 
 /** How long a service check is reused: it lists processes (and runs launchctl on macOS). */
 const SERVICE_TTL_MS = 30_000;
+/** What `ollama serve` says when something already listens on its port. */
+const PORT_TAKEN = /\bbind: |address already in use/i;
 
 interface TagsResponse {
   models: {
@@ -546,7 +548,21 @@ export class OllamaProvider implements RuntimeProvider {
       if (this.own === own) this.own = null;
       throw new ActionCancelledError();
     }
-    if (exitedEarly) throw new Error(exitedEarly);
+    if (exitedEarly) {
+      // Another Ollama took the port first (its own app, just installed or opened, starts a server
+      // too). "On" is the API answering (ADR-0003), so wait for that one: it isn't ours.
+      const taken = PORT_TAKEN.test(exitedEarly);
+      const other =
+        taken &&
+        (await waitFor(this.isUp, {
+          timeoutMs: this.t.startMs,
+          intervalMs: this.pollMs,
+          signal,
+        }));
+      if (signal?.aborted) throw new ActionCancelledError();
+      if (!other) throw new Error(exitedEarly);
+      return;
+    }
     if (!up) {
       own.killedByUs = true;
       if (child.pid) await this.opts.runner.killTree(child.pid);
