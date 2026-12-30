@@ -156,6 +156,24 @@ describe("OllamaProvider", () => {
     expect((await provider.status()).crash?.message).toMatch(/address in use/);
   });
 
+  it("start succeeds when another Ollama takes the port first; it then isn't ours", async () => {
+    http.state.up = false;
+    runner.onSpawn = () =>
+      setTimeout(() => {
+        runner.exitLast(
+          1,
+          "Error: listen tcp 127.0.0.1:11434: bind: Only one usage of each socket",
+        );
+        setTimeout(() => (http.state.up = true), 50);
+      }, 10);
+    await provider.start();
+    expect(await provider.status()).toMatchObject({
+      running: true,
+      externallyStarted: true,
+      crash: null,
+    });
+  });
+
   it("start times out and kills what it spawned", async () => {
     http.state.up = false;
     await expect(provider.start()).rejects.toThrow(/não respondeu/);
