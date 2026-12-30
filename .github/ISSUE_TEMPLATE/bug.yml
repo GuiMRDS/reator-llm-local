@@ -1,0 +1,44 @@
+name: Something went wrong / Algo deu errado
+description: An error, or something that doesn't do what the screen says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Portuguese. This page is public: remove names, paths and addresses you don't want to show.
+        Escreva em português ou inglês. Esta página é pública: tire nomes, caminhos e endereços que não queira mostrar.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / O que aconteceu, e o que você esperava?
+      description: The steps to see it again help the most. / Os passos para repetir são o que mais ajuda.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Reator version / Versão do Reator
+      placeholder: 2.1.1
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System / Sistema
+      placeholder: Windows 11, Ubuntu 24.04, macOS 15 (M2)…
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: Runtime
+      multiple: true
+      options:
+        - Ollama
+        - LM Studio
+        - llama.cpp
+        - None / Nenhum
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshot or error text / Imagem ou texto do erro

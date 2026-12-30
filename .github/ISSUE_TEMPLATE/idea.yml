@@ -1,0 +1,11 @@
+name: Idea or request / Ideia ou pedido
+description: Something you need and the Reator doesn't do. / Algo de que você precisa e o Reator não faz.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do? / O que você quer fazer?
+      description: The situation helps more than the solution. See also docs/ROADMAP.md. / A situação ajuda mais que a solução. Veja também docs/ROADMAP.md.
+    validations:
+      required: true

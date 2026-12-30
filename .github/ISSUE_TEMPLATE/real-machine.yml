@@ -1,0 +1,41 @@
+name: I tried it on Linux or macOS / Testei no Linux ou no macOS
+description: Worked or not, your report helps take these systems out of beta. / Funcionando ou não, seu relato ajuda a tirar esses sistemas do beta.
+title: "[Linux/macOS] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Linux and macOS are in beta until people confirm them on real machines. English or Portuguese; this page is public.
+        Linux e macOS estão em beta até que pessoas os confirmem em máquinas reais. Português ou inglês; esta página é pública.
+  - type: input
+    id: machine
+    attributes:
+      label: System, processor and GPU / Sistema, processador e GPU
+      placeholder: macOS 15, MacBook Air M2 16 GB
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Reator version and package / Versão do Reator e pacote
+      placeholder: 2.1.1, .deb
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked / O que funcionou
+      options:
+        - label: Installing and opening / Instalar e abrir
+        - label: Starting a runtime / Ligar um runtime
+        - label: Loading a model / Carregar um modelo
+        - label: The GPU shows in Desempenho (Performance) / A GPU aparece em Desempenho
+  - type: input
+    id: speed
+    attributes:
+      label: Mac only, predicted and measured speed / Só no Mac, velocidade prevista e medida
+      description: From the memory assistant (llama.cpp) and from Testar (Test), in tokens/s. / Do assistente de memória (llama.cpp) e do Testar, em tokens/s.
+  - type: textarea
+    id: problems
+    attributes:
+      label: What didn't work, or looked wrong / O que não funcionou ou pareceu errado
