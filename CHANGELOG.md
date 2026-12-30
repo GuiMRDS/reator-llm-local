@@ -11,6 +11,10 @@ Every change the user notices, by version. The format follows [Keep a Changelog]
 - **Much less processor use with the window open**: lights and beams now move only while the AI is working (answering, loading, or with an action in progress). With the AI idle they stay lit and still.
 - **Smaller app**: only the Portuguese and English texts of Chromium come along. On Windows, about 8 MB less to download and 46 MB less on disk.
 
+### Fixed
+
+- **Ligar (Start) no longer reports an error** when Ollama's own app starts its server at the same moment: the Reator recognizes it and shows Ollama as on.
+
 ## [2.1.0] - 2026-12-26
 
 The Reator now updates itself **with one click, without going to GitHub**, on Windows, Linux and macOS, from the desktop app or the browser. Nothing is downloaded or installed without that click, and the runtimes stay on.

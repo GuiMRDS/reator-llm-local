@@ -11,6 +11,10 @@ Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep 
 - **Muito menos uso do processador com a janela aberta**: luzes e feixes agora só se movem enquanto a IA trabalha (respondendo, carregando ou com uma ação em andamento). Com a IA ociosa, ficam acesos e parados.
 - **App menor**: só os textos do Chromium em português e inglês vêm junto. No Windows, cerca de 8 MB a menos para baixar e 46 MB a menos no disco.
 
+### Corrigido
+
+- **Ligar não mostra mais um erro** quando o próprio app do Ollama liga o servidor no mesmo instante: o Reator o reconhece e mostra o Ollama como ligado.
+
 ## [2.1.0] - 2026-12-26
 
 O Reator agora se atualiza **com um clique, sem passar pelo GitHub**, no Windows, no Linux e no macOS, pelo app desktop ou pelo navegador. Nada é baixado nem instalado sem esse clique, e os runtimes continuam ligados.

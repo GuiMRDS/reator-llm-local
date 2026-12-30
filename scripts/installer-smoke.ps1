@@ -43,7 +43,9 @@ function Invoke-Step([string]$step, [scriptblock]$body) {
     $detail = & $body
     Add-Result $step $true ([string]$detail)
   } catch {
-    Add-Result $step $false $_.Exception.Message
+    # The Daemon says why in the answer's body; the exception only has the status code.
+    $why = if ($_.ErrorDetails) { " $($_.ErrorDetails.Message)" } else { "" }
+    Add-Result $step $false "$($_.Exception.Message)$why"
   }
 }
 
