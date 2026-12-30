@@ -9,6 +9,7 @@ Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep 
 ### Alterado
 
 - **Muito menos uso do processador com a janela aberta**: luzes e feixes agora só se movem enquanto a IA trabalha (respondendo, carregando ou com uma ação em andamento). Com a IA ociosa, ficam acesos e parados.
+- **App menor**: só os textos do Chromium em português e inglês vêm junto. No Windows, cerca de 8 MB a menos para baixar e 46 MB a menos no disco.
 
 ## [2.1.0] - 2026-12-26
 
