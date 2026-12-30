@@ -3709,6 +3709,19 @@ p.intg-ro[data-level="control"] svg {
     display: none;
   }
 }
+/* Before the memory goes, it keeps its numbers and drops the bar, as in the desktop window:
+   with the bar, the end of the text fell outside the page. */
+@media (min-width: 1271px) and (max-width: 1380px) {
+  .top {
+    gap: 14px;
+  }
+  .ram {
+    min-width: 0;
+  }
+  .ram-bar {
+    display: none;
+  }
+}
 /* Towards the smallest window (900 px) the memory bar goes too: it is in Desempenho. */
 @media (min-width: 901px) and (max-width: 1270px) {
   .top {
@@ -3729,7 +3742,7 @@ p.intg-ro[data-level="control"] svg {
   }
 }
 
-@media (min-width: 901px) and (max-width: 1020px) {
+@media (min-width: 901px) and (max-width: 1030px) {
   .top {
     gap: 8px;
   }
@@ -3741,13 +3754,13 @@ p.intg-ro[data-level="control"] svg {
   }
 }
 
-@media (min-width: 901px) and (max-width: 940px) {
+@media (min-width: 901px) and (max-width: 960px) {
   .top,
   html.desktop .top {
     gap: 5px;
   }
   .tabs .chip {
-    padding: 6px 4px;
+    padding: 6px 3px;
     font-size: 12px;
   }
 }
