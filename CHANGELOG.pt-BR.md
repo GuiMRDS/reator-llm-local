@@ -4,6 +4,12 @@
 
 Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Cada função aponta para a decisão (ADR) que a explica.
 
+## [Unreleased]
+
+### Alterado
+
+- **Muito menos uso do processador com a janela aberta**: luzes e feixes agora só se movem enquanto a IA trabalha (respondendo, carregando ou com uma ação em andamento). Com a IA ociosa, ficam acesos e parados.
+
 ## [2.1.0] - 2026-12-26
 
 O Reator agora se atualiza **com um clique, sem passar pelo GitHub**, no Windows, no Linux e no macOS, pelo app desktop ou pelo navegador. Nada é baixado nem instalado sem esse clique, e os runtimes continuam ligados.

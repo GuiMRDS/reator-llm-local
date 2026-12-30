@@ -41,7 +41,7 @@ These hold the security and the user's promises. A change that bends one is an A
 
 - **Logic and visuals stay apart.** Logic: `apps/web/src/api/`, `hooks/useDashboard.ts`, `logic/*.ts` (pure, unit-tested). Visuals: `components/*` (props in, callbacks out) and `styles.css`. Swapping the design must not touch logic.
 - **Screen tests find elements by role and accessible name**, never by CSS class, so a restyle keeps them valid.
-- **Reator design system**: tokens at the top of `styles.css`; the reference page is `design/reator/design-system.html` (plain HTML/CSS/JS, offline — no CDNs anywhere). Yellow `--yellow` = the AI / "in use", cyan `--coolant` = the machine / memory, graphite = idle. Motion only with a reason.
+- **Reator design system**: tokens at the top of `styles.css`; the reference page is `design/reator/design-system.html` (plain HTML/CSS/JS, offline — no CDNs anywhere). Yellow `--yellow` = the AI / "in use", cyan `--coolant` = the machine / memory, graphite = idle. Motion only with a reason: an endless animation needs something in progress (`logic/working.ts`), because it redraws the window at the monitor's rate.
 - **Layout**: every tab fits the screen without page scroll from ~900×600 up (long lists scroll inside their own panel); content up to 1600 px, centered; below 900 px wide the page scrolls normally.
 - **Accessibility**: text colors are `--text`, `--muted`, `--dim` (all ≥ 4.5:1 on every surface); tabs follow the WAI-ARIA tabs pattern; charts have a "Tabela" view; keyboard focus shows a yellow ring.
 

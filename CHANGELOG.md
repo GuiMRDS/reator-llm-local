@@ -4,6 +4,12 @@
 
 Every change the user notices, by version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [Semantic Versioning](https://semver.org/). Each feature points to the decision (ADR) that explains it. Names of tabs and buttons are the ones on screen, in Portuguese, with the English in parentheses.
 
+## [Unreleased]
+
+### Changed
+
+- **Much less processor use with the window open**: lights and beams now move only while the AI is working (answering, loading, or with an action in progress). With the AI idle they stay lit and still.
+
 ## [2.1.0] - 2026-12-26
 
 The Reator now updates itself **with one click, without going to GitHub**, on Windows, Linux and macOS, from the desktop app or the browser. Nothing is downloaded or installed without that click, and the runtimes stay on.
