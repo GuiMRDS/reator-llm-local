@@ -9,6 +9,7 @@ Every change the user notices, by version. The format follows [Keep a Changelog]
 ### Changed
 
 - **Much less processor use with the window open**: lights and beams now move only while the AI is working (answering, loading, or with an action in progress). With the AI idle they stay lit and still.
+- **Smaller app**: only the Portuguese and English texts of Chromium come along. On Windows, about 8 MB less to download and 46 MB less on disk.
 
 ### Fixed
 
