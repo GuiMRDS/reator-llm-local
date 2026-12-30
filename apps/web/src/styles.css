@@ -121,7 +121,13 @@ button {
   height: 8px;
   border-radius: 50%;
   background: var(--yellow);
-  animation: core-breathe 3.2s ease-in-out infinite;
+}
+/* Motion means work: nothing repeats on its own while the AI is idle (logic/working.ts).
+   Endless animations use steps() for ~30 frames per second: a smooth one redraws at the
+   monitor's rate (120 Hz here) and costs three times the CPU. steps() counts per keyframe
+   interval, so a there-and-back animation takes half. */
+.wrap[data-working] .brand-mark::after {
+  animation: core-breathe 3.2s steps(48) infinite;
 }
 .brand small {
   font: 500 10.5px var(--font-mono);
@@ -145,11 +151,9 @@ button {
   height: 6px;
   border-radius: 50%;
   background: var(--ok);
-  animation: ping 2s var(--ease-out) infinite;
 }
 .live.off i {
   background: var(--err);
-  animation: none;
 }
 .ram {
   display: flex;
@@ -322,7 +326,9 @@ h1 .dim {
 }
 .core[data-s="running"] .halo {
   opacity: 1;
-  animation: core-breathe 4s ease-in-out infinite;
+}
+.core[data-s="running"][data-working] .halo {
+  animation: core-breathe 4s steps(60) infinite;
 }
 .core[data-s="error"] .halo {
   opacity: 1;
@@ -355,7 +361,7 @@ h1 .dim {
 .core[data-s="starting"] .spin,
 .core[data-s="stopping"] .spin {
   opacity: 1;
-  animation: spin 1.4s linear infinite;
+  animation: spin 1.4s steps(42) infinite;
 }
 .core[data-s="not_installed"] .gauge {
   opacity: 0.45;
@@ -439,8 +445,12 @@ h1 .dim {
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, transparent, var(--yellow), transparent);
+  opacity: 0.5;
+}
+.core[data-s="running"][data-working] .beam.h::after {
+  opacity: 1;
   transform: translateX(-100%);
-  animation: beam-x 4.5s var(--ease-io) infinite;
+  animation: beam-x 4.5s steps(135) infinite;
 }
 .beam.v {
   top: 0;
@@ -454,8 +464,12 @@ h1 .dim {
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg, transparent, var(--coolant), transparent);
+  opacity: 0.5;
+}
+.core[data-s="running"][data-working] .beam.v::after {
+  opacity: 1;
   transform: translateY(-100%);
-  animation: beam-y 5.5s var(--ease-io) 1.6s infinite;
+  animation: beam-y 5.5s steps(165) 1.6s infinite;
 }
 
 /* Buttons */
@@ -645,7 +659,7 @@ h1 .dim {
 .mem-bar.busy span {
   width: 40% !important;
   background: linear-gradient(90deg, transparent, var(--warn), transparent);
-  animation: scan 1.2s var(--ease-io) infinite;
+  animation: scan 1.2s steps(36) infinite;
 }
 .mem-text {
   font: 500 11px var(--font-mono);
@@ -853,10 +867,12 @@ h1 .dim {
 }
 @keyframes ping {
   0% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55);
+    transform: scale(1);
+    opacity: 0.55;
   }
   100% {
-    box-shadow: 0 0 0 8px rgba(74, 222, 128, 0);
+    transform: scale(3.3);
+    opacity: 0;
   }
 }
 @keyframes char-in {
@@ -1157,7 +1173,6 @@ body {
 }
 .rail-item.on .ring-core {
   fill: var(--c);
-  animation: core-breathe 3s ease-in-out infinite;
 }
 .rail-text {
   display: grid;
@@ -1289,7 +1304,6 @@ body {
   box-shadow:
     0 0 0 4px color-mix(in srgb, var(--c) 18%, transparent),
     0 0 18px var(--c);
-  animation: core-breathe 2.4s ease-in-out infinite;
 }
 .pc-dot {
   width: 8px;
@@ -1528,7 +1542,6 @@ body {
   height: 6px;
   border-radius: 50%;
   background: var(--yellow);
-  animation: core-breathe 2.4s ease-in-out infinite;
 }
 .hist-usage .foot-note {
   flex: none;
@@ -2133,7 +2146,6 @@ body {
 }
 .srv-row[data-online] .srv-name i {
   background: var(--ok);
-  animation: ping 2s var(--ease-out) infinite;
 }
 .srv-name b {
   font: 600 15px var(--font-display);
@@ -2776,7 +2788,7 @@ html.desktop ::-webkit-scrollbar-thumb {
 .mtest-running {
   font: 500 11px var(--font-mono);
   color: var(--yellow);
-  animation: blink 1.2s var(--ease-io) infinite;
+  animation: blink 1.2s steps(18) infinite;
 }
 .mtest-idle {
   font-size: 12px;
@@ -2905,7 +2917,6 @@ p.intg-ro {
 }
 .intg-state[data-on] i {
   background: var(--ok);
-  animation: ping 2s var(--ease-out) infinite;
 }
 .intg-sessions {
   display: grid;
@@ -3045,7 +3056,6 @@ p.intg-ro[data-level="control"] svg {
   height: 7px;
   border-radius: 50%;
   background: var(--yellow);
-  animation: ping 2s var(--ease-out) infinite;
 }
 .intg-part {
   display: grid;
@@ -3106,8 +3116,21 @@ p.intg-ro[data-level="control"] svg {
   height: 7px;
   border-radius: 50%;
   background: var(--yellow);
-  animation: ping 2s var(--ease-out) infinite;
   align-self: center;
+}
+/* The pulse of a request in progress: a copy of the dot that grows and fades. */
+.perf-serving i,
+.agu-live li i {
+  position: relative;
+}
+.perf-serving i::after,
+.agu-live li i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  animation: ping 2s steps(60) infinite;
 }
 .agu-live li .m-rt {
   overflow: hidden;

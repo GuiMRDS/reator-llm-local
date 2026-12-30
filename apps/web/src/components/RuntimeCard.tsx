@@ -14,16 +14,19 @@ export interface RuntimeCardProps {
   runtime: RuntimeView;
   totalRamBytes: number;
   index: number;
+  /** Doing something now (logic/working.ts): only then the halo and the beams move. */
+  working?: boolean;
   onAction: (action: Action) => void;
   /** llama.cpp: opens its settings (executable, model folders). */
   onConfigure?: () => void;
 }
 
-/** A Runtime as a Reator core: ring, halo and edge beams light up while it runs. */
+/** A Runtime as a Reator core: ring, halo and edge beams light up while it runs, and move while it works. */
 export function RuntimeCard({
   runtime: r,
   totalRamBytes,
   index,
+  working = false,
   onAction,
   onConfigure,
 }: RuntimeCardProps) {
@@ -35,6 +38,7 @@ export function RuntimeCard({
     <article
       className="core enter"
       data-s={r.state}
+      data-working={working || undefined}
       style={{ animationDelay: `${200 + index * 120}ms` }}
       aria-label={r.displayName}
     >

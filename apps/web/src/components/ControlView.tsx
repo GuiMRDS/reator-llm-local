@@ -27,6 +27,8 @@ import { RuntimeCard } from "./RuntimeCard.tsx";
 
 export interface ControlViewProps {
   snapshot: Snapshot;
+  /** Runtimes doing something now (logic/working.ts). */
+  working: Set<string>;
   onAction: (action: Action) => void;
   modelTest?: ModelTest | undefined;
   settings: SettingsView | null;
@@ -80,6 +82,7 @@ function RevealTitle({ lines }: { lines: string[] }) {
 /** The Controle tab: Runtimes, the models table, and the dialogs they open. */
 export function ControlView({
   snapshot,
+  working,
   onAction,
   modelTest,
   settings,
@@ -160,6 +163,7 @@ export function ControlView({
             runtime={r}
             totalRamBytes={total}
             index={i}
+            working={working.has(r.id)}
             onAction={onAction}
             {...(settings && { onConfigure: () => setConfiguring(r.id) })}
           />

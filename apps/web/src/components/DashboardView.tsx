@@ -22,6 +22,7 @@ import {
 import type { ModelTest } from "../hooks/useModelTest.ts";
 import { hostOf } from "../logic/host.ts";
 import { formatBytes } from "../logic/present.ts";
+import { workingRuntimes } from "../logic/working.ts";
 import { ActivityMenu } from "./ActivityMenu.tsx";
 import { GaugeDefs } from "./Gauge.tsx";
 import type { Updates } from "../hooks/useUpdates.ts";
@@ -147,8 +148,10 @@ export function DashboardView({
   const total = snapshot?.system.totalRamBytes ?? 0;
   const used = snapshot ? total - snapshot.system.freeRamBytes : 0;
 
+  const working = workingRuntimes(snapshot, metrics, usage?.live ?? []);
+
   return (
-    <div className={`wrap view-${tab}`}>
+    <div className={`wrap view-${tab}`} data-working={working.size > 0 || undefined}>
       <GaugeDefs />
       <header className="top">
         <div className="brand">
@@ -272,6 +275,7 @@ export function DashboardView({
         ) : (
           <ControlView
             snapshot={snapshot}
+            working={working}
             onAction={onAction}
             modelTest={modelTest}
             settings={settings}
