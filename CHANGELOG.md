@@ -4,6 +4,23 @@
 
 Every change the user notices, by version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [Semantic Versioning](https://semver.org/). Each feature points to the decision (ADR) that explains it. Names of tabs and buttons are the ones on screen, in Portuguese, with the English in parentheses.
 
+## [2.1.2] - 2026-12-30
+
+A maintenance version, with no new features: the top of the screen fits whole in the browser, and telling us what went wrong is easier.
+
+### Changed
+
+- **Linux and macOS are now presented as beta**: automated tests install and open the Reator on both, but people still have to confirm it on real machines. Nothing changed in the app. [Tell us how it went on yours](https://github.com/GuiMRDS/reator-llm-local/issues/new?template=real-machine.yml).
+- **Reports in English or Portuguese**: GitHub has forms for errors and ideas, and security problems can be reported in private ([SECURITY.md](SECURITY.md)).
+
+### Fixed
+
+- **The RAM text is no longer cut in the browser** in windows about 1,280 px wide: there the bar makes room for the numbers, as the desktop app already did. At some smaller widths the top of the screen also went slightly past the page.
+
+### Known limits
+
+- **On Windows, the first launch of each version takes several seconds**, also after an update: Windows checks the program, which isn't signed yet, before letting it run. The next ones are fast.
+
 ## [2.1.1] - 2026-12-30
 
 The Reator is **lighter**: with its window open and the AI idle, it uses about 12 times less processor on the machine where it was measured, and it takes less space.
