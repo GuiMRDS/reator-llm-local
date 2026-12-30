@@ -26,16 +26,16 @@ A local dashboard (web and desktop) to watch and control the AI runtimes install
 
 ## Download
 
-**[Latest version](https://github.com/GuiMRDS/reator-llm-local/releases/latest)** (Linux and macOS from 2.0.0 on). Pick the file for your system:
+**[Latest version](https://github.com/GuiMRDS/reator-llm-local/releases/latest)** (Linux and macOS, in **beta**, from 2.0.0 on). Pick the file for your system:
 
-| System                                 | File                                            | How to use it                                                                                                                                                     |
-| -------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Windows** (recommended)              | `Reator-LLM-Local-Setup-<version>.exe`          | Installs for your user only, without asking for an administrator, with Start menu and desktop shortcuts.                                                          |
-| Windows, no install                    | `Reator-LLM-Local-<version>-portatil.exe`       | Runs directly. It uses the same data folder as the installed one, so both see the same history.                                                                   |
-| **Ubuntu and Debian**                  | `Reator-LLM-Local-<version>-linux-x64.deb`      | Open it with the software center, or `sudo apt install ./<file>.deb`. Only the system's installer asks for your password; the Reator never does.                  |
-| Other Linux                            | `Reator-LLM-Local-<version>-linux-x64.AppImage` | `chmod +x <file>` and open it. On Ubuntu 24.04 or later use the `.deb`: the system doesn't let an AppImage use the sandbox, and the Reator won't open without it. |
-| **macOS, Apple Silicon** (M1 or later) | `Reator-LLM-Local-<version>-mac-arm64.dmg`      | Drag the Reator to Applications.                                                                                                                                  |
-| **macOS, Intel**                       | `Reator-LLM-Local-<version>-mac-x64.dmg`        | Drag the Reator to Applications.                                                                                                                                  |
+| System                                       | File                                            | How to use it                                                                                                                                                     |
+| -------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Windows** (recommended)                    | `Reator-LLM-Local-Setup-<version>.exe`          | Installs for your user only, without asking for an administrator, with Start menu and desktop shortcuts.                                                          |
+| Windows, no install                          | `Reator-LLM-Local-<version>-portatil.exe`       | Runs directly. It uses the same data folder as the installed one, so both see the same history.                                                                   |
+| **Ubuntu and Debian** (beta)                 | `Reator-LLM-Local-<version>-linux-x64.deb`      | Open it with the software center, or `sudo apt install ./<file>.deb`. Only the system's installer asks for your password; the Reator never does.                  |
+| Other Linux (beta)                           | `Reator-LLM-Local-<version>-linux-x64.AppImage` | `chmod +x <file>` and open it. On Ubuntu 24.04 or later use the `.deb`: the system doesn't let an AppImage use the sandbox, and the Reator won't open without it. |
+| **macOS, Apple Silicon** (M1 or later, beta) | `Reator-LLM-Local-<version>-mac-arm64.dmg`      | Drag the Reator to Applications.                                                                                                                                  |
+| **macOS, Intel** (beta)                      | `Reator-LLM-Local-<version>-mac-x64.dmg`        | Drag the Reator to Applications.                                                                                                                                  |
 
 **Uninstalling on Linux and macOS:** remove the package (`sudo apt remove reator-llm-local`), delete the AppImage, or move the app to the Trash. Your data stays: to delete it too, delete the folder in [Files the app writes](#files-the-app-writes).
 
@@ -44,6 +44,9 @@ A local dashboard (web and desktop) to watch and control the AI runtimes install
 **Updates:** the first time it opens, the app asks whether it may check for a new version. See [Updates](#updates).
 
 Every release comes with `SHA256SUMS.txt`. To check the file you downloaded, `Get-FileHash .\Reator-LLM-Local-Setup-<version>.exe` in PowerShell, `sha256sum <file>` on Linux or `shasum -a 256 <file>` on macOS must give the same hash.
+
+> [!IMPORTANT]
+> **Linux and macOS are in beta.** Automated tests install and open the Reator on both, but nobody has confirmed it on a real machine with a GPU yet, and the speeds predicted on Macs come from public tables. Did you try it, whether it worked or not? [Tell us how it went](https://github.com/GuiMRDS/reator-llm-local/issues/new?template=real-machine.yml).
 
 **Requirements**
 
@@ -59,7 +62,7 @@ Every release comes with `SHA256SUMS.txt`. To check the file you downloaded, `Ge
 >
 > On macOS, the first time, the system says it couldn't verify the app. Try to open it, go to **System Settings → Privacy & Security** and click **Open Anyway**. You only do this once.
 >
-> Signing is on its way: see the [ROADMAP](docs/ROADMAP.md).
+> Signing is planned: see the [ROADMAP](docs/ROADMAP.md).
 
 ### Updates
 
@@ -295,6 +298,10 @@ docs/            architecture and decisions (ADRs) — index in docs/README.md
 ## Changing the look
 
 The logic lives in `apps/web/src/hooks/useDashboard.ts`, `apps/web/src/api/` and `apps/web/src/logic/` (`present.ts`, `performance.ts`, `history.ts` — pure, tested rules). The components in `apps/web/src/components/` only receive props and fire callbacks, and all the visuals are in `styles.css` with the Reator tokens at the top. Changing the design means changing those two, without touching the logic; the screen tests use accessible roles and names (not CSS classes), so they stay valid.
+
+## Help and security
+
+Something went wrong, or something is missing? [Open an issue](https://github.com/GuiMRDS/reator-llm-local/issues/new/choose), in English or Portuguese. Security problems go in private: see [SECURITY.md](SECURITY.md).
 
 ## License
 

@@ -25,16 +25,16 @@ A documentação do projeto fica em inglês; este guia existe nos dois idiomas.
 
 ## Baixar
 
-**[Última versão](https://github.com/GuiMRDS/reator-llm-local/releases/latest)** (Linux e macOS a partir da 2.0.0). Escolha o arquivo do seu sistema:
+**[Última versão](https://github.com/GuiMRDS/reator-llm-local/releases/latest)** (Linux e macOS, em **beta**, a partir da 2.0.0). Escolha o arquivo do seu sistema:
 
-| Sistema                                    | Arquivo                                        | Como usar                                                                                                                                             |
-| ------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Windows** (recomendado)                  | `Reator-LLM-Local-Setup-<versão>.exe`          | Instala só para o seu usuário, sem pedir administrador, com atalhos no menu Iniciar e na área de trabalho.                                            |
-| Windows, sem instalar                      | `Reator-LLM-Local-<versão>-portatil.exe`       | Roda direto. Usa a mesma pasta de dados do instalado, então os dois veem o mesmo histórico.                                                           |
-| **Ubuntu e Debian**                        | `Reator-LLM-Local-<versão>-linux-x64.deb`      | Abra com a Central de Programas, ou `sudo apt install ./<arquivo>.deb`. Só o instalador do sistema pede a senha; o Reator nunca pede.                 |
-| Outros Linux                               | `Reator-LLM-Local-<versão>-linux-x64.AppImage` | `chmod +x <arquivo>` e abra. No Ubuntu 24.04 ou mais novo, use o `.deb`: o sistema não deixa um AppImage usar o sandbox, e o Reator não abre sem ele. |
-| **macOS, Apple Silicon** (M1 ou mais novo) | `Reator-LLM-Local-<versão>-mac-arm64.dmg`      | Arraste o Reator para Aplicativos.                                                                                                                    |
-| **macOS, Intel**                           | `Reator-LLM-Local-<versão>-mac-x64.dmg`        | Arraste o Reator para Aplicativos.                                                                                                                    |
+| Sistema                                          | Arquivo                                        | Como usar                                                                                                                                             |
+| ------------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Windows** (recomendado)                        | `Reator-LLM-Local-Setup-<versão>.exe`          | Instala só para o seu usuário, sem pedir administrador, com atalhos no menu Iniciar e na área de trabalho.                                            |
+| Windows, sem instalar                            | `Reator-LLM-Local-<versão>-portatil.exe`       | Roda direto. Usa a mesma pasta de dados do instalado, então os dois veem o mesmo histórico.                                                           |
+| **Ubuntu e Debian** (beta)                       | `Reator-LLM-Local-<versão>-linux-x64.deb`      | Abra com a Central de Programas, ou `sudo apt install ./<arquivo>.deb`. Só o instalador do sistema pede a senha; o Reator nunca pede.                 |
+| Outros Linux (beta)                              | `Reator-LLM-Local-<versão>-linux-x64.AppImage` | `chmod +x <arquivo>` e abra. No Ubuntu 24.04 ou mais novo, use o `.deb`: o sistema não deixa um AppImage usar o sandbox, e o Reator não abre sem ele. |
+| **macOS, Apple Silicon** (M1 ou mais novo, beta) | `Reator-LLM-Local-<versão>-mac-arm64.dmg`      | Arraste o Reator para Aplicativos.                                                                                                                    |
+| **macOS, Intel** (beta)                          | `Reator-LLM-Local-<versão>-mac-x64.dmg`        | Arraste o Reator para Aplicativos.                                                                                                                    |
 
 **Desinstalar no Linux e no macOS:** remova o pacote (`sudo apt remove reator-llm-local`), apague o AppImage, ou mova o app para o Lixo. Seus dados ficam: para apagá-los também, apague a pasta de [Arquivos que o app grava](#arquivos-que-o-app-grava).
 
@@ -43,6 +43,9 @@ A documentação do projeto fica em inglês; este guia existe nos dois idiomas.
 **Atualizações:** na primeira abertura o app pergunta se pode verificar se há versão nova. Veja [Atualizações](#atualizações).
 
 Cada release traz o `SHA256SUMS.txt`. Para conferir o arquivo baixado: `Get-FileHash .\Reator-LLM-Local-Setup-<versão>.exe` no PowerShell, `sha256sum <arquivo>` no Linux ou `shasum -a 256 <arquivo>` no macOS deve dar o mesmo hash.
+
+> [!IMPORTANT]
+> **Linux e macOS estão em beta.** Testes automáticos instalam e abrem o Reator nos dois, mas ninguém confirmou ainda numa máquina real com GPU, e as velocidades previstas para Mac vêm de tabelas públicas. Você testou, funcionando ou não? [Conte como foi](https://github.com/GuiMRDS/reator-llm-local/issues/new?template=real-machine.yml).
 
 **Requisitos**
 
@@ -58,7 +61,7 @@ Cada release traz o `SHA256SUMS.txt`. Para conferir o arquivo baixado: `Get-File
 >
 > No macOS, na primeira vez, o sistema diz que não conseguiu verificar o app. Tente abrir, vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**. É uma vez só.
 >
-> A assinatura do executável está a caminho: veja o [ROADMAP](docs/ROADMAP.md).
+> A assinatura do executável está planejada: veja o [ROADMAP](docs/ROADMAP.md).
 
 ### Atualizações
 
@@ -292,6 +295,10 @@ docs/            arquitetura e decisões (ADRs) — índice em docs/README.md
 ## Trocar o visual
 
 A lógica fica em `apps/web/src/hooks/useDashboard.ts`, `apps/web/src/api/` e `apps/web/src/logic/` (`present.ts`, `performance.ts`, `history.ts` — regras puras, testadas). Os componentes em `apps/web/src/components/` só recebem props e disparam callbacks, e o visual inteiro está em `styles.css` com os tokens do Reator no topo. Trocar o design é trocar esses dois, sem tocar na lógica; os testes de tela usam papéis e nomes acessíveis (não classes CSS), então continuam valendo.
+
+## Ajuda e segurança
+
+Algo deu errado, ou falta alguma coisa? [Abra uma issue](https://github.com/GuiMRDS/reator-llm-local/issues/new/choose), em português ou inglês. Falhas de segurança são relatadas em particular: veja o [SECURITY.md](SECURITY.md).
 
 ## Licença
 
