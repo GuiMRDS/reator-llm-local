@@ -268,7 +268,7 @@ Updates (ADR-0018): `packages/core/src/updates/` (`@reator-llm-local/core/update
 
 From source (ADR-0024): `npm start` runs `apps/daemon/src/source/starter.ts`, which forks the Daemon, drives the same step machine and restarts it in the new version. `checkout.ts` has the folder's part: `problem()` (why it can't update), `prepare()` (fetch, `npm ci` and build in `.git/reator-update`) and `swap()` (renames and a fast-forward, with `undo` and `done`), tested with the real git and npm on small repositories (`apps/daemon/test/checkout.test.ts`).
 
-Tray (ADR-0007): closing the window hides it and the app stays in the tray ("Abrir Reator LLM Local", "Sair"), so the Daemon keeps measuring; a second launch shows the window. Packaging: ADR-0007 (Windows) and ADR-0022 (Linux, macOS). `system.ts` holds what the shell does differently on each system: who draws the title bar (`?frame=`), whether there is a tray, the Daemon's environment without the AppImage's own folders.
+Tray (ADR-0007): closing the window hides it and the app stays in the tray ("Abrir Reator LLM Local", "Sair"), so the Daemon keeps measuring; a second launch shows the window. `startup.ts` is "Iniciar com o Windows" (installed Windows app only): at sign-in Windows passes `--hidden` and the window is created only when asked for. Packaging: ADR-0007 (Windows) and ADR-0022 (Linux, macOS). `system.ts` holds what the shell does differently on each system: who draws the title bar (`?frame=`), whether there is a tray, the Daemon's environment without the AppImage's own folders.
 
 ## Repo layout
 

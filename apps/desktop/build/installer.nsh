@@ -66,6 +66,9 @@
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     RMDir /r "$APPDATA\Reator LLM Local"
+    ; "Iniciar com o Windows" and the Task Manager's switch for it (src/startup.ts).
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "local.reator-llm-local"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "local.reator-llm-local"
     ${if} $ReatorDeleteData == "1"
       RMDir /r "$LOCALAPPDATA\reator-llm-local"
       RMDir /r "$TEMP\reator-llm-local"

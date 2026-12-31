@@ -12,6 +12,7 @@ Every change the user notices, by version. The format follows [Keep a Changelog]
 
 ### Added
 
+- **Iniciar com o Windows** (Start with Windows), in the tray's menu of the installed app: off until you turn it on. The app opens in the tray, without a window, and starts no runtime ([ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md)).
 - **Próximo passo** (Next step): without any model, Controle (Control) says what to do next instead of showing an empty list: where to install a runtime, starting Ollama, or downloading the first model through it, with a small one suggested, the progress and **Cancelar** (Cancel) ([ADR-0016](docs/adr/0016-delete-and-download-models.md)).
 - **Runtimes that aren't installed** now have a link to their official website.
 

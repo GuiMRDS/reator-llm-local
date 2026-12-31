@@ -152,7 +152,7 @@ npm start          # builds and starts the daemon at http://127.0.0.1:4317 (open
 npm run desktop    # Electron app: uses the daemon if one is already running, otherwise starts one
 ```
 
-**Desktop and tray.** Closing the window only hides it: the app stays in the Windows tray (the Reator icon) and keeps recording metrics and history. Click the icon to open it again; **Sair** (Quit), in the tray menu, closes the app and the daemon it started.
+**Desktop and tray.** Closing the window only hides it: the app stays in the Windows tray (the Reator icon) and keeps recording metrics and history. Click the icon to open it again; **Sair** (Quit), in the tray menu, closes the app and the daemon it started. **Iniciar com o Windows** (Start with Windows), in the same menu, is off until you turn it on: the app then opens in the tray when you sign in, without a window and without starting any runtime. Only the installed app has it.
 
 On macOS the icon sits in the menu bar, and clicking the Dock also reopens the window. On Linux, if your desktop doesn't show tray icons (GNOME needs an extension), closing minimizes instead of hiding, and **Sair** is in the window's **Reator** menu.
 

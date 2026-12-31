@@ -31,6 +31,16 @@ Status: **implemented** for 1.0.0 (tray, NSIS installer, portable exe, release w
 - **Release workflow** (`.github/workflows/release.yml`, on `v*` tags): checks that the tag matches the version, runs the five checks, `npm run dist`, the clean-machine test without Ollama, writes `SHA256SUMS.txt`, uploads the Release as a draft with both files, the hashes and the notes of that version from `CHANGELOG.pt-BR.md` and `CHANGELOG.md` (`scripts/release-notes.mjs`), downloads the files back and checks them with `sha256sum -c`, and only then makes it public. Nothing is published if a step fails; a failed check leaves a draft to delete before tagging again. The `v1.0.0` tag never became a Release (its clean-machine test failed on a bug of the test itself, fixed after the tag), so 1.0.1 is the first version to download.
 - **Clean-machine test** (`scripts/installer-smoke.ps1`, run by `.github/workflows/installer.yml` on packaging PRs and on demand, with Ollama): fuse check, silent install (exe, shortcuts, Installed apps entry), open (Daemon in a utility process, UI served, no Node needed), Ollama installed then `qwen3:0.6b` loaded and tested through the Daemon, quit (the Daemon ends, the Runtime keeps answering), uninstall keeping the data, reinstall, uninstall deleting it, portable start. A fresh GitHub runner is the clean machine; there is no second machine without Smart App Control. Not covered: clicking the tray's "Sair" and the uninstall page by hand (silent mode shows no pages), so the runner takes screenshots of the window instead.
 
+## Amendment: start with Windows (2.2)
+
+"Iniciar com o Windows" is in the tray's menu. Decided on 2026-12-31:
+
+- **Off by default, only on the user's click.** The entry is written with Electron's `setLoginItemSettings` as `"<exe>" --hidden` in the user's own `Run` key; no admin.
+- **Only the installed Windows app.** The portable exe runs from a temporary folder; Linux and macOS wait until they leave beta.
+- **At sign-in it opens in the tray, without a window** (which is only created when asked for, so it costs less memory), and starts no Runtime.
+- **Windows keeps the answer**, not `settings.json`: the menu reads it each time, so switching it off in the Task Manager shows as off, and the Reator never switches it back on by itself.
+- **Uninstalling removes it**, the Task Manager's switch included; an update keeps it. Both are checked on the CI's clean machine.
+
 ## Consequences
 
 - The installed and portable executables carry the Reator icon in Explorer, the taskbar, the shortcuts and the installer. `npm run desktop` still runs Electron's own `electron.exe` (Electron's icon in Explorer; blocked by Smart App Control on the reference machine).

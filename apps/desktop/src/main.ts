@@ -22,6 +22,7 @@ import {
   type ShellMessage,
   type UpdateStatus,
 } from "@reator-llm-local/shared";
+import { canStartWithWindows, HIDDEN, setStartWithWindows, startsWithWindows } from "./startup.ts";
 import { daemonEnv, frameOf, hasTrayHost, noSandboxMessage } from "./system.ts";
 import { startUpdates, type Updates } from "./updater-electron.ts";
 
@@ -105,6 +106,10 @@ const FRAME = frameOf(process.platform);
 const MAC = process.platform === "darwin";
 
 let win: BrowserWindow | null = null;
+/** Windows opened the app at sign-in: no window until someone asks for it. */
+let hidden = process.argv.includes(HIDDEN);
+/** The Daemon answers, so a window has something to show. */
+let ready = false;
 let tray: Tray | null = null;
 /** Set by "Sair": only then does closing the window really quit. */
 let quitting = false;
@@ -132,7 +137,13 @@ function checkForUpdate() {
 }
 
 function showWindow() {
-  if (!win) return;
+  // Asked for while the app was still opening in the tray: the window comes when it is ready.
+  hidden = false;
+  if (!ready) return;
+  if (!win) {
+    createWindow();
+    return;
+  }
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
@@ -165,13 +176,35 @@ function trayMenu(status: UpdateStatus | null) {
     enabled: s?.step !== "checking" && s?.step !== "downloading",
     click: checkForUpdate,
   });
+  const startup: MenuItemConstructorOptions[] = canStartWithWindows(
+    process.platform,
+    app.isPackaged,
+    process.env,
+  )
+    ? [
+        {
+          label: tr("Iniciar com o Windows", "Start with Windows"),
+          type: "checkbox",
+          checked: startsWithWindows(app, process.execPath),
+          click: (item) => {
+            setStartWithWindows(app, process.execPath, item.checked);
+            refreshTray(); // what Windows kept, not what was clicked
+          },
+        },
+      ]
+    : [];
   return Menu.buildFromTemplate([
     { label: tr("Abrir Reator LLM Local", "Open Reator LLM Local"), click: showWindow },
     { type: "separator" },
     ...update,
     { type: "separator" },
+    ...startup,
     { label: tr("Sair", "Quit"), click: quitApp },
   ]);
+}
+
+function refreshTray() {
+  tray?.setContextMenu(trayMenu(updates?.controller.status() ?? null));
 }
 
 /**
@@ -233,7 +266,7 @@ async function readLanguage(): Promise<void> {
 async function onLanguageChanged() {
   await readLanguage();
   createAppMenu();
-  tray?.setContextMenu(trayMenu(updates?.controller.status() ?? null));
+  refreshTray();
 }
 
 /** The menu bar on macOS and the panels on Linux show the image at its own size. */
@@ -255,6 +288,8 @@ function createTray() {
   tray.setContextMenu(trayMenu(null));
   // On macOS a click already opens the menu.
   if (!MAC) tray.on("click", showWindow);
+  // The Task Manager may have switched "Iniciar com o Windows" since the menu was made.
+  if (process.platform === "win32") tray.on("mouse-enter", refreshTray);
 }
 
 /** The update's status for the browser tabs, through the Daemon this app started (ADR-0024). */
@@ -393,7 +428,8 @@ if (!app.requestSingleInstanceLock()) {
     await readLanguage();
     createAppMenu();
     createTray();
-    createWindow();
+    ready = true;
+    if (!hidden) createWindow();
     updates = startUpdates({ urlBase: URL_BASE, onStatus: onUpdateStatus, onLanguageChanged });
     tellDaemon(updates.controller.status());
   });

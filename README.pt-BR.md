@@ -151,7 +151,7 @@ npm start          # compila e sobe o daemon em http://127.0.0.1:4317 (abra no n
 npm run desktop    # app Electron: usa o daemon se já estiver rodando, senão inicia um
 ```
 
-**Desktop e bandeja.** Fechar a janela só a esconde: o app fica na bandeja do Windows (ícone do Reator) e segue medindo métricas e histórico. Clique no ícone para abrir de novo; **Sair**, no menu da bandeja, encerra o app e o daemon que ele iniciou.
+**Desktop e bandeja.** Fechar a janela só a esconde: o app fica na bandeja do Windows (ícone do Reator) e segue medindo métricas e histórico. Clique no ícone para abrir de novo; **Sair**, no menu da bandeja, encerra o app e o daemon que ele iniciou. **Iniciar com o Windows**, no mesmo menu, fica desligado até você ligar: o app passa a abrir na bandeja quando você entra no Windows, sem janela e sem ligar nenhum runtime. Só o app instalado tem essa opção.
 
 No macOS o ícone fica na barra de menus, e clicar no Dock também reabre a janela. No Linux, se a sua área de trabalho não mostra ícones de bandeja (o GNOME precisa de uma extensão), fechar minimiza em vez de esconder, e **Sair** fica no menu **Reator** da janela.
 
