@@ -27,64 +27,74 @@ const CHOICES: Option<Check>[] = [
   },
 ];
 
-/** The first question (ADR-0018): until it is answered, nothing is checked. */
-export function UpdateConsent({
-  onChoose,
-  onClose,
-}: {
-  onChoose: (check: Check) => Promise<string | null>;
-  onClose: () => void;
-}) {
+/**
+ * The first question (ADR-0018): until it is answered, nothing is checked. A card in the corner,
+ * never over the screen, and it doesn't take the focus: the first thing to see is the app.
+ */
+export function UpdateQuestion({ updates, onClose }: { updates: Updates; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // An update's own card (asked by hand) takes the same corner; the question waits for it.
+  if (cardNow(updates)) return null;
   const choose = (check: Check) => {
     setBusy(true);
-    void onChoose(check).then((problem) => {
+    void updates.choose(check).then((problem) => {
       setBusy(false);
       setError(problem);
       if (!problem) onClose();
     });
   };
   return (
-    <Dialog
-      title={tr("Verificar se há versão nova do Reator?", "Check for new versions of the Reator?")}
-      label={tr("Atualizações", "Updates")}
-      onClose={onClose}
-    >
-      <div className="cfg">
-        <p>{consentText()}</p>
-        <p className="cfg-hint">
-          {tr(
-            "Você pode mudar isso depois em Atualizações, no topo da tela.",
-            "You can change this later in Updates, at the top of the screen.",
-          )}
-        </p>
-        {error && (
-          <p className="cfg-error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="cfg-foot">
-          <button type="button" className="btn sm" disabled={busy} onClick={() => choose("manual")}>
-            {tr("Só quando eu pedir", "Only when I ask")}
-          </button>
-          <button
-            type="button"
-            className="btn sm primary"
-            disabled={busy}
-            onClick={() => choose("auto")}
-          >
-            {tr("Verificar automaticamente", "Check automatically")}
-          </button>
-        </div>
+    <section className="update-card question" aria-labelledby="update-question">
+      <div className="update-head">
+        <h2 id="update-question">
+          {tr("Verificar se há versão nova do Reator?", "Check for new versions of the Reator?")}
+        </h2>
+        <button
+          type="button"
+          className="update-close"
+          aria-label={tr("Perguntar depois", "Ask later")}
+          title={tr("Perguntar depois", "Ask later")}
+          onClick={onClose}
+        >
+          <Icon name="x" size={14} />
+        </button>
       </div>
-    </Dialog>
+      <p>{consentText()}</p>
+      <p className="cfg-hint">
+        {tr(
+          "Você pode mudar isso depois em Atualizações, no topo da tela.",
+          "You can change this later in Updates, at the top of the screen.",
+        )}
+      </p>
+      {error && (
+        <p className="cfg-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="cfg-foot">
+        <button type="button" className="btn sm" disabled={busy} onClick={() => choose("manual")}>
+          {tr("Só quando eu pedir", "Only when I ask")}
+        </button>
+        <button
+          type="button"
+          className="btn sm primary"
+          disabled={busy}
+          onClick={() => choose("auto")}
+        >
+          {tr("Verificar automaticamente", "Check automatically")}
+        </button>
+      </div>
+    </section>
   );
 }
 
+const cardNow = (updates: Updates) =>
+  updates.status && !updates.dismissed ? updateCard(updates.status) : null;
+
 /** The current step and its buttons, in the corner under the top bar. */
 export function UpdateCard({ updates }: { updates: Updates }) {
-  const card = updates.status && !updates.dismissed ? updateCard(updates.status) : null;
+  const card = cardNow(updates);
   if (!card) return null;
   return (
     <section

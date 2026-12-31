@@ -111,14 +111,14 @@ async function run() {
 
   ok &&= await step("Nothing is checked before the answer", async () => {
     const cdp = await page();
-    const dialog = await cdp.waitFor(
-      `document.querySelector('[role=dialog]')?.textContent.includes('Verificar se há versão nova do Reator?')`,
+    const question = await cdp.waitFor(
+      `document.querySelector('.update-card')?.textContent.includes('Verificar se há versão nova do Reator?')`,
       30,
     );
     await cdp.shot(path.join(a.out, "1-consent.png"));
     await sleep(15_000); // longer than the 10 s before the first automatic check
     if (feed.requests.length) throw new Error(`feed was asked: ${feed.requests.join(", ")}`);
-    before = { events: await get("/api/activity"), dialog };
+    before = { events: await get("/api/activity"), question };
     if (a.runtime && before.events.length === 0)
       throw new Error("the Histórico is empty: nothing to keep");
     return "consent shown; no request to the feed in 15 s";

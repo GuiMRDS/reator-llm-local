@@ -107,21 +107,46 @@ describe("where the app can't replace itself (ADR-0022)", () => {
   });
 });
 
+const QUESTION = { name: "Verificar se há versão nova do Reator?" };
+
 describe("the first question", () => {
   it("asks once in the desktop app, says what is sent, and saves the answer", async () => {
     const f = fakeBridge(status({ step: "idle" }));
     const save = vi.fn(async () => null);
     render(<Screen bridge={f.bridge} save={save} check={null} />);
-    const dialog = await screen.findByRole("dialog", {
+    const card = await screen.findByRole("region", {
       name: "Verificar se há versão nova do Reator?",
     });
-    expect(dialog.textContent).toContain("O GitHub vê o seu endereço IP");
-    expect(dialog.textContent).toContain("nada sobre seus modelos, seu histórico ou sua máquina");
+    // A card, never over the app: the screen and the focus stay the user's.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(card.contains(document.activeElement)).toBe(false);
+    expect(card.textContent).toContain("O GitHub vê o seu endereço IP");
+    expect(card.textContent).toContain("nada sobre seus modelos, seu histórico ou sua máquina");
     expect(f.run).not.toHaveBeenCalled(); // nothing checked before the answer
-    fireEvent.click(within(dialog).getByRole("button", { name: "Verificar automaticamente" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Verificar automaticamente" }));
     await waitFor(() => expect(save).toHaveBeenCalledWith({ updates: { check: "auto" } }));
     await waitFor(() => expect(f.run).toHaveBeenCalledWith("policyChanged"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", QUESTION)).toBeNull());
+  });
+
+  it("closed without an answer: nothing is saved or checked, and it comes back next time", async () => {
+    const f = fakeBridge(status({ step: "idle" }));
+    const save = vi.fn(async () => null);
+    render(<Screen bridge={f.bridge} save={save} check={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Perguntar depois" }));
+    expect(screen.queryByRole("region", QUESTION)).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    expect(f.run).not.toHaveBeenCalled();
+    cleanup();
+    render(<Screen bridge={f.bridge} save={save} check={null} />);
+    expect(await screen.findByRole("region", QUESTION)).toBeTruthy();
+  });
+
+  it("gives its corner to an update asked for by hand", async () => {
+    const f = fakeBridge(status({ step: "available", version: "1.2.0", notes: null }));
+    render(<Screen bridge={f.bridge} save={vi.fn(async () => null)} check={null} />);
+    expect(await screen.findByRole("status", { name: "Atualização" })).toBeTruthy();
+    expect(screen.queryByRole("region", QUESTION)).toBeNull();
   });
 
   it("'Só quando eu pedir' saves manual; answered, it isn't asked again", async () => {
@@ -132,7 +157,7 @@ describe("the first question", () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith({ updates: { check: "manual" } }));
     cleanup();
     render(<Screen bridge={f.bridge} save={save} check="manual" />);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("region", QUESTION)).toBeNull();
   });
 
   it("a tab of a Daemon nothing can update: no question, no button, no card", () => {

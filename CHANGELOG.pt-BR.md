@@ -6,6 +6,10 @@ Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep 
 
 ## [Unreleased]
 
+### Alterado
+
+- **A pergunta sobre verificar se há versão nova** agora é um cartão no canto, e não mais uma janela por cima da primeira tela. As opções são as mesmas, e nada é verificado antes da sua resposta ([ADR-0018](docs/adr/0018-update-with-consent.md)).
+
 ### Adicionado
 
 - **Próximo passo**: sem nenhum modelo, o Controle diz o que fazer em seguida em vez de mostrar uma lista vazia: onde instalar um runtime, ligar o Ollama ou baixar por ele o primeiro modelo, com um pequeno já sugerido, o progresso e **Cancelar** ([ADR-0016](docs/adr/0016-delete-and-download-models.md)).
