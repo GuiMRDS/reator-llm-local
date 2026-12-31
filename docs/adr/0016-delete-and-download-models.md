@@ -59,3 +59,13 @@ This replaces "Downloading GGUFs from Hugging Face in the Reator" under Consider
 ## Amendment: the trash on Linux and macOS (2.0)
 
 "Recycle Bin" here means the system's own trash: the freedesktop trash on Linux, the Trash on macOS (ADR-0021). The promises are the same: never deleted for good, never over an existing file, only by the user.
+
+## Amendment: the first model (2.2)
+
+`pull` was only offered for a model the Reator had seen before. Someone who installs Ollama and opens the Reator has none, and the screen was a dead end. Decided on 2026-12-31:
+
+- **With no model in any Runtime**, Controle shows the next step in place of the list (`logic/first-step.ts`): official websites when nothing is installed, "Ligar o Ollama", then a field that runs `pull`. It depends on the situation, not on being the first time. With any model, the list is back.
+- **One small model is suggested** (`qwen3:1.7b`), written in the code with its size. There is no catalogue, which would age, and any other name Ollama accepts can be typed.
+- **The Reator never asks Ollama's registry**: for other names the size shows once the download begins, which can be cancelled. The only one that goes to the network is still Ollama.
+- **Nothing starts by itself**: no Runtime is installed, and the model isn't loaded when the download ends.
+- Unchanged: `pull` needs Ollama on, holds its lock, and is only the user's (never the MCP or the Gateway).

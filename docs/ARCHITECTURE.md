@@ -245,6 +245,7 @@ Logic (no JSX, tested):
 - `hooks/useDashboard.ts`: exposes `{ snapshot, connected, notices, events, metrics, perform, dismissNotice, clearActivity, servers…, modelTest, settings, setMcpEnabled }`; keeps ~6 min of Metrics.
 - `hooks/useModelTest.ts`: the one open Teste de modelo card (`target`, `state`, `toggle`, `run`, `cancel`, `close`); reads the NDJSON stream from `daemon-client` (`testModel` / `testServer`); Cancelar aborts the request and sends the `cancel` Ação; leaving the tab closes the card.
 - `logic/integrations.ts` (each agent's MCP config to copy, the sessions label), `logic/agents.ts` (token totals, each agent's Gateway config, who is using a model now), `logic/working.ts` (which Runtimes are doing something now: only those move on screen).
+- `logic/first-step.ts` (what to do next while there is no model: install, start Ollama, download, or get it elsewhere)
 - `logic/present.ts` (labels, which buttons a model row shows and why not — `rowView`, the details line under its name, bytes), `logic/performance.ts` (the Desempenho view model: resources, 60 s series, scales, stats), `logic/history.ts` (durations, event details, usage per model, days), `logic/servers.ts` (endpoints to copy, labels, order), `logic/model-test.ts` (card state from stream lines, metrics and headline in pt-BR), `logic/storage.ts` (drive bars and the low-disk warning, the delete summary, the command with a corrected repository, the download in progress, when "Baixar de novo" works).
 
 Visual (props in, callbacks out; the Reator DS in `styles.css`):

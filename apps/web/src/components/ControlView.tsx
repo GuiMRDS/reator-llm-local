@@ -15,10 +15,12 @@ import {
 import type { ModelTest } from "../hooks/useModelTest.ts";
 import { agentsOn } from "../logic/agents.ts";
 import { assistantStatus, loadsWithoutAssistant } from "../logic/assistant.ts";
+import { firstStep } from "../logic/first-step.ts";
 import { hostOf } from "../logic/host.ts";
 import { isLoadChecked } from "../logic/context.ts";
 import { testTargetKey } from "../logic/model-test.ts";
 import { ContextSettings } from "./ContextSettings.tsx";
+import { FirstSteps } from "./FirstSteps.tsx";
 import { LlamaCppSettings } from "./LlamaCppSettings.tsx";
 import { LoadRiskDialog } from "./LoadRiskDialog.tsx";
 import { MemoryAssistant } from "./MemoryAssistant.tsx";
@@ -127,6 +129,7 @@ export function ControlView({
   const visible = models.filter(
     ({ m }) => filter === "all" || (filter === "loaded" ? m.loaded !== null : m.kind === filter),
   );
+  const step = firstStep(snapshot);
   const running = snapshot.runtimes.filter((r) => r.state === "running").length;
   const trafficOn = (runtimeId: string, modelId: string) =>
     agentsOn(usage?.live ?? [], runtimeId, modelId);
@@ -170,92 +173,100 @@ export function ControlView({
         ))}
       </section>
 
-      <section className="models">
-        <div className="section-head">
-          <div>
-            <span className="label">{tr("Biblioteca local", "Local library")}</span>
-            <h2>{tr("Modelos", "Models")}</h2>
+      {step ? (
+        <FirstSteps
+          step={step}
+          onAction={onAction}
+          onConfigure={settings ? () => setConfiguring("llamacpp") : undefined}
+        />
+      ) : (
+        <section className="models">
+          <div className="section-head">
+            <div>
+              <span className="label">{tr("Biblioteca local", "Local library")}</span>
+              <h2>{tr("Modelos", "Models")}</h2>
+            </div>
+            <div className="chips">
+              {filters().map(([f, label]) => (
+                <button
+                  key={f}
+                  className={`chip ${filter === f ? "on" : ""}`}
+                  aria-pressed={filter === f}
+                  onClick={() => setFilter(f)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="chips">
-            {filters().map(([f, label]) => (
-              <button
-                key={f}
-                className={`chip ${filter === f ? "on" : ""}`}
-                aria-pressed={filter === f}
-                onClick={() => setFilter(f)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="table">
-          <div className="thead label">
-            <span>{tr("Modelo", "Model")}</span>
-            <span>{tr("Tamanho", "Size")}</span>
-            <span>{tr("Memória", "Memory")}</span>
-            <span />
-          </div>
-          <div className="tbody">
-            {visible.length === 0 ? (
-              <div className="empty">
-                {tr("Nenhum modelo neste filtro.", "No models in this filter.")}
-              </div>
-            ) : (
-              visible.map(({ r, m }, i) => (
-                <ModelRow
-                  key={`${r.id}/${m.id}`}
-                  runtime={r}
-                  model={m}
-                  index={i}
-                  onAction={onAction}
-                  agentTraffic={trafficOn(r.id, m.id)}
-                  {...(isLoadChecked(r.id) &&
-                    loadCheck && { onLoad: checkedLoad(loadCheck, r.id, m.id) })}
-                  {...(r.processPerModel &&
-                    assistant && {
-                      onAssistant: () => setAssisting({ runtimeId: r.id, modelId: m.id }),
-                      // The user's last choice, or the model's maximum context when it
-                      // fits on the GPU; otherwise the Assistente explains (ADR-0017).
-                      onLoad: () => {
-                        void assistant({ modelId: m.id, kvCache: "f16" })
-                          .then(loadsWithoutAssistant)
-                          .catch(() => false)
-                          .then((known) =>
-                            known
-                              ? onAction({ kind: "load", runtimeId: r.id, modelId: m.id })
-                              : setAssisting({ runtimeId: r.id, modelId: m.id }),
-                          );
-                      },
+          <div className="table">
+            <div className="thead label">
+              <span>{tr("Modelo", "Model")}</span>
+              <span>{tr("Tamanho", "Size")}</span>
+              <span>{tr("Memória", "Memory")}</span>
+              <span />
+            </div>
+            <div className="tbody">
+              {visible.length === 0 ? (
+                <div className="empty">
+                  {tr("Nenhum modelo neste filtro.", "No models in this filter.")}
+                </div>
+              ) : (
+                visible.map(({ r, m }, i) => (
+                  <ModelRow
+                    key={`${r.id}/${m.id}`}
+                    runtime={r}
+                    model={m}
+                    index={i}
+                    onAction={onAction}
+                    agentTraffic={trafficOn(r.id, m.id)}
+                    {...(isLoadChecked(r.id) &&
+                      loadCheck && { onLoad: checkedLoad(loadCheck, r.id, m.id) })}
+                    {...(r.processPerModel &&
+                      assistant && {
+                        onAssistant: () => setAssisting({ runtimeId: r.id, modelId: m.id }),
+                        // The user's last choice, or the model's maximum context when it
+                        // fits on the GPU; otherwise the Assistente explains (ADR-0017).
+                        onLoad: () => {
+                          void assistant({ modelId: m.id, kvCache: "f16" })
+                            .then(loadsWithoutAssistant)
+                            .catch(() => false)
+                            .then((known) =>
+                              known
+                                ? onAction({ kind: "load", runtimeId: r.id, modelId: m.id })
+                                : setAssisting({ runtimeId: r.id, modelId: m.id }),
+                            );
+                        },
+                      })}
+                    {...(modelTest && {
+                      test:
+                        openKey ===
+                        testTargetKey({
+                          kind: "runtime",
+                          runtimeId: r.id,
+                          modelId: m.id,
+                          embedding: false,
+                        })
+                          ? modelTest.state
+                          : null,
+                      onToggleTest: () =>
+                        modelTest.toggle({
+                          kind: "runtime",
+                          runtimeId: r.id,
+                          modelId: m.id,
+                          embedding: m.kind === "embedding",
+                        }),
+                      onRunTest: modelTest.run,
+                      onCancelTest: modelTest.cancel,
+                      onCloseTest: modelTest.close,
                     })}
-                  {...(modelTest && {
-                    test:
-                      openKey ===
-                      testTargetKey({
-                        kind: "runtime",
-                        runtimeId: r.id,
-                        modelId: m.id,
-                        embedding: false,
-                      })
-                        ? modelTest.state
-                        : null,
-                    onToggleTest: () =>
-                      modelTest.toggle({
-                        kind: "runtime",
-                        runtimeId: r.id,
-                        modelId: m.id,
-                        embedding: m.kind === "embedding",
-                      }),
-                    onRunTest: modelTest.run,
-                    onCancelTest: modelTest.cancel,
-                    onCloseTest: modelTest.close,
-                  })}
-                />
-              ))
-            )}
+                  />
+                ))
+              )}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
       {configuring === "llamacpp" && settings && (
         <LlamaCppSettings
           settings={settings.llamacpp}

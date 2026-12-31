@@ -102,6 +102,8 @@ The paths of the user's folders are blurred in the screenshots.
 
 Each runtime as a core (memory ring, live state) with **Ligar/Desligar** (Start/Stop), and the model library with **Carregar/Descarregar** (Load/Unload), filters and RAM/VRAM use. While something is starting or loading, **Cancelar** (Cancel) interrupts and undoes it (without touching the model's files). **Testar** (Test, for models in memory) asks a short question and shows the answer arriving, the time to first token, tokens/s and the total time; for embedding models, it embeds a fixed sentence and shows the dimensions.
 
+Without any model, the list gives way to the **Próximo passo** (Next step): where to install a runtime, **Ligar o Ollama** (Start Ollama), or a field to download the first model through it, with a small one suggested. Nothing is installed, downloaded or loaded without a click.
+
 ![Controle tab at 1440×900](docs/images/controle.png)
 
 ### Desempenho (Performance)

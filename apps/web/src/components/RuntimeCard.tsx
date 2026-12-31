@@ -1,4 +1,5 @@
 import { tr, type Action, type RuntimeView } from "@reator-llm-local/shared";
+import { OFFICIAL_SITES } from "../logic/first-step.ts";
 import {
   formatBytes,
   gaugeFraction,
@@ -94,7 +95,17 @@ export function RuntimeCard({
           <span className="core-meta">
             {r.processPerModel
               ? tr("Aponte o llama-server ou instale-o.", "Point to llama-server or install it.")
-              : tr("Instale para controlar daqui.", "Install it to control it from here.")}
+              : tr("Instale para controlar daqui.", "Install it to control it from here.")}{" "}
+            {OFFICIAL_SITES[r.id] && (
+              <a
+                href={OFFICIAL_SITES[r.id]}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={tr(`Site do ${r.displayName}`, `${r.displayName} website`)}
+              >
+                {tr("Site oficial", "Official website")}
+              </a>
+            )}
           </span>
         ) : (
           <>
