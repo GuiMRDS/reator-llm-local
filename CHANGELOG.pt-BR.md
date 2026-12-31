@@ -4,6 +4,17 @@
 
 Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Cada função aponta para a decisão (ADR) que a explica.
 
+## [Unreleased]
+
+### Adicionado
+
+- **Próximo passo**: sem nenhum modelo, o Controle diz o que fazer em seguida em vez de mostrar uma lista vazia: onde instalar um runtime, ligar o Ollama ou baixar por ele o primeiro modelo, com um pequeno já sugerido, o progresso e **Cancelar** ([ADR-0016](docs/adr/0016-delete-and-download-models.md)).
+- **Runtimes que não estão instalados** agora têm um link para o site oficial.
+
+### Corrigido
+
+- Sem nenhum modelo, a lista não diz mais "Nenhum modelo neste filtro", como se a culpa fosse do filtro.
+
 ## [2.1.2] - 2026-12-31
 
 Uma versão de manutenção, sem funções novas: o topo da tela cabe inteiro no navegador, e ficou mais fácil contar o que deu errado.

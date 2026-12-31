@@ -101,6 +101,8 @@ Os caminhos das pastas do usuário aparecem desfocados nos prints.
 
 Cada runtime como um núcleo (anel de memória, estado ao vivo) com **Ligar/Desligar**, e a biblioteca de modelos com **Carregar/Descarregar**, filtros e uso de RAM/VRAM. Enquanto algo liga ou carrega, **Cancelar** interrompe e desfaz (sem tocar nos arquivos do modelo). **Testar** (em modelos na memória) faz uma pergunta curta e mostra a resposta chegando, o tempo até o primeiro token, tokens/s e o tempo total; em modelos de embedding, gera o embedding de uma frase fixa e mostra as dimensões.
 
+Sem nenhum modelo, a lista dá lugar ao **Próximo passo**: onde instalar um runtime, **Ligar o Ollama**, ou um campo para baixar por ele o primeiro modelo, com um pequeno já sugerido. Nada é instalado, baixado ou carregado sem um clique.
+
 ![Aba Controle em 1440×900](docs/images/controle.png)
 
 ### Desempenho

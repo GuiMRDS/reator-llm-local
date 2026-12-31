@@ -1084,6 +1084,64 @@ body {
   min-height: clamp(52px, 7vh, 64px);
 }
 
+/* No model yet: the next step takes the list's place. */
+.first-box {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+  display: grid;
+  gap: 14px;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.first-box form {
+  display: grid;
+  gap: 14px;
+}
+.first-box p {
+  margin: 0;
+  max-width: 130ch;
+  color: var(--muted);
+}
+.first-box a:not(.btn),
+.core-meta a {
+  color: var(--coolant);
+  text-underline-offset: 3px;
+}
+.first-box a.btn {
+  text-decoration: none;
+}
+.first-box a.btn:not(.primary) {
+  color: var(--text);
+}
+@media (max-height: 760px) {
+  .first-box {
+    padding: 12px 24px;
+  }
+}
+/* The shortest windows: the page scrolls a little rather than hiding the button. */
+@media (max-height: 680px) {
+  .models.first {
+    flex-shrink: 0;
+  }
+}
+.first-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.first-actions input {
+  width: min(280px, 100%);
+}
+.first-box .first-size {
+  font-size: 12px;
+  color: var(--muted);
+}
+
 /* Desempenho: Task Manager structure, Reator dress (rings, open stage, glow). */
 .view-usage .view {
   justify-content: center;
@@ -3335,7 +3393,8 @@ p.intg-ro[data-level="control"] svg {
   border: 0;
   min-width: 0;
 }
-.cfg input {
+.cfg input,
+.first-actions input {
   height: 32px;
   padding: 0 12px;
   border: 1px solid var(--line-2);
@@ -3348,11 +3407,13 @@ p.intg-ro[data-level="control"] svg {
 .cfg input::placeholder {
   color: var(--dim);
 }
-.cfg input:focus {
+.cfg input:focus,
+.first-actions input:focus {
   border-color: var(--coolant);
   outline: none;
 }
-.cfg input[aria-invalid] {
+.cfg input[aria-invalid],
+.first-actions input[aria-invalid] {
   border-color: var(--err);
 }
 .cfg-hint {

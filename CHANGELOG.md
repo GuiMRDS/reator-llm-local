@@ -4,6 +4,17 @@
 
 Every change the user notices, by version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [Semantic Versioning](https://semver.org/). Each feature points to the decision (ADR) that explains it. Names of tabs and buttons are the ones on screen, in Portuguese, with the English in parentheses.
 
+## [Unreleased]
+
+### Added
+
+- **Próximo passo** (Next step): without any model, Controle (Control) says what to do next instead of showing an empty list: where to install a runtime, starting Ollama, or downloading the first model through it, with a small one suggested, the progress and **Cancelar** (Cancel) ([ADR-0016](docs/adr/0016-delete-and-download-models.md)).
+- **Runtimes that aren't installed** now have a link to their official website.
+
+### Fixed
+
+- Without any model, the list no longer says "Nenhum modelo neste filtro" (No models in this filter), as if the filter were to blame.
+
 ## [2.1.2] - 2026-12-31
 
 A maintenance version, with no new features: the top of the screen fits whole in the browser, and telling us what went wrong is easier.
