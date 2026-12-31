@@ -3697,6 +3697,34 @@ p.intg-ro[data-level="control"] svg {
   font: 600 14px var(--font-display);
   color: var(--text);
 }
+/* Narrow: the tabs wrap under the top bar, so the question goes to the bottom. */
+@media (max-width: 900px) {
+  .update-card.question {
+    top: auto;
+    bottom: 16px;
+  }
+}
+.update-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.update-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -6px -6px 0 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+.update-close:hover {
+  color: var(--text);
+}
 .update-card p {
   margin: 0;
   color: var(--muted);

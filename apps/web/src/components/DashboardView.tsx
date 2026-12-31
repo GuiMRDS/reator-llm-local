@@ -28,7 +28,7 @@ import { GaugeDefs } from "./Gauge.tsx";
 import type { Updates } from "../hooks/useUpdates.ts";
 import { needsConsent } from "../logic/update.ts";
 import { NoticeList } from "./NoticeList.tsx";
-import { UpdateCard, UpdateConsent, UpdatesMenu } from "./Updates.tsx";
+import { UpdateCard, UpdateQuestion, UpdatesMenu } from "./Updates.tsx";
 import { PerformanceView } from "./PerformanceView.tsx";
 import { HistoryView } from "./HistoryView.tsx";
 import { ServersView } from "./ServersView.tsx";
@@ -292,7 +292,7 @@ export function DashboardView({
       <NoticeList notices={notices} onDismiss={onDismissNotice} />
       {updates && <UpdateCard updates={updates} />}
       {updates && !consentClosed && needsConsent(settings, updates.available) && (
-        <UpdateConsent onChoose={updates.choose} onClose={() => setConsentClosed(true)} />
+        <UpdateQuestion updates={updates} onClose={() => setConsentClosed(true)} />
       )}
     </div>
   );

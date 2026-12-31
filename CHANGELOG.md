@@ -6,6 +6,10 @@ Every change the user notices, by version. The format follows [Keep a Changelog]
 
 ## [Unreleased]
 
+### Changed
+
+- **The question about checking for new versions** is now a card in the corner, no longer a window over the first screen. The choices are the same, and nothing is checked before you answer ([ADR-0018](docs/adr/0018-update-with-consent.md)).
+
 ### Added
 
 - **Próximo passo** (Next step): without any model, Controle (Control) says what to do next instead of showing an empty list: where to install a runtime, starting Ollama, or downloading the first model through it, with a small one suggested, the progress and **Cancelar** (Cancel) ([ADR-0016](docs/adr/0016-delete-and-download-models.md)).
