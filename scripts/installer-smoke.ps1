@@ -4,7 +4,8 @@
   %LOCALAPPDATA%\reator-llm-local.
 
   Steps: fuse check, silent install, start (own Daemon + UI), optional Ollama round trip
-  (start, pull, load, test, unload), quit (Runtime keeps running), uninstall keeping the data,
+  (start, pull, load, test, unload), quit (Runtime keeps running), start with Windows (the entry,
+  the Task Manager's switch, no window at sign-in), uninstall keeping the data,
   reinstall, uninstall deleting the data, portable start. Writes a table to
   $env:GITHUB_STEP_SUMMARY (if set) and to installer-smoke.md, screenshots to -OutDir.
   Exits 1 when any step fails. ASCII only: Windows PowerShell 5.1 reads scripts as ANSI.
@@ -116,6 +117,36 @@ function Uninstall-App([string[]]$extra) {
 function Start-InstalledApp {
   Start-Process -FilePath $Exe | Out-Null
   Wait-Until { $h = Get-Health; if ($h -and $h.app -eq "reator-llm-local") { $h } } 90 "the Daemon"
+}
+
+# "Iniciar com o Windows" (ADR-0007): where Windows keeps the entry and the Task Manager's switch.
+$RunKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+$ApprovedKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+$RunName = "local.reator-llm-local"
+
+function Get-RunValue([string]$key) {
+  $item = Get-ItemProperty $key -ErrorAction SilentlyContinue
+  if ($item) { $item.$RunName }
+}
+
+function Set-TaskManagerOff {
+  if (-not (Test-Path $ApprovedKey)) { New-Item $ApprovedKey -Force | Out-Null }
+  $off = [byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+  New-ItemProperty $ApprovedKey -Name $RunName -PropertyType Binary -Value $off -Force | Out-Null
+}
+
+# The app's own code in the npm Electron: the tray's menu can't be clicked on a runner.
+function Invoke-StartupProbe([string]$what) {
+  $answer = Join-Path $OutDir "startup.txt"
+  Remove-Item $answer -ErrorAction SilentlyContinue
+  $electron = Join-Path $PSScriptRoot "..\node_modules\electron\dist\electron.exe"
+  $code = Invoke-Exe $electron "`"$OutDir\startup-probe.cjs`" `"$Exe`" $what `"$answer`"" 60
+  if ($code -ne 0 -or -not (Test-Path $answer)) { throw "startup probe '$what' failed (exit $code)" }
+  (Get-Content $answer -Raw).Trim()
+}
+
+function Get-AppWindow {
+  Get-Process $AppName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }
 }
 
 if (Get-Health) { throw "a Daemon already answers on ${Api}: this test needs a clean machine" }
@@ -236,7 +267,40 @@ Invoke-Step "Quit (Runtimes stay on)" {
   }
 }
 
-# 6. Uninstall keeping the history (default).
+# 6. Start with Windows: off until asked, obeys the Task Manager, opens in the tray only. Left on
+#    and switched off by the Task Manager, so the uninstall has both values to remove.
+Invoke-Step "Start with Windows" {
+  Push-Location (Join-Path $PSScriptRoot "..")
+  try {
+    & node node_modules/electron/install.js
+    if ($LASTEXITCODE -ne 0) { throw "couldn't get the npm Electron" }
+    & npx esbuild scripts/startup-probe.mjs --bundle --platform=node --format=cjs --external:electron "--outfile=$OutDir/startup-probe.cjs" --log-level=warning
+    if ($LASTEXITCODE -ne 0) { throw "couldn't bundle the probe" }
+  } finally { Pop-Location }
+  if ((Invoke-StartupProbe "state") -ne "false" -or (Get-RunValue $RunKey)) { throw "on without being asked" }
+  if ((Invoke-StartupProbe "on") -ne "true") { throw "still off after switching on" }
+  $command = Get-RunValue $RunKey
+  if ($command -ne "`"$Exe`" --hidden") { throw "unexpected entry: $command" }
+  Set-TaskManagerOff
+  if ((Invoke-StartupProbe "state") -ne "false") { throw "the Task Manager's switch is ignored" }
+  if ((Invoke-StartupProbe "on") -ne "true") { throw "can't be switched on again" }
+  if ((Invoke-StartupProbe "off") -ne "false" -or (Get-RunValue $RunKey)) { throw "entry left after switching off" }
+  if ((Invoke-StartupProbe "on") -ne "true") { throw "still off after switching on" }
+
+  Start-Process -FilePath $Exe -ArgumentList "--hidden" | Out-Null
+  Wait-Until { Get-Health } 90 "the Daemon" | Out-Null
+  Start-Sleep 8
+  if (Get-AppWindow) { throw "a window opened at sign-in" }
+  $shot = Save-Screen "03-tray-only"
+  Start-Process -FilePath $Exe | Out-Null
+  Wait-Until { Get-AppWindow } 30 "the window, asked for by opening the app again" | Out-Null
+  Stop-App
+  Wait-Until { -not (Get-Health) } 20 "the Daemon to stop" | Out-Null
+  Set-TaskManagerOff
+  "$command; Task Manager obeyed; no window until the app is opened; $shot"
+}
+
+# 7. Uninstall keeping the history (default).
 Invoke-Step "Uninstall keeping the history" {
   if (-not (Test-Path $DataDir)) { throw "no data folder to keep (the app never wrote it)" }
   $before = (Get-ChildItem $DataDir | Measure-Object).Count
@@ -244,10 +308,11 @@ Invoke-Step "Uninstall keeping the history" {
   if (-not (Test-Path $DataDir)) { throw "the data folder was deleted" }
   if (Test-Path $ProfileDir) { throw "Electron profile left in $ProfileDir" }
   if (Test-Path (Join-Path ([Environment]::GetFolderPath("Desktop")) "$AppName.lnk")) { throw "desktop shortcut left" }
-  "program, shortcuts and Electron profile removed; data kept ($before files)"
+  if ((Get-RunValue $RunKey) -or (Get-RunValue $ApprovedKey)) { throw "start with Windows left behind" }
+  "program, shortcuts, start with Windows and Electron profile removed; data kept ($before files)"
 }
 
-# 7. Reinstall, open once, uninstall deleting the history. A Runtime that is still running keeps
+# 8. Reinstall, open once, uninstall deleting the history. A Runtime that is still running keeps
 #    its log in %TEMP%\reator-llm-local open, and Windows can't delete an open file: switch Ollama
 #    off first, as a user would (uninstalling never switches a Runtime off).
 if ($ollamaRunning) {
@@ -268,12 +333,12 @@ Invoke-Step "Uninstall deleting the history" {
   "data folder and logs removed"
 }
 
-# 8. Portable: starts without installing and serves the UI.
+# 9. Portable: starts without installing and serves the UI.
 Invoke-Step "Portable" {
   Start-Process -FilePath $Portable | Out-Null
   $h = Wait-Until { $x = Get-Health; if ($x -and $x.app -eq "reator-llm-local") { $x } } 120 "the portable Daemon"
   Start-Sleep 5
-  $shot = Save-Screen "03-portable"
+  $shot = Save-Screen "04-portable"
   Stop-App
   Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $Portable } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }

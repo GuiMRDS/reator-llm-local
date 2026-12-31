@@ -12,6 +12,7 @@ Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep 
 
 ### Adicionado
 
+- **Iniciar com o Windows**, no menu da bandeja do app instalado: desligado até você ligar. O app abre na bandeja, sem janela, e não liga nenhum runtime ([ADR-0007](docs/adr/0007-desktop-packaging-and-tray.md)).
 - **Próximo passo**: sem nenhum modelo, o Controle diz o que fazer em seguida em vez de mostrar uma lista vazia: onde instalar um runtime, ligar o Ollama ou baixar por ele o primeiro modelo, com um pequeno já sugerido, o progresso e **Cancelar** ([ADR-0016](docs/adr/0016-delete-and-download-models.md)).
 - **Runtimes que não estão instalados** agora têm um link para o site oficial.
 

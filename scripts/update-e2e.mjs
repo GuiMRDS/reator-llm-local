@@ -26,6 +26,8 @@ process.env.REATOR_LLM_LOCAL_SYSTEM_LANGUAGE = "pt-BR";
 const FEED_PORT = 8765;
 const APP = "Reator LLM Local";
 const EXE = path.join(process.env.LOCALAPPDATA ?? "", "Programs", APP, `${APP}.exe`);
+const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+const RUN_NAME = "local.reator-llm-local";
 
 if (process.argv[2] === "config") writeConfig(process.argv[3], process.argv[4]);
 else if (process.argv[2] === "run") await run();
@@ -82,6 +84,8 @@ async function run() {
     const code = await exec(a.old, ["/S"], 180);
     if (code !== 0) throw new Error(`installer exit code ${code}`);
     await waitFor(() => installedVersion(), 60, "the Installed apps entry");
+    // As if the user had asked for "Iniciar com o Windows": the update must keep it.
+    execFileSync("reg", ["add", RUN_KEY, "/v", RUN_NAME, "/d", `"${EXE}" --hidden`, "/f"]);
     return `installed ${installedVersion()}`;
   });
 
@@ -160,6 +164,11 @@ async function run() {
       const s = await get("/api/settings");
       if (s.updates?.check !== "auto") throw new Error(JSON.stringify(s.updates));
       return "updates.check = auto";
+    });
+    await step("Start with Windows kept", async () => {
+      const out = execFileSync("reg", ["query", RUN_KEY, "/v", RUN_NAME], { encoding: "utf8" });
+      if (!out.includes(`"${EXE}" --hidden`)) throw new Error(out);
+      return "the entry is the same";
     });
     if (a.runtime) {
       await step(`${a.runtime} still on`, async () => {
