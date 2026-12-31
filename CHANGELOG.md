@@ -4,7 +4,7 @@
 
 Every change the user notices, by version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [Semantic Versioning](https://semver.org/). Each feature points to the decision (ADR) that explains it. Names of tabs and buttons are the ones on screen, in Portuguese, with the English in parentheses.
 
-## [2.1.2] - 2026-12-30
+## [2.1.2] - 2026-12-31
 
 A maintenance version, with no new features: the top of the screen fits whole in the browser, and telling us what went wrong is easier.
 

@@ -4,7 +4,7 @@
 
 Todas as mudanças que o usuário percebe, por versão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Cada função aponta para a decisão (ADR) que a explica.
 
-## [2.1.2] - 2026-12-30
+## [2.1.2] - 2026-12-31
 
 Uma versão de manutenção, sem funções novas: o topo da tela cabe inteiro no navegador, e ficou mais fácil contar o que deu errado.
 
